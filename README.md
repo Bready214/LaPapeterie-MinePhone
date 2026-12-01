@@ -7,7 +7,7 @@ Des téléphones fonctionnels : carte SIM, appels vocaux, messages, photos, stor
 | Minecraft | 1.20.1 |
 | Loader | Forge 47.x |
 | Version | 1.3.0 |
-| Auteurs | chopa |
+| Auteurs | Bready |
 
 ## Installation
 
