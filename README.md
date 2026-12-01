@@ -109,7 +109,7 @@ Ces mods ne sont **pas** requis pour installer ou utiliser le téléphone et les
 | `/minephone pro <joueur> <role>` | 2 | Gère le droit de créer un compte professionnel (`agent`, `banquier`, `aucun`). |
 | `/creditcraft donner <joueur> <montant>` | 2 | Crédite le compte CréditCraft du joueur. |
 | `/creditcraft amende <joueur> <montant> <motif>` | 2 | Ajoute une amende au joueur. |
-| `/minebusiness mairie ajouter|retirer <joueur>` | 2 | Donne ou retire le rôle mairie (valide les demandes d’entreprise). |
+| `/minebusiness mairie ajouter <joueur>` / `retirer <joueur>` | 2 | Donne ou retire le rôle mairie (valide les demandes d’entreprise). |
 
 Certaines fonctions et intégrations téléphoniques sont accessibles par les applications plutôt que par une commande.
 
