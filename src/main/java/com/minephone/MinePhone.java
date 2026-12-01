@@ -129,7 +129,10 @@ public class MinePhone {
         MinecraftForge.EVENT_BUS.addListener(this::commands);
         MinecraftForge.EVENT_BUS.addListener(this::prefecture);
         MinecraftForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent e) -> {
-            if (e.getEntity() instanceof net.minecraft.server.level.ServerPlayer p) com.minephone.server.ServerPermit.refreshCards(p);
+            if (e.getEntity() instanceof net.minecraft.server.level.ServerPlayer p) {
+                com.minephone.server.ServerPermit.refreshCards(p);
+                com.minephone.compat.Names.of(p); // mémorise le nom RP pour l'affichage hors ligne
+            }
         });
     }
 
@@ -146,6 +149,7 @@ public class MinePhone {
 
     /** /creditcraft donner <joueur> <montant> : pour tester la banque en attendant le mod d'économie. */
     private void commands(net.minecraftforge.event.RegisterCommandsEvent e) {
+        businessCommands(e.getDispatcher());
         e.getDispatcher().register(net.minecraft.commands.Commands.literal("minephone")
                 .requires(src -> src.hasPermission(2))
                 .then(net.minecraft.commands.Commands.literal("mail")
@@ -202,6 +206,29 @@ public class MinePhone {
                                                     c.getSource().sendSuccess(() -> Component.literal("Amende ajoutée"), true);
                                                     return 1;
                                                 }))))));
+    }
+
+    /** /minebusiness mairie ajouter|retirer <joueur> : rôle « mairie » (valide les demandes d'entreprise). */
+    private static void businessCommands(com.mojang.brigadier.CommandDispatcher<net.minecraft.commands.CommandSourceStack> disp) {
+        var player = net.minecraft.commands.arguments.EntityArgument.player();
+        disp.register(net.minecraft.commands.Commands.literal("minebusiness")
+                .requires(src -> src.hasPermission(2))
+                .then(net.minecraft.commands.Commands.literal("mairie")
+                        .then(net.minecraft.commands.Commands.literal("ajouter")
+                                .then(net.minecraft.commands.Commands.argument("joueur", player).executes(c -> mairie(c, true))))
+                        .then(net.minecraft.commands.Commands.literal("retirer")
+                                .then(net.minecraft.commands.Commands.argument("joueur", player).executes(c -> mairie(c, false))))));
+    }
+
+    private static int mairie(com.mojang.brigadier.context.CommandContext<net.minecraft.commands.CommandSourceStack> c, boolean on)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        var target = net.minecraft.commands.arguments.EntityArgument.getPlayer(c, "joueur");
+        boolean changed = com.minephone.server.ServerBusiness.setMairie(c.getSource().getServer(), target.getUUID(), on);
+        c.getSource().sendSuccess(() -> Component.literal(target.getGameProfile().getName()
+                + (on ? (changed ? " a maintenant le rôle mairie" : " avait déjà le rôle mairie")
+                : (changed ? " n'a plus le rôle mairie" : " n'avait pas le rôle mairie"))), true);
+        com.minephone.server.ServerBusiness.sync(target);
+        return 1;
     }
 
     /** Borne de préfecture (carte grise) : permis valide obligatoire. */

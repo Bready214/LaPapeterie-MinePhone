@@ -210,14 +210,14 @@ public final class ServerMail {
                 CompoundTag acc = new CompoundTag();
                 acc.putString("pass", hash(email, pass));
                 acc.putString("uuid", p.getUUID().toString());
-                acc.putString("name", p.getGameProfile().getName());
+                acc.putString("name", com.minephone.compat.Names.of(p));
                 acc.putString("role", role);
                 sub(d, "acc").put(email, acc);
                 if (role.equals("agent")) FinesBridge.setPolice(s, p.getUUID(), true);
                 d.setDirty();
                 SESSIONS.put(p.getUUID(), email);
                 deliver(s, "bienvenue@" + DOMAIN, email, "Bienvenue sur MineMail !",
-                        "Bonjour " + p.getGameProfile().getName() + ",\n\nTon adresse " + email + " est prête. "
+                        "Bonjour " + com.minephone.compat.Names.of(p) + ",\n\nTon adresse " + email + " est prête. "
                                 + "Elle te sert aussi d'identifiant MineConnect pour les sites ANTS, Info.gouv et CréditCraft."
                                 + (role.isEmpty() ? "" : "\n\nCompte professionnel : " + (role.equals("agent") ? "agent de l'État" : "banquier CréditCraft") + "."));
                 msg(p, "Compte créé : " + email);
@@ -345,7 +345,7 @@ public final class ServerMail {
                 long amt = t.getLong("amt");
                 String label = t.getString("label").trim();
                 if (amt != 0) {
-                    ServerEco.credit(d, target, amt, (label.isEmpty() ? "Opération bancaire" : label) + " (" + p.getGameProfile().getName() + ")");
+                    ServerEco.credit(d, target, amt, (label.isEmpty() ? "Opération bancaire" : label) + " (" + com.minephone.compat.Names.of(p) + ")");
                     msg(p, "Compte mis à jour");
                     ServerPlayer o = s.getPlayerList().getPlayer(target);
                     if (o != null) ServerEco.sync(o);

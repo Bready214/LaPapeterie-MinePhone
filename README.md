@@ -44,7 +44,14 @@
 - MineChats, MineGram, Mail, navigateur, appareil photo, galerie et réglages.
 - Services CréditCraft : comptes, IBAN, virements et historique, selon les fonctionnalités disponibles.
 - Cartes d’identité, permis, amendes et applications complémentaires.
-- API `Economy` et `Identity` pour les intégrations avec d’autres mods.
+- API `Economy`, `Identity` et `BusinessApi` pour les intégrations avec d’autres mods.
+
+### 🏢 MineBusiness (entreprises)
+- Un joueur fait une **demande de création** (nom, activité) depuis l’appli MineBusiness (à installer depuis le Store). Il peut avoir plusieurs entreprises : chacune passe par une demande.
+- La demande est **acceptée ou refusée** par un admin (permission 2) ou un joueur ayant le rôle **mairie** (`/minebusiness mairie ajouter|retirer <joueur>`), depuis le bouton « Mairie » de l’appli.
+- Chaque entreprise acceptée a **son propre compte bancaire** (compte de la banque *La Papeterie - Économie* si le mod est présent, sinon compte CréditCraft interne) : solde, opérations, virement vers le compte perso du patron, apports des membres.
+- Le patron ajoute ou retire des **membres** ; l’onglet **Ventes** liste pour l’instant les ventes des stations-service reliées (mod Véhicules).
+- API serveur `com.minephone.api.BusinessApi` pour les autres mods : entreprises d’un joueur, UUID du compte, nom, crédit/débit et `recordSale(...)` (crédite le compte et l’inscrit dans « Ventes » — voir la Javadoc pour l’appel par réflexion depuis une station-service).
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
 
@@ -88,9 +95,9 @@ Certaines fonctions nécessitent un autre mod de la suite :
 
 | Intégration | Fonction |
 |---|---|
-| [La Papeterie - Économie](https://github.com/Yahiito/LaPapeterie-Economie) | Services économiques et paiements lorsqu’ils sont disponibles. |
+| [La Papeterie - Économie](https://github.com/Yahiito/LaPapeterie-Economie) | Services économiques et paiements ; comptes bancaires des entreprises MineBusiness. |
 | [La Papeterie - Véhicules](https://github.com/Yahiito/LaPapeterie-Vehicules) | Fonctions liées aux amendes et aux permis. |
-| [PersoManager](https://github.com/Bready214/LaPapeterie-PersoManager) | Intégration d’identité à la création du personnage. |
+| [PersoManager](https://github.com/Bready214/LaPapeterie-PersoManager) | Intégration d’identité ; partout où une personne est nommée (banque, sites, virements, contacts…), le téléphone affiche son **prénom + nom RP** (repli sur le pseudo si le personnage n’est pas créé). |
 
 Ces mods ne sont **pas** requis pour installer ou utiliser le téléphone et les applications de base.
 
@@ -102,6 +109,7 @@ Ces mods ne sont **pas** requis pour installer ou utiliser le téléphone et les
 | `/minephone pro <joueur> <role>` | 2 | Gère le droit de créer un compte professionnel (`agent`, `banquier`, `aucun`). |
 | `/creditcraft donner <joueur> <montant>` | 2 | Crédite le compte CréditCraft du joueur. |
 | `/creditcraft amende <joueur> <montant> <motif>` | 2 | Ajoute une amende au joueur. |
+| `/minebusiness mairie ajouter|retirer <joueur>` | 2 | Donne ou retire le rôle mairie (valide les demandes d’entreprise). |
 
 Certaines fonctions et intégrations téléphoniques sont accessibles par les applications plutôt que par une commande.
 

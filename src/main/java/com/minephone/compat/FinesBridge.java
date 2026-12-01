@@ -53,9 +53,12 @@ public final class FinesBridge {
                 t.putInt("speed", (int) f(fine, "retained"));
                 t.putInt("limit", (int) f(fine, "limit"));
                 t.putLong("amt", (long) f(fine, "amount"));
-                t.putString("holder", (String) f(fine, "holderName"));
-                t.putString("driver", (String) f(fine, "driverName"));
+                String hn = (String) f(fine, "holderName"), dn = (String) f(fine, "driverName");
                 Object drv = f(fine, "driver");
+                if (h instanceof UUID hu && hn != null && !hn.isEmpty()) hn = Names.of(s, hu, hn);
+                if (drv instanceof UUID du0 && dn != null && !dn.isEmpty()) dn = Names.of(s, du0, dn);
+                t.putString("holder", hn == null ? "" : hn);
+                t.putString("driver", dn == null ? "" : dn);
                 if (drv instanceof UUID du) t.putUUID("driverId", du);
                 t.putString("status", ((Enum<?>) status).name());
                 t.putString("label", (String) status.getClass().getField("label").get(status));

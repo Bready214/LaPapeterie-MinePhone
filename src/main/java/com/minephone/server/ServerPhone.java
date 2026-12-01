@@ -213,6 +213,10 @@ public final class ServerPhone {
             ServerMail.handle(p, t);
             return;
         }
+        if (a.startsWith("biz_")) {
+            ServerBusiness.handle(p, t);
+            return;
+        }
         if (a.startsWith("eco_")) {
             ServerEco.handle(p, t);
             return;
@@ -666,7 +670,7 @@ public final class ServerPhone {
             var inv = o.getInventory();
             for (int i = 0; i < inv.getContainerSize(); i++) {
                 String n = PhoneItem.number(inv.getItem(i));
-                if (!n.isEmpty()) names.putString(n, o.getGameProfile().getName());
+                if (!n.isEmpty()) names.putString(n, com.minephone.compat.Names.of(o));
             }
         }
         for (String n : data.sims.getAllKeys())

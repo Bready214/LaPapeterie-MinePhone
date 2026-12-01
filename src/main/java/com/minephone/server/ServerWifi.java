@@ -155,7 +155,7 @@ public final class ServerWifi {
                     addClient(b, "pc", pcName(pc), pc.getBlockPos().asLong());
                     r.putBoolean("pc", true);
                 } else {
-                    addClient(b, "phone", "iPhone de " + p.getGameProfile().getName(), 0);
+                    addClient(b, "phone", "iPhone de " + com.minephone.compat.Names.of(p), 0);
                 }
                 msg(p, "Connecté à " + b.ssid);
                 send(p, "wifi_ok", r);

@@ -35,6 +35,8 @@ public final class Apps {
         add("mail", "Mail", "MineMail", "Ta boîte MineMail : lire, écrire, et ton compte MineConnect.", "Productivité", 8.5f, false, MailApp::new);
         add("creditcraft", "CréditCraft", "CréditCraft", "Ta banque : solde, RIB et virements entre joueurs par IBAN.",
                 "Finance", 64.2f, false, BankApp::new);
+        add("minebusiness", "MineBusiness", "Mairie", "Crée ton entreprise, gère son compte bancaire, ses membres et ses ventes.",
+                "Finance", 22.6f, false, MineBusinessApp::new);
         add("youtube", "YouTube", "Google", "Regarde des vidéos du monde entier.", "Vidéo", 142.5f, false,
                 () -> new BrowserApp("https://m.youtube.com", true));
         add("serpent", "Serpent", "Pixel Studio", "Mange les pommes, grandis, et ne te mords pas la queue.", "Jeux", 12.1f, false, SnakeApp::new);
@@ -159,6 +161,13 @@ public final class Apps {
             case "creditcraft", "bank" -> {
                 Ui.roundRectV(g, x, y, s, s, r, 0xFF17A35E, 0xFF0A5A34);
                 glyph(g, "€", x, y, s, 0xFFFFFFFF, 1.6f);
+            }
+            case "minebusiness" -> {
+                Ui.roundRectV(g, x, y, s, s, r, 0xFF3D5AC4, 0xFF1F3A93);
+                Ui.roundRect(g, x + (int) (6 * k), y + (int) (11 * k), (int) (20 * k), (int) (14 * k), (int) (3 * k), 0xFFFFFFFF);
+                g.fill(x + (int) (12 * k), y + (int) (7 * k), x + (int) (20 * k), y + (int) (11 * k), 0xFFFFFFFF);
+                g.fill(x + (int) (14 * k), y + (int) (9 * k), x + (int) (18 * k), y + (int) (11 * k), 0xFF1F3A93);
+                g.fill(x + (int) (6 * k), y + (int) (17 * k), x + (int) (26 * k), y + (int) (18 * k) + 1, 0xFF1F3A93);
             }
             case "tiktok" -> {
                 Ui.roundRect(g, x, y, s, s, r, 0xFF010101);

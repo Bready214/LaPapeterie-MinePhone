@@ -338,6 +338,8 @@ public final class ClientPhone {
             }
             case "eco" -> ClientEco.update(t);
             case "eco_msg" -> ClientEco.message(t.getString("text"));
+            case "biz" -> ClientBiz.update(t);
+            case "biz_msg" -> ClientBiz.message(t.getString("text"));
             case "pro" -> ClientEco.pro(t);
             case "mail_new" -> {
                 if (apps().contains("mail")) notify("mail", "MineMail · " + t.getString("from"), t.getString("subj"));

@@ -163,7 +163,7 @@ public final class ServerEco {
         ServerMail.fillSession(r, d, p);
         r.put("id", identity(d, p.getUUID()).copy());
         r.put("fines", fines(d, p.getUUID()).copy());
-        r.putString("player", p.getGameProfile().getName());
+        r.putString("player", com.minephone.compat.Names.of(p));
         Net.toPlayer(p, r);
     }
 
@@ -197,14 +197,14 @@ public final class ServerEco {
                     UUID dest = UUID.fromString(to);
                     String destName = name(s, dest);
                     credit(d, p.getUUID(), -amt, "Virement à " + destName + (label.isEmpty() ? "" : " · " + label));
-                    credit(d, dest, amt, "Virement de " + p.getGameProfile().getName() + (label.isEmpty() ? "" : " · " + label));
+                    credit(d, dest, amt, "Virement de " + com.minephone.compat.Names.of(p) + (label.isEmpty() ? "" : " · " + label));
                     toast(p, "Virement effectué");
                     ServerPlayer o = s.getPlayerList().getPlayer(dest);
                     if (o != null) {
                         sync(o);
                         CompoundTag n = new CompoundTag();
                         n.putString("a", "eco_msg");
-                        n.putString("text", "Virement reçu de " + p.getGameProfile().getName() + " : " + money(amt));
+                        n.putString("text", "Virement reçu de " + com.minephone.compat.Names.of(p) + " : " + money(amt));
                         Net.toPlayer(o, n);
                     }
                 }
@@ -263,11 +263,9 @@ public final class ServerEco {
         }
     }
 
+    /** Nom affiché (prénom + nom PersoManager si le personnage existe, sinon pseudo). */
     public static String name(MinecraftServer s, UUID id) {
-        var o = s.getPlayerList().getPlayer(id);
-        if (o != null) return o.getGameProfile().getName();
-        var prof = s.getProfileCache() == null ? null : s.getProfileCache().get(id).orElse(null);
-        return prof == null ? "un joueur" : prof.getName();
+        return com.minephone.compat.Names.of(s, id, "un joueur");
     }
 
     public static String money(long cents) {
