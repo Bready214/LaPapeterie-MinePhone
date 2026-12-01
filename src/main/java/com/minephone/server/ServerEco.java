@@ -169,8 +169,18 @@ public final class ServerEco {
     }
 
     private static void toast(ServerPlayer p, String text) {
+        toast(p, "bank", text);
+    }
+
+    /** Démarches ANTS (carte d'identité, permis, amendes) : notifiées sous l'icône ANTS, pas CréditCraft. */
+    private static void toastAnts(ServerPlayer p, String text) {
+        toast(p, "ants", text);
+    }
+
+    private static void toast(ServerPlayer p, String app, String text) {
         CompoundTag t = new CompoundTag();
         t.putString("a", "eco_msg");
+        t.putString("app", app);
         t.putString("text", text);
         Net.toPlayer(p, t);
     }
@@ -213,20 +223,20 @@ public final class ServerEco {
             }
             case "eco_id_create" -> {
                 if (!identity(d, p.getUUID()).getString("nom").isEmpty()) {
-                    toast(p, "Tu as déjà une carte d'identité");
+                    toastAnts(p, "Tu as déjà une carte d'identité");
                     sync(p);
                     return;
                 }
                 for (String f : new String[]{"nom", "prenom", "naissance", "lieu", "sexe", "taille"}) {
                     String v = t.getString(f).trim();
                     if (v.isEmpty() || v.length() > 32) {
-                        toast(p, "Formulaire incomplet");
+                        toastAnts(p, "Formulaire incomplet");
                         return;
                     }
                 }
                 createIdentity(p, t.getString("prenom").trim(), t.getString("nom").trim(), t.getString("naissance").trim(),
                         t.getString("lieu").trim(), t.getString("sexe").trim(), t.getString("taille").trim(), true);
-                toast(p, "Carte d'identité créée : la carte t'a été remise");
+                toastAnts(p, "Carte d'identité créée : la carte t'a été remise");
                 sync(p);
             }
             case "eco_permit" -> ServerPermit.request(p);
@@ -234,13 +244,13 @@ public final class ServerEco {
                 CompoundTag pm = ServerPermit.permit(d, p.getUUID());
                 if (pm.isEmpty() || !pm.getBoolean("valid")) return;
                 ServerPermit.giveCard(p, pm);
-                toast(p, "Duplicata du permis remis");
+                toastAnts(p, "Duplicata du permis remis");
             }
             case "eco_id_duplicate" -> {
                 CompoundTag id = identity(d, p.getUUID());
                 if (id.getString("nom").isEmpty()) return;
                 giveCard(p, id);
-                toast(p, "Duplicata de la carte d'identité remis");
+                toastAnts(p, "Duplicata de la carte d'identité remis");
             }
             case "eco_fine_pay" -> {
                 long id = t.getLong("id");
@@ -249,12 +259,12 @@ public final class ServerEco {
                     CompoundTag f = (CompoundTag) x;
                     if (f.getLong("id") != id || f.getBoolean("paid")) continue;
                     if (balance(d, p.getUUID()) < f.getLong("amt")) {
-                        toast(p, "Solde insuffisant");
+                        toastAnts(p, "Solde insuffisant");
                     } else {
                         credit(d, p.getUUID(), -f.getLong("amt"), "Amende ANTS · " + f.getString("motif"));
                         f.putBoolean("paid", true);
                         f.putLong("paidTs", System.currentTimeMillis());
-                        toast(p, "Amende payée");
+                        toastAnts(p, "Amende payée");
                     }
                 }
                 d.setDirty();

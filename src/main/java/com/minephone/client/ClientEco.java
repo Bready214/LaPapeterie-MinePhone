@@ -74,9 +74,13 @@ public final class ClientEco {
     }
 
     static void message(String text) {
+        message("bank", text);
+    }
+
+    static void message(String app, String text) {
         lastMsg = text;
         lastMsgAt = System.currentTimeMillis();
-        Banners.push("bank", "CréditCraft", text);
+        Banners.push(app, app.equals("ants") ? "ANTS" : "CréditCraft", text);
     }
 
     public static long balance() {

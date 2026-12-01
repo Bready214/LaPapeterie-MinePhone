@@ -337,7 +337,7 @@ public final class ClientPhone {
                     notify("minechats", "MineChats", name(s.getString("t")) + " a ouvert ton snap");
             }
             case "eco" -> ClientEco.update(t);
-            case "eco_msg" -> ClientEco.message(t.getString("text"));
+            case "eco_msg" -> ClientEco.message(t.getString("app").isEmpty() ? "bank" : t.getString("app"), t.getString("text"));
             case "biz" -> ClientBiz.update(t);
             case "biz_msg" -> ClientBiz.message(t.getString("text"));
             case "pro" -> ClientEco.pro(t);
