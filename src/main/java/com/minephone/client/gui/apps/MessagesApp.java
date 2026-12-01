@@ -16,6 +16,7 @@ import java.util.*;
 /** iMessage : conversations, bulles, photos et liens. */
 public class MessagesApp extends App {
     private String page = "list";
+    private long copyId = -1;
     private String conv = "";
     private long viewPid;
     private int scroll;
@@ -287,9 +288,27 @@ public class MessagesApp extends App {
                     g.drawString(font, s, bx + 7, ly, ty.equals("link") && !mine ? Ui.BLUE : tc, false);
                     ly += 10;
                 }
+                String txt = m.getString("tx");
+                long mid = m.getLong("id");
                 if (ty.equals("link")) {
-                    String url = m.getString("tx");
-                    os.hit(bx, cy, it.bw(), it.bh(), () -> os.launch("internet", url));
+                    os.hit(bx, cy, it.bw(), it.bh(), () -> os.launch("internet", txt));
+                } else {
+                    // Toucher une bulle : bouton « Copier » (presse-papiers).
+                    os.hit(bx, cy, it.bw(), it.bh(), () -> copyId = copyId == mid ? -1 : mid);
+                }
+                if (copyId == mid) {
+                    String lbl = "⧉ Copier";
+                    int pw = font.width(lbl) + 10;
+                    int px = mine ? bx - pw - 4 : bx + it.bw() + 4;
+                    {
+                        Ui.roundRect(g, px, cy + it.bh() / 2 - 7, pw, 14, 7, Ui.dark() ? 0xFF3A3A3C : 0xFFD1D1D6);
+                        g.drawString(font, lbl, px + 5, cy + it.bh() / 2 - 4, Ui.fg(), false);
+                        os.hit(px, cy + it.bh() / 2 - 7, pw, 14, () -> {
+                            net.minecraft.client.Minecraft.getInstance().keyboardHandler.setClipboard(txt);
+                            ClientPhone.notify("messages", "iMessage", "Texte copié");
+                            copyId = -1;
+                        });
+                    }
                 }
             }
             cy += it.hgt();

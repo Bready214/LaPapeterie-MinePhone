@@ -16,6 +16,8 @@ import net.minecraft.server.packs.resources.ResourceManager;
 /** Internet (et YouTube) : un vrai navigateur Chromium (MCEF) au format portrait. */
 public class BrowserApp extends App {
     private static final float RES = 2.4f;
+    static final String MOBILE_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1";
+    private String mobileFor = "";
     private static int counter;
 
     private final String home;
@@ -123,6 +125,17 @@ public class BrowserApp extends App {
         if (browser != null && ticks % 20 == 0) com.minephone.client.BackgroundMedia.applyVolume(browser);
         if (browser != null && ++ticks % 10 == 0 && os.focused != url) {
             String cur = browser.getURL();
+            if (cur != null && !cur.isEmpty() && !cur.equals(mobileFor)) {
+                mobileFor = cur;
+                // Version mobile : user-agent d'iPhone (détection côté JS) et viewport à la largeur de l'écran.
+                browser.executeJavaScript("(function(){try{var ua='" + MOBILE_UA + "';"
+                        + "Object.defineProperty(navigator,'userAgent',{get:function(){return ua}});"
+                        + "Object.defineProperty(navigator,'platform',{get:function(){return 'iPhone'}});"
+                        + "Object.defineProperty(navigator,'maxTouchPoints',{get:function(){return 5}});"
+                        + "var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';"
+                        + "(document.head||document.documentElement).appendChild(m);}"
+                        + "m.content='width=device-width, initial-scale=1';}catch(e){}})();", cur, 0);
+            }
             if (cur != null && !cur.isEmpty()) url.value = cur;
         }
     }

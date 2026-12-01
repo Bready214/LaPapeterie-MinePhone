@@ -81,8 +81,28 @@ public class BankSite implements BrowserWin.Site {
         cy += 14;
         var hist = ClientEco.history();
         if (hist.isEmpty()) cy = Sites.para(g, "Aucune opération pour le moment.", mx, cy, mw, Sites.GRAY);
-        for (CompoundTag h : hist) {
+        for (int idx = 0; idx < hist.size(); idx++) {
+            CompoundTag h = hist.get(idx);
             long amt = h.getLong("amt");
+            String key = h.getLong("ts") + "|" + h.getString("label");
+            os.hit(mx, cy, mw, 14, () -> openOp = openOp.equals(key) ? "" : key);
+            if (openOp.equals(key)) {
+                // Détail de l'opération (clic pour refermer).
+                var lines = Pc.wrap(h.getString("label"), mw - 16);
+                int bh = 36 + lines.size() * 10;
+                Sites.box(g, mx, cy, mw, bh, 0xFFF3FAF6, GREEN);
+                int ly = cy + 5;
+                for (String l : lines) {
+                    Pc.text(g, l, mx + 8, ly, Sites.TEXT);
+                    ly += 10;
+                }
+                String m = (amt > 0 ? "+" : "") + ClientEco.money(amt);
+                Pc.text(g, "§l" + m, mx + 8, ly + 2, amt > 0 ? GREEN : Sites.TEXT);
+                Pc.scaled(g, new java.text.SimpleDateFormat("dd/MM/yyyy 'à' HH:mm:ss").format(new java.util.Date(h.getLong("ts")))
+                        + "   ·   Solde après : " + ClientEco.money(ClientEco.balanceAfter(idx)), mx + 8, ly + 14, 0.7f, Sites.GRAY);
+                cy += bh + 2;
+                continue;
+            }
             String date = new java.text.SimpleDateFormat("dd/MM HH:mm").format(new java.util.Date(h.getLong("ts")));
             Pc.scaled(g, date, mx + 2, cy + 3, 0.65f, Sites.GRAY);
             Pc.scaled(g, Pc.clip(h.getString("label"), (int) ((mw - 150) / 0.75f)), mx + 60, cy + 3, 0.75f, Sites.TEXT);
@@ -95,6 +115,7 @@ public class BankSite implements BrowserWin.Site {
     }
 
     private boolean pro;
+    private String openOp = "";
     private String selected = "";
     private final ConnectBox connect = new ConnectBox();
     private final PcField adjAmt = new PcField("+50 ou -20").max(12), adjLabel = new PcField("Motif").max(40);

@@ -17,6 +17,7 @@ public class PhoneApp extends App {
     private String tab = "keypad";
     private String page = "";
     private String detail = "";
+    private boolean fromRecents;
     private String dial = "";
     private int scroll;
     private final TextField name = new TextField("Nom");
@@ -173,7 +174,11 @@ public class PhoneApp extends App {
             String t = Ui.day(c.getLong("ts"));
             g.drawString(font, t, x + w - 8 - font.width(t), ry + 7, Ui.sub(), false);
             g.fill(x + 20, ry + 23, x + w, ry + 24, Ui.sep());
-            os.hit(x, ry, w, 24, () -> call(other));
+            os.hit(x, ry, w, 24, () -> {
+                detail = other;
+                fromRecents = true;
+                page = "detail";
+            });
             ry += 24;
         }
         if (calls.isEmpty()) Ui.centered(g, "Aucun appel récent", x + w / 2, top + 30, Ui.sub());
@@ -207,6 +212,7 @@ public class PhoneApp extends App {
             g.fill(x + 12, ry + 19, x + w, ry + 20, Ui.sep());
             os.hit(x, ry, w, 20, () -> {
                 detail = k;
+                fromRecents = false;
                 page = "detail";
             });
             ry += 20;
@@ -242,26 +248,41 @@ public class PhoneApp extends App {
     }
 
     private void renderDetail(GuiGraphics g) {
-        navBar(g, "", "Contacts", () -> page = "", null, null);
-        String n = ClientPhone.name(detail);
-        int cy = y + TOP + 30;
-        MessagesApp.avatar(g, n, x + w / 2 - 22, cy, 44);
-        Ui.scaled(g, Ui.clip(font, n, (int) (w / 1.4f) - 10), x + w / 2f, cy + 50, 1.4f, Ui.fg(), true);
-        Ui.centered(g, SimCardItem.format(detail), x + w / 2, cy + 66, Ui.sub());
-        int bw = (w - 24) / 3, by = cy + 82;
-        button(g, "Message", x + 6, by, bw, 26, Ui.BLUE, () -> os.launch("messages", "conv:" + detail));
-        button(g, "Appel", x + 12 + bw, by, bw, 26, Ui.GREEN, () -> call(detail));
-        button(g, "Modifier", x + 18 + bw * 2, by, bw, 26, Ui.GRAY, () -> {
+        boolean known = ClientPhone.contacts.contains(detail);
+        // Fiche façon iPhone : « Modifier » en haut à droite pour un contact connu.
+        navBar(g, "", fromRecents ? "Récents" : "Contacts", () -> page = "", known ? "Modifier" : null, () -> {
             num.value = detail;
             name.value = ClientPhone.name(detail);
             page = "add";
+            os.focused = name;
         });
-        button(g, "Supprimer le contact", x + 6, by + 40, w - 12, 18, Ui.RED, () -> {
-            CompoundTag t = ClientPhone.action("contact_del");
-            t.putString("num", detail);
-            Net.toServer(t);
-            page = "";
-        });
+        String n = known ? ClientPhone.name(detail) : SimCardItem.format(detail);
+        int cy = y + TOP + 30;
+        MessagesApp.avatar(g, n, x + w / 2 - 22, cy, 44);
+        Ui.scaled(g, Ui.clip(font, n, (int) (w / 1.4f) - 10), x + w / 2f, cy + 50, 1.4f, Ui.fg(), true);
+        Ui.centered(g, known ? SimCardItem.format(detail) : "Numéro inconnu", x + w / 2, cy + 66, Ui.sub());
+        int by = cy + 82;
+        if (known) {
+            int bw = (w - 18) / 2;
+            button(g, "Rappeler", x + 6, by, bw, 26, Ui.GREEN, () -> call(detail));
+            button(g, "Message", x + 12 + bw, by, bw, 26, Ui.BLUE, () -> os.launch("messages", "conv:" + detail));
+            button(g, "Supprimer le contact", x + 6, by + 40, w - 12, 18, Ui.RED, () -> {
+                CompoundTag t = ClientPhone.action("contact_del");
+                t.putString("num", detail);
+                Net.toServer(t);
+                page = "";
+            });
+        } else {
+            button(g, "Appeler", x + 6, by, w - 12, 18, Ui.GREEN, () -> call(detail));
+            button(g, "Envoyer un message", x + 6, by + 22, w - 12, 18, Ui.BLUE, () -> os.launch("messages", "conv:" + detail));
+            button(g, "Ajouter aux contacts", x + 6, by + 44, w - 12, 18, Ui.GRAY, () -> {
+                num.value = detail;
+                name.value = "";
+                page = "add";
+                os.focused = name;
+            });
+            by += 4;
+        }
         // Fiche entreprise (colonie, metier, grade...) fournie par un autre mod
         var card = ClientPhone.cards.getCompound(detail).getList("f", net.minecraft.nbt.Tag.TAG_COMPOUND);
         if (!card.isEmpty()) {

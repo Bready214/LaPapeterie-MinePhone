@@ -53,6 +53,7 @@ public class BankApp extends App {
         switch (page) {
             case "transfer" -> transfer(g);
             case "rib" -> rib(g);
+            case "op" -> operation(g);
             default -> home(g);
         }
     }
@@ -78,9 +79,16 @@ public class BankApp extends App {
         cy += 12;
         var hist = ClientEco.history();
         if (hist.isEmpty()) Ui.text(g, "Aucune opération", x + 10, cy + 4, Ui.sub());
-        for (CompoundTag hh : hist) {
+        for (int idx = 0; idx < hist.size(); idx++) {
+            CompoundTag hh = hist.get(idx);
             long amt = hh.getLong("amt");
             Ui.roundRect(g, x + 6, cy, w - 12, 24, 6, Ui.card());
+            int sel = idx;
+            os.hit(x + 6, cy, w - 12, 24, () -> {
+                op = hh;
+                opBal = ClientEco.balanceAfter(sel);
+                page = "op";
+            });
             g.drawString(font, Ui.clip(font, hh.getString("label"), w - 80), x + 12, cy + 4, Ui.fg(), false);
             String date = new java.text.SimpleDateFormat("dd/MM HH:mm").format(new java.util.Date(hh.getLong("ts")));
             Ui.scaled(g, date, x + 12, cy + 15, 0.65f, Ui.sub(), false);
@@ -141,6 +149,37 @@ public class BankApp extends App {
             page = "home";
             os.focused = null;
         }
+    }
+
+    private CompoundTag op = new CompoundTag();
+    private long opBal;
+
+    /** Détail d'une opération : libellé complet, montant, date et heure, solde après. */
+    private void operation(GuiGraphics g) {
+        int cy = y + TOP + 30;
+        Ui.text(g, "‹ Retour", x + 8, cy, Ui.BLUE);
+        os.hit(x, cy - 3, 60, 14, this::back);
+        cy += 18;
+        long amt = op.getLong("amt");
+        String m = (amt > 0 ? "+" : "") + ClientEco.money(amt);
+        Ui.scaled(g, "§l" + m, x + w / 2f - font.width("§l" + m) * 0.9f, cy, 1.8f, amt > 0 ? 0xFF17A35E : Ui.fg(), false);
+        cy += 22;
+        var lines = Ui.wrap(font, op.getString("label"), w - 32);
+        int bh = 70 + lines.size() * 10;
+        Ui.roundRect(g, x + 8, cy, w - 16, bh, 10, Ui.card());
+        int ly = cy + 8;
+        Ui.scaled(g, "Libellé", x + 16, ly, 0.65f, Ui.sub(), false);
+        ly += 8;
+        for (String l : lines) {
+            Ui.text(g, l, x + 16, ly, Ui.fg());
+            ly += 10;
+        }
+        ly += 4;
+        Ui.scaled(g, "Date", x + 16, ly, 0.65f, Ui.sub(), false);
+        Ui.text(g, new java.text.SimpleDateFormat("dd/MM/yyyy 'à' HH:mm:ss").format(new java.util.Date(op.getLong("ts"))), x + 16, ly + 8, Ui.fg());
+        ly += 22;
+        Ui.scaled(g, "Solde après l'opération", x + 16, ly, 0.65f, Ui.sub(), false);
+        Ui.text(g, ClientEco.money(opBal), x + 16, ly + 8, Ui.fg());
     }
 
     private void rib(GuiGraphics g) {

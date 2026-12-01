@@ -56,16 +56,78 @@ public class AntsSite implements BrowserWin.Site {
         ConnectBox.connected(os, g, mx, cy, mw, GouvSite.BLUE);
         cy += 12;
         boolean agent = ClientEco.role.equals("agent");
-        if (agent) {
-            Sites.btn(os, g, "Mon espace", mx, cy, 70, 14, agentTab ? 0xFFEEEEEE : GouvSite.BLUE, agentTab ? Sites.TEXT : 0xFFFFFFFF, () -> agentTab = false);
-            Sites.btn(os, g, "Espace agent", mx + 74, cy, 80, 14, agentTab ? GouvSite.BLUE : 0xFFEEEEEE, agentTab ? 0xFFFFFFFF : Sites.TEXT, () -> {
-                agentTab = true;
-                ClientEco.send("pro_ants_list", new CompoundTag());
+        if (!ClientEco.admin && cgTab) cgTab = false;
+        if (agent || ClientEco.admin) {
+            boolean mine = !agentTab && !cgTab;
+            Sites.btn(os, g, "Mon espace", mx, cy, 70, 14, mine ? GouvSite.BLUE : 0xFFEEEEEE, mine ? 0xFFFFFFFF : Sites.TEXT, () -> {
+                agentTab = false;
+                cgTab = false;
             });
+            int bx = mx + 74;
+            if (agent) {
+                Sites.btn(os, g, "Espace agent", bx, cy, 80, 14, agentTab ? GouvSite.BLUE : 0xFFEEEEEE, agentTab ? 0xFFFFFFFF : Sites.TEXT, () -> {
+                    agentTab = true;
+                    cgTab = false;
+                    ClientEco.send("pro_ants_list", new CompoundTag());
+                });
+                bx += 84;
+            }
+            if (ClientEco.admin) {
+                Sites.btn(os, g, "Cartes grises (admin)", bx, cy, 110, 14, cgTab ? GouvSite.BLUE : 0xFFEEEEEE, cgTab ? 0xFFFFFFFF : Sites.TEXT, () -> {
+                    cgTab = true;
+                    agentTab = false;
+                    ClientEco.send("pro_cg_list", new CompoundTag());
+                });
+            }
             cy += 20;
         }
+        if (ClientEco.admin && cgTab) return cgView(os, g, y, mx, cy, mw);
         if (agent && agentTab) return agentView(b, os, g, x, y, mx, cy, mw);
         return playerView(b, os, g, x, y, mx, cy, mw);
+    }
+
+    // ---------- Admin : cartes grises ----------
+
+    private boolean cgTab;
+    private String cgConfirm = "";
+
+    private int cgView(ComputerScreen os, GuiGraphics g, int y, int mx, int cy, int mw) {
+        CompoundTag data = ClientEco.cg;
+        Pc.scaled(g, "§lCartes grises émises", mx, cy, 1.1f, Sites.TEXT);
+        Sites.btn(os, g, "Actualiser", mx + mw - 60, cy - 2, 60, 12, 0xFFEEEEEE, Sites.TEXT, () -> ClientEco.send("pro_cg_list", new CompoundTag()));
+        cy += 16;
+        if (!data.getBoolean("veh")) {
+            return Sites.para(g, "Le mod La Papeterie - Véhicules n'est pas installé sur le serveur.", mx, cy, mw, Sites.GRAY) - y + 16;
+        }
+        var list = data.getList("list", net.minecraft.nbt.Tag.TAG_COMPOUND);
+        if (list.isEmpty()) return Sites.para(g, "Aucune carte grise émise.", mx, cy, mw, Sites.GRAY) - y + 16;
+        int c1 = mx + 4, c2 = mx + 74, c3 = mx + 74 + (mw - 210) / 2, c4 = mx + mw - 130;
+        Pc.scaled(g, "§lPlaque", c1, cy, 0.7f, Sites.GRAY);
+        Pc.scaled(g, "§lModèle", c2, cy, 0.7f, Sites.GRAY);
+        Pc.scaled(g, "§lTitulaire", c3, cy, 0.7f, Sites.GRAY);
+        Pc.scaled(g, "§lDate", c4, cy, 0.7f, Sites.GRAY);
+        cy += 10;
+        for (int i = 0; i < list.size(); i++) {
+            CompoundTag r = list.getCompound(i);
+            String plate = r.getString("plate");
+            g.fill(mx, cy + 14, mx + mw, cy + 15, Sites.LINE);
+            Pc.text(g, "§l" + plate, c1, cy + 3, Sites.TEXT);
+            Pc.text(g, Pc.clip(r.getString("model"), c3 - c2 - 6), c2, cy + 3, Sites.TEXT);
+            Pc.text(g, Pc.clip(r.getString("owner"), c4 - c3 - 6), c3, cy + 3, Sites.TEXT);
+            Pc.scaled(g, date(r.getLong("date")), c4, cy + 4, 0.7f, Sites.GRAY);
+            boolean conf = cgConfirm.equals(plate);
+            Sites.btn(os, g, conf ? "Confirmer" : "Supprimer", mx + mw - 54, cy + 1, 54, 12, conf ? 0xFFE1000F : 0xFFEEEEEE,
+                    conf ? 0xFFFFFFFF : 0xFFE1000F, () -> {
+                        if (cgConfirm.equals(plate)) {
+                            CompoundTag t = new CompoundTag();
+                            t.putString("plate", plate);
+                            ClientEco.send("pro_cg_delete", t);
+                            cgConfirm = "";
+                        } else cgConfirm = plate;
+                    });
+            cy += 16;
+        }
+        return cy - y + 16;
     }
 
     // ---------- Joueur ----------

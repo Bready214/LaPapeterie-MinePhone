@@ -283,6 +283,22 @@ public final class ServerMail {
 
     private static void pro(ServerPlayer p, CompoundTag t, String a, MinecraftServer s, PhoneData d) {
         String role = role(d, p);
+        if (a.startsWith("pro_cg_")) {
+            // Cartes grises émises (mod Véhicules) : réservé aux admins.
+            if (!p.hasPermissions(2)) {
+                msg(p, "Réservé aux administrateurs");
+                return;
+            }
+            if (a.equals("pro_cg_delete")) {
+                String plate = t.getString("plate");
+                msg(p, com.minephone.compat.RegBridge.remove(s, plate) ? "Carte grise " + plate + " supprimée" : "Carte grise introuvable");
+            }
+            CompoundTag r = new CompoundTag();
+            r.put("list", com.minephone.compat.RegBridge.list(s));
+            r.putBoolean("veh", com.minephone.compat.FinesBridge.present());
+            reply(p, "cg", r);
+            return;
+        }
         if (a.startsWith("pro_ants") || a.startsWith("pro_fine") || a.startsWith("pro_vfine") || a.startsWith("pro_id")) {
             if (!role.equals("agent")) {
                 msg(p, "Réservé aux agents de l'État");

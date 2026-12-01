@@ -159,6 +159,7 @@ public final class ServerEco {
         r.put("bank", view(d, p.getUUID()));
         r.put("vfines", com.minephone.compat.FinesBridge.list(p.server, p.getUUID()));
         r.putBoolean("eco", com.minephone.compat.EcoBridge.present());
+        r.putBoolean("admin", p.hasPermissions(2));
         r.put("permit", ServerPermit.permit(d, p.getUUID()).copy());
         ServerMail.fillSession(r, d, p);
         r.put("id", identity(d, p.getUUID()).copy());

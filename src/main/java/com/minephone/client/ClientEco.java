@@ -29,7 +29,9 @@ public final class ClientEco {
     public static String email = "", role = "", allowed = "";
     public static final List<CompoundTag> inbox = new ArrayList<>(), sent = new ArrayList<>();
     /** Données des espaces pro (agent, banquier). */
-    public static CompoundTag agent = new CompoundTag(), banker = new CompoundTag();
+    public static CompoundTag agent = new CompoundTag(), banker = new CompoundTag(), cg = new CompoundTag();
+    /** Administrateur du serveur (permission 2). */
+    public static boolean admin;
 
     private ClientEco() {}
 
@@ -59,6 +61,7 @@ public final class ClientEco {
         vfines.clear();
         for (Tag x : t.getList("vfines", Tag.TAG_COMPOUND)) vfines.add((CompoundTag) x);
         ecoMod = t.getBoolean("eco");
+        admin = t.getBoolean("admin");
         permit = t.getCompound("permit");
         email = t.getString("email");
         role = t.getString("role");
@@ -91,12 +94,21 @@ public final class ClientEco {
         return l;
     }
 
+    /** Solde juste après l'opération n° i de {@link #history()} (la plus récente en 0). */
+    public static long balanceAfter(int i) {
+        var h = history();
+        long b = balance();
+        for (int k = 0; k < i && k < h.size(); k++) b -= h.get(k).getLong("amt");
+        return b;
+    }
+
     public static boolean hasId() {
         return !id.getString("nom").isEmpty();
     }
 
     static void pro(CompoundTag t) {
-        if (t.getString("kind").equals("agent")) agent = t;
+        if (t.getString("kind").equals("cg")) cg = t;
+        else if (t.getString("kind").equals("agent")) agent = t;
         else banker = t;
     }
 

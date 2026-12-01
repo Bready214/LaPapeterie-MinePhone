@@ -100,7 +100,30 @@ public final class Ui {
     }
 
     // ---------- Texte ----------
+    /**
+     * Texte qui tient dans w : s'il est trop long, il défile horizontalement (marquee) au lieu d'être coupé.
+     * Les codes de format en tête (§l…) sont conservés.
+     */
     public static String clip(Font f, String s, int w) {
+        if (f.width(s) <= w) return s;
+        if (w < 12) return cut(f, s, w);
+        int p = 0;
+        while (p + 1 < s.length() && s.charAt(p) == '§') p += 2;
+        String fmt = s.substring(0, p), body = s.substring(p);
+        // Nombre de décalages nécessaires pour voir la fin.
+        int max = 0;
+        while (max < body.length() && f.width(fmt + body.substring(max)) > w) max++;
+        long step = 160, pause = 1500;
+        long cycle = pause * 2 + max * step;
+        long t = (System.currentTimeMillis() + (s.hashCode() & 0x3FF)) % cycle;
+        int off = t < pause ? 0 : (int) Math.min(max, (t - pause) / step);
+        String vis = body.substring(off);
+        while (!vis.isEmpty() && f.width(fmt + vis) > w) vis = vis.substring(0, vis.length() - 1);
+        return fmt + vis;
+    }
+
+    /** Coupe avec « … » (sans défilement). */
+    public static String cut(Font f, String s, int w) {
         if (f.width(s) <= w) return s;
         while (!s.isEmpty() && f.width(s + "…") > w) s = s.substring(0, s.length() - 1);
         return s + "…";
