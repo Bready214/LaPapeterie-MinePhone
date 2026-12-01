@@ -1,35 +1,143 @@
-# LaPapeterie - MinePhone
+<div align="center">
 
-Des téléphones fonctionnels : carte SIM, appels vocaux, messages, photos, store d applications et MineChats.
+# 📱 La Papeterie — MinePhone
 
-| | |
+**Un téléphone complet dans Minecraft : carte SIM, appels, messages, photos, MineChats, applications, banque et même un ordinateur avec imprimante.**
+
+![Minecraft](https://img.shields.io/badge/Minecraft-1.20.1-62B47A)
+![Forge](https://img.shields.io/badge/Forge-47.x-E04E14)
+![Java](https://img.shields.io/badge/Java-17-007396)
+![Version](https://img.shields.io/badge/version-2.0.1-6C5CE7)
+![Licence](https://img.shields.io/badge/licence-All%20Rights%20Reserved-lightgrey)
+
+</div>
+
+---
+
+## Sommaire
+
+- [Fonctionnalités](#-fonctionnalités)
+- [Prérequis et installation](#-prérequis-et-installation)
+- [Démarrer avec le téléphone](#-démarrer-avec-le-téléphone)
+- [Ordinateur, box et imprimante](#-ordinateur-box-et-imprimante)
+- [Applications et intégrations](#-applications-et-intégrations)
+- [Commandes](#-commandes)
+- [Données et sécurité](#-données-et-sécurité)
+- [Compiler depuis les sources](#-compiler-depuis-les-sources)
+- [La suite La Papeterie](#-la-suite-la-papeterie)
+
+## ✨ Fonctionnalités
+
+### 📞 Téléphone et communications
+- Téléphones avec **carte SIM**, numéro, code PIN et code PUK.
+- Contacts, appels vocaux, SMS, historique et notifications.
+- Photos, galerie, envoi de photos, snaps et stories MineChats/MineGram.
+- Ouvrez le téléphone au clic droit ou avec la touche **Y** (modifiable dans les contrôles Minecraft).
+
+### 💻 Nouveautés 2.0 : un vrai petit réseau informatique
+- **Ordinateur portable** avec interface à fenêtres et applications intégrées.
+- **Box Internet** pour créer un réseau Wi-Fi local.
+- **Imprimante** pour imprimer des documents et photos compatibles.
+- Sites internes de rôle-play : messagerie, réseau social, banque, ANTS et services publics.
+
+### 📲 Applications et services
+- MineChats, MineGram, Mail, navigateur, appareil photo, galerie et réglages.
+- Services CréditCraft : comptes, IBAN, virements et historique, selon les fonctionnalités disponibles.
+- Cartes d’identité, permis, amendes et applications complémentaires.
+- API `Economy` et `Identity` pour les intégrations avec d’autres mods.
+
+Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
+
+## 📦 Prérequis et installation
+
+| Composant | Requis ? | Détail |
+|---|---|---|
+| Minecraft | Oui | 1.20.1 |
+| Minecraft Forge | Oui | 47.x |
+| [MCEF](https://www.curseforge.com/minecraft/mc-mods/mcef) | **Oui côté client** | Version compatible Minecraft 1.20.1; utilisé pour le contenu Chromium. |
+| La Papeterie - Économie | Non | Intégration facultative si le mod est installé. |
+| La Papeterie - Véhicules | Non | Intégration facultative pour les fonctions liées aux permis/amendes. |
+
+1. Installez Minecraft 1.20.1 avec Forge 47.x.
+2. Téléchargez [`minephone-2.0.1.jar`](../../releases/latest) depuis les [Releases](../../releases).
+3. Installez MinePhone sur le serveur et les clients du serveur moddé.
+4. Installez **MCEF sur les clients** : MinePhone le déclare comme dépendance client obligatoire.
+5. Installez les mods facultatifs de la suite si vous souhaitez utiliser leurs intégrations.
+
+## 🎮 Démarrer avec le téléphone
+
+1. Récupérez un téléphone et une carte SIM dans le jeu (ou dans l’onglet créatif).
+2. Activez la carte SIM en la plaçant dans votre inventaire; consultez son infobulle pour ses informations de déverrouillage.
+3. Insérez la SIM dans le téléphone, puis utilisez le téléphone au clic droit ou avec **Y**.
+4. Utilisez les applications pour gérer vos contacts, messages, photos et services.
+5. Après plusieurs erreurs de PIN, utilisez le PUK de la carte SIM pour la débloquer.
+
+Le PIN et le PUK sont associés à la carte et visibles dans son infobulle : traitez la carte comme un objet de jeu permettant l’accès au compte lié.
+
+## 🖥️ Ordinateur, box et imprimante
+
+- Placez la **box Internet** et configurez le réseau depuis son interface.
+- Connectez un ordinateur à un réseau Wi-Fi disponible dans sa portée (jusqu’à 40 blocs selon le code du mod).
+- Interagissez avec l’ordinateur pour ouvrir son interface et lancer les applications/sites intégrés.
+- Reliez ou utilisez une imprimante réseau depuis les fonctions prévues en jeu.
+- Le navigateur de l’ordinateur propose des **sites internes prédéfinis**; il ne s’agit pas d’un navigateur général destiné à ouvrir librement n’importe quel site Internet.
+
+## 🧩 Applications et intégrations
+
+Certaines fonctions nécessitent un autre mod de la suite :
+
+| Intégration | Fonction |
 |---|---|
-| Minecraft | 1.20.1 |
-| Loader | Forge 47.x |
-| Version | 2.0.1 |
-| Auteurs | Bready |
+| [La Papeterie - Économie](https://github.com/Yahiito/LaPapeterie-Economie) | Services économiques et paiements lorsqu’ils sont disponibles. |
+| [La Papeterie - Véhicules](https://github.com/Yahiito/LaPapeterie-Vehicules) | Fonctions liées aux amendes et aux permis. |
+| [PersoManager](https://github.com/Bready214/LaPapeterie-PersoManager) | Intégration d’identité à la création du personnage. |
 
-## Installation
+Ces mods ne sont **pas** requis pour installer ou utiliser le téléphone et les applications de base.
 
-1. Installer Minecraft Forge 1.20.1 (47.x).
-2. Télécharger `minephone-2.0.1.jar` depuis la page [Releases](../../releases/latest).
-3. Placer le jar dans le dossier `mods/` du client et du serveur.
+## 💬 Commandes
 
+| Commande | Permission | Effet |
+|---|---:|---|
+| `/minephone mail <adresse> <categorie>` | 2 | Définit une catégorie/rôle pour une adresse connue (`agent`, `banquier`, `particulier`). |
+| `/minephone pro <joueur> <role>` | 2 | Gère le droit de créer un compte professionnel (`agent`, `banquier`, `aucun`). |
+| `/creditcraft donner <joueur> <montant>` | 2 | Crédite le compte CréditCraft du joueur. |
+| `/creditcraft amende <joueur> <montant> <motif>` | 2 | Ajoute une amende au joueur. |
 
-## Compiler depuis les sources
+Certaines fonctions et intégrations téléphoniques sont accessibles par les applications plutôt que par une commande.
 
-```
+## 💾 Données et sécurité
+
+- Les données téléphoniques du serveur sont sauvegardées dans les données du monde (`minephone.dat`).
+- Les fichiers de photos sont conservés dans `minephone_photos/` à côté des données du monde.
+- Les messages, photos et autres données peuvent être visibles ou accessibles par les joueurs concernés; utilisez le mod en connaissance de cause sur un serveur partagé.
+- Le téléphone utilise MCEF côté client pour les contenus Chromium. La disponibilité des services externes et des pages web dépend de leur accès réseau et de leurs conditions d’utilisation.
+
+## 🛠️ Compiler depuis les sources
+
+Prérequis : **JDK 17**.
+
+```bash
+# Windows
+./gradlew.bat build
+
+# Linux / macOS
 ./gradlew build
 ```
 
-Le jar est produit dans `build/libs/`. Java 17 requis.
+Le JAR est généré dans `build/libs/`. Certaines dépendances d’intégration utilisées uniquement pour le développement peuvent devoir être fournies dans `libs/`; elles ne sont pas nécessaires à l’installation de base du mod.
 
-## Licence
+## 🧩 La suite La Papeterie
 
-All Rights Reserved
+| Mod | Description |
+|---|---|
+| [ArchitectureCraft](https://github.com/Bready214/LaPapeterie-ArchitectureCraft) | Formes et éléments de construction architecturale. |
+| [CinemaTV](https://github.com/Bready214/LaPapeterie-CinemaTV) | Écrans, médias et équipements de cinéma. |
+| [ColonyLife](https://github.com/Bready214/LaPapeterie-ColonyLife) | Des citoyens MineColonies avec mémoire et interactions. |
+| [Electricity Age](https://github.com/Bready214/LaPapeterie-Electricity) | Réseaux et machines électriques pour Create. |
+| [FlenixRoads](https://github.com/Bready214/LaPapeterie-FlenixRoads) | Routes et marquages routiers. |
+| [Malisis’ Doors](https://github.com/Bready214/LaPapeterie-MalisisDoors) | Portage 1.12.2 de portes et mécanismes animés. |
+| [PersoManager](https://github.com/Bready214/LaPapeterie-PersoManager) | Création et personnalisation du personnage. |
 
-## Nouveautés 2.0.1
+## 📄 Licence
 
-- Ajout des ordinateurs portables, imprimantes et boîtes Internet.
-- Ajout de nouvelles applications et de services intégrés : banque, courrier, Wi-Fi et Internet.
-- Ajout de la gestion de l'économie, des cartes d'identité, des permis et de l'impression.
+Tous droits réservés.
