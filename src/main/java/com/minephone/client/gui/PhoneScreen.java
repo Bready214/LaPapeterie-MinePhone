@@ -1,0 +1,944 @@
+package com.minephone.client.gui;
+
+import com.minephone.client.ClientPhone;
+import com.minephone.client.gui.apps.CallView;
+import com.minephone.network.Net;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
+import org.lwjgl.glfw.GLFW;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.BiConsumer;
+
+/** L'iPhone ouvert : cadre, écran verrouillé, code PIN, écran d'accueil et applications. */
+public class PhoneScreen extends Screen {
+    private record Hit(int x, int y, int w, int h, Runnable r) {}
+    private record DragHit(int x, int y, int w, int h, BiConsumer<Double, Double> r) {}
+
+    public static final List<String> DOCK = List.of("phone", "internet", "messages", "camera");
+
+    private final List<Hit> hits = new ArrayList<>();
+    private final List<DragHit> dragHits = new ArrayList<>();
+    private final List<int[]> clips = new ArrayList<>();
+    private DragHit dragging;
+
+    public int px, py, pw, ph, sx, sy, sw, sh;
+    private String mode = "lock";
+    private App app;
+    private CallView callView;
+    private boolean callHidden, editing;
+    public TextField focused;
+    private String pendingApp, pendingArg = "";
+    private final TextField pin = new TextField("").digits(8);
+    private String pinMsg = "";
+    private String pukValue;
+    private int ticks, bez = 5;
+
+    public PhoneScreen() {
+        super(Component.literal("iPhone"));
+    }
+
+    public static PhoneScreen openApp(String id, String arg) {
+        PhoneScreen s = new PhoneScreen();
+        s.pendingApp = id;
+        s.pendingArg = arg == null ? "" : arg;
+        s.mode = locked() ? "lock" : "home";
+        return s;
+    }
+
+    @Override
+    protected void init() {
+        float zoom = ClientPhone.flag("zoom") ? 1.25f : 1f;
+        ph = Math.min(height - 12, (int) (330 * zoom));
+        pw = (int) (ph * 0.49f);
+        if (pw > width - 10) {
+            pw = width - 10;
+            ph = (int) (pw / 0.49f);
+        }
+        px = (width - pw) / 2;
+        py = (height - ph) / 2;
+        int bez = Math.max(5, pw / 26);
+        this.bez = bez;
+        sx = px + bez;
+        sy = py + bez;
+        sw = pw - bez * 2;
+        sh = ph - bez * 2;
+        if (pendingApp != null && !locked()) {
+            String id = pendingApp;
+            pendingApp = null;
+            launch(id, pendingArg);
+        } else if (app != null) {
+            app.attach(this, sx, sy, sw, sh);
+        }
+        if (callView == null) callView = new CallView();
+        callView.attach(this, sx, sy, sw, sh);
+    }
+
+    /** Nouvel état reçu du serveur (SIM insérée/retirée, verrouillage…). */
+    public void refresh() {
+        if (locked() && !mode.equals("lock") && !mode.equals("code")) {
+            if (app != null) app.close();
+            app = null;
+            mode = "lock";
+            return;
+        }
+        if (ClientPhone.hasSim() && !ClientPhone.unlocked && !ClientPhone.dead && !mode.equals("lock")) {
+            mode = ClientPhone.blocked ? "puk" : "pin";
+            pin.value = "";
+        }
+    }
+
+    public void onCall() {
+        if (ClientPhone.callState.isEmpty()) callHidden = false;
+        else if (ClientPhone.callState.equals("in")) callHidden = false;
+    }
+
+    /** Téléphone protégé par un code et pas encore déverrouillé ? */
+    public static boolean locked() {
+        return ClientPhone.hasLock && !ClientPhone.deviceOk;
+    }
+
+    public void onDeviceUnlock(String res, int left, int secs) {
+        pin.value = "";
+        switch (res) {
+            case "ok" -> {
+                ClientPhone.deviceOk = true;
+                pinMsg = "";
+                mode = "lock";
+                unlockFlow();
+                if (pendingApp != null && mode.equals("home")) {
+                    String id = pendingApp;
+                    pendingApp = null;
+                    launch(id, pendingArg);
+                }
+            }
+            case "bad" -> pinMsg = "Code incorrect. " + left + " essai" + (left > 1 ? "s" : "") + " restant" + (left > 1 ? "s" : "");
+            case "wait" -> pinMsg = "iPhone désactivé. Réessaie dans " + secs + " s";
+            default -> {}
+        }
+    }
+
+    public void onUnlock(String res, int left) {
+        switch (res) {
+            case "ok" -> {
+                mode = "home";
+                pinMsg = "";
+                ClientPhone.send("sync");
+                if (pendingApp != null) {
+                    String id = pendingApp;
+                    pendingApp = null;
+                    launch(id, pendingArg);
+                }
+            }
+            case "bad" -> {
+                pinMsg = "Code PIN incorrect. " + left + " essai" + (left > 1 ? "s" : "") + " restant" + (left > 1 ? "s" : "");
+                pin.value = "";
+            }
+            case "blocked" -> {
+                mode = "puk";
+                pukValue = null;
+                pinMsg = "SIM bloquée. Saisis le code PUK.";
+                pin.value = "";
+            }
+            case "badpuk" -> {
+                pinMsg = "Code PUK incorrect";
+                pukValue = null;
+                pin.value = "";
+            }
+            default -> {}
+        }
+    }
+
+    public void launch(String id, String arg) {
+        if (app != null) app.close();
+        focused = null;
+        App a = Apps.create(id);
+        if (a == null) return;
+        app = a;
+        app.attach(this, sx, sy, sw, sh);
+        app.open(arg == null ? "" : arg);
+        mode = "app";
+    }
+
+    public void home() {
+        if (app != null) app.close();
+        app = null;
+        focused = null;
+        editing = false;
+        mode = "home";
+    }
+
+    public void hideCall() {
+        callHidden = true;
+    }
+
+    // ---------- Zones cliquables ----------
+
+    public void hit(int x, int y, int w, int h, Runnable r) {
+        int[] c = clips.isEmpty() ? null : clips.get(clips.size() - 1);
+        if (c != null) {
+            int x0 = Math.max(x, c[0]), y0 = Math.max(y, c[1]), x1 = Math.min(x + w, c[2]), y1 = Math.min(y + h, c[3]);
+            if (x1 <= x0 || y1 <= y0) return;
+            x = x0;
+            y = y0;
+            w = x1 - x0;
+            h = y1 - y0;
+        }
+        hits.add(new Hit(x, y, w, h, r));
+    }
+
+    public void dragHit(int x, int y, int w, int h, BiConsumer<Double, Double> r) {
+        dragHits.add(new DragHit(x, y, w, h, r));
+    }
+
+    public void pushClip(GuiGraphics g, int x0, int y0, int x1, int y1) {
+        clips.add(new int[]{x0, y0, x1, y1});
+        g.enableScissor(x0, y0, x1, y1);
+    }
+
+    public void popClip(GuiGraphics g) {
+        clips.remove(clips.size() - 1);
+        g.disableScissor();
+    }
+
+    // ---------- Rendu ----------
+
+    @Override
+    public void render(GuiGraphics g, int mx, int my, float pt) {
+        hits.clear();
+        dragHits.clear();
+        clips.clear();
+        g.fill(0, 0, width, height, 0x80000000);
+        int color = ClientPhone.phoneColor() | 0xFF000000;
+        // Le coin de l'écran doit rester dans le cadre arrondi : rayon limité par la bordure.
+        int rad = (int) (bez * 3.3f);
+        // Boutons latéraux
+        drawSideButtons(g, color);
+        // Cadre en titane et bordure noire
+        Ui.roundRectV(g, px, py, pw, ph, rad, Ui.shade(color, 1.25f), Ui.shade(color, 0.85f));
+        Ui.roundRect(g, px + 2, py + 2, pw - 4, ph - 4, rad - 2, 0xFF050505);
+
+        pushClip(g, sx, sy, sx + sw, sy + sh);
+        boolean lightStatus = true;
+        switch (mode) {
+            case "lock" -> renderLock(g);
+            case "pin", "puk", "code" -> renderPin(g);
+            case "home" -> renderHome(g);
+            default -> {
+                if (app != null) {
+                    g.fill(sx, sy, sx + sw, sy + sh, Ui.bg());
+                    app.render(g, mx, my, pt);
+                    lightStatus = app.lightStatus();
+                }
+            }
+        }
+        boolean showCall = !ClientPhone.callState.isEmpty() && !callHidden && !mode.equals("lock");
+        if (!ClientPhone.callState.isEmpty() && !callHidden && mode.equals("lock")) showCall = true;
+        if (showCall) {
+            hits.clear();
+            dragHits.clear();
+            callView.render(g, mx, my, pt);
+            lightStatus = true;
+        }
+        renderStatus(g, lightStatus);
+        // Barre d'accueil
+        if (!mode.equals("lock") && !mode.equals("pin") && !mode.equals("puk") && !mode.equals("code")) {
+            int hw = sw / 3;
+            g.fill(sx + (sw - hw) / 2, sy + sh - 5, sx + (sw + hw) / 2, sy + sh - 3, lightStatus ? 0xFFFFFFFF : 0xFF000000);
+            hit(sx + (sw - hw) / 2 - 6, sy + sh - 10, hw + 12, 10, this::home);
+        }
+        renderVolumeHud(g);
+        int bright = ClientPhone.setting("bright", 100);
+        if (bright < 100) g.fill(sx, sy, sx + sw, sy + sh, ((int) ((100 - bright) * 1.9f)) << 24);
+        popClip(g);
+        Ui.cornerMask(g, sx, sy, sw, sh, rad - bez, 0xFF050505);
+        sideButtonHits();
+    }
+
+    // ---------- Boutons physiques ----------
+
+    private final long[] pressedAt = new long[5];
+    private long hudAt;
+    private String hudKind = "";
+
+    /** Les boutons s'enfoncent un instant quand on clique dessus. */
+    private int press(int i) {
+        return System.currentTimeMillis() - pressedAt[i] < 150 ? 1 : 0;
+    }
+
+    private void drawSideButtons(GuiGraphics g, int color) {
+        int c = Ui.shade(color, 0.8f);
+        g.fill(px - 2 + press(0), py + ph / 6, px, py + ph / 6 + 8, Ui.shade(color, 0.7f));      // bouton Action / silencieux
+        g.fill(px - 2 + press(1), py + ph / 4, px, py + ph / 4 + 18, c);                       // volume +
+        g.fill(px - 2 + press(2), py + ph / 4 + 22, px, py + ph / 4 + 40, c);                  // volume -
+        g.fill(px + pw, py + ph / 4, px + pw + 2 - press(3), py + ph / 4 + 26, c);             // bouton latéral
+        g.fill(px + pw, py + ph * 3 / 5, px + pw + 2 - press(4), py + ph * 3 / 5 + 14, Ui.shade(color, 0.7f)); // commande photo
+    }
+
+    private void sideButtonHits() {
+        hit(px - 7, py + ph / 6 - 2, 8, 12, () -> sideButton(0));
+        hit(px - 7, py + ph / 4 - 1, 8, 20, () -> sideButton(1));
+        hit(px - 7, py + ph / 4 + 21, 8, 20, () -> sideButton(2));
+        hit(px + pw - 1, py + ph / 4 - 1, 8, 28, () -> sideButton(3));
+        hit(px + pw - 1, py + ph * 3 / 5 - 1, 8, 16, () -> sideButton(4));
+    }
+
+    /** Le volume réglé par les boutons : appel en cours, sinon médias (musique, vidéos). */
+    private static String volumeKey() {
+        return ClientPhone.callState.equals("active") ? "callVol" : "mediaVol";
+    }
+
+    private void sideButton(int i) {
+        pressedAt[i] = System.currentTimeMillis();
+        var sm = minecraft.getSoundManager();
+        switch (i) {
+            case 0 -> {
+                boolean silent = !ClientPhone.flag("silent");
+                ClientPhone.settings().putBoolean("silent", silent);
+                ClientPhone.saveSettings();
+                hudKind = silent ? "silent" : "ring";
+                hudAt = System.currentTimeMillis();
+                sm.play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_HAT.get(), silent ? 0.7f : 1.3f, 0.5f));
+            }
+            case 1, 2 -> {
+                String k = volumeKey();
+                int v = ClientPhone.setting(k, 80);
+                v = Math.max(0, Math.min(100, v + (i == 1 ? 6 : -6)));
+                ClientPhone.settings().putInt(k, v);
+                ClientPhone.saveSettings();
+                com.minephone.client.BackgroundMedia.applyVolumeAll();
+                hudKind = "volume";
+                hudAt = System.currentTimeMillis();
+                if (!ClientPhone.flag("silent"))
+                    sm.play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_HAT.get(), 1.6f, 0.25f * v / 100f));
+            }
+            case 3 -> {
+                // Bouton latéral : verrouille l'écran.
+                if (app != null) app.close();
+                app = null;
+                focused = null;
+                mode = "lock";
+                if (ClientPhone.hasLock) {
+                    ClientPhone.deviceOk = false;
+                    ClientPhone.send("lock_now");
+                }
+                sm.play(SimpleSoundInstance.forUI(SoundEvents.WOODEN_BUTTON_CLICK_OFF, 1.5f, 0.4f));
+            }
+            default -> {
+                // Commande de l'appareil photo
+                if (locked()) mode = "lock";
+                else launch("camera", "");
+            }
+        }
+    }
+
+    /** Barre de volume façon iOS sur le bord gauche de l'écran. */
+    private void renderVolumeHud(GuiGraphics g) {
+        long age = System.currentTimeMillis() - hudAt;
+        if (hudAt == 0 || age > 1600) return;
+        int alpha = age > 1300 ? (int) (255 * (1600 - age) / 300f) : 255;
+        int a = Math.max(0, Math.min(255, alpha)) << 24;
+        if (hudKind.equals("volume")) {
+            int v = ClientPhone.setting(volumeKey(), 80);
+            int bw = 10, bh = sh / 4, bx = sx + 4, by = sy + sh / 4 - 8;
+            Ui.roundRect(g, bx, by, bw, bh, 5, a | 0x505055);
+            int fh = bh * v / 100;
+            if (fh > 0) Ui.roundRect(g, bx, by + bh - fh, bw, fh, Math.min(5, fh / 2), a | 0xFFFFFF);
+            String icon = v == 0 ? "✕" : "♪";
+            g.drawString(font, icon, bx + bw / 2 - font.width(icon) / 2, by + bh + 3, a | 0xFFFFFF, true);
+            String label = ClientPhone.callState.equals("active") ? "Appel" : "Médias";
+            Ui.scaled(g, label, bx + bw / 2f, by - 8, 0.6f, a | 0xFFFFFF, true);
+        } else {
+            boolean silent = hudKind.equals("silent");
+            String s = silent ? "Mode silencieux" : "Sonnerie";
+            int tw = font.width(s) + 26, tx = sx + (sw - tw) / 2, ty = sy + 18;
+            Ui.roundRect(g, tx, ty, tw, 16, 8, a | 0x1C1C1E);
+            g.drawString(font, silent ? "⊘" : "♫", tx + 7, ty + 4, a | (silent ? 0xFF3B30 : 0xFFFFFF), false);
+            g.drawString(font, s, tx + 19, ty + 4, a | 0xFFFFFF, false);
+        }
+    }
+
+    private void renderStatus(GuiGraphics g, boolean light) {
+        int c = light ? 0xFFFFFFFF : 0xFF000000;
+        String time = Ui.gameTime();
+        int ty = sy + 5;
+        // Dynamic Island
+        int iw = sw * 30 / 100;
+        Ui.roundRect(g, sx + (sw - iw) / 2, sy + 3, iw, 10, 5, 0xFF000000);
+        if (!ClientPhone.callState.isEmpty() && callHidden) {
+            Ui.roundRect(g, sx + 6, sy + 3, font.width(time) + 8, 10, 5, Ui.GREEN);
+            g.drawString(font, time, sx + 10, ty + 1, 0xFFFFFFFF, false);
+            hit(sx + 4, sy + 2, font.width(time) + 12, 12, () -> callHidden = false);
+        } else {
+            g.drawString(font, "§l" + time, sx + 12, ty + 1, c, false);
+        }
+        int rx = sx + sw - 10;
+        // Batterie
+        g.fill(rx - 14, ty + 1, rx, ty + 8, c & 0x80FFFFFF);
+        g.fill(rx - 13, ty + 2, rx - 3, ty + 7, c);
+        g.fill(rx, ty + 3, rx + 1, ty + 6, c & 0x80FFFFFF);
+        rx -= 18;
+        if (ClientPhone.flag("airplane")) {
+            g.drawString(font, "✈", rx - 8, ty + 1, c, false);
+        } else if (!ClientPhone.hasSim()) {
+            String s = "Pas de SIM";
+            g.drawString(font, s, rx - font.width(s), ty + 1, c, false);
+        } else if (!ClientPhone.unlocked) {
+            String s = "SIM verrouillée";
+            g.drawString(font, s, rx - font.width(s), ty + 1, c, false);
+        } else {
+            g.drawString(font, "5G", rx - 10, ty + 1, c, false);
+            rx -= 13;
+            for (int i = 0; i < 4; i++) g.fill(rx - 14 + i * 4, ty + 7 - i * 2, rx - 11 + i * 4, ty + 8, c);
+        }
+    }
+
+    private void renderLock(GuiGraphics g) {
+        Ui.wallpaper(g, sx, sy, sw, sh);
+        long now = System.currentTimeMillis();
+        var lvl = minecraft.level;
+        String date = "Jour " + (lvl == null ? 1 : lvl.getDayTime() / 24000 + 1)
+                + (lvl != null && lvl.isRaining() ? " · Pluie" : "");
+        // Cadenas
+        int lx = sx + sw / 2;
+        g.fill(lx - 4, sy + 22, lx + 4, sy + 28, 0xFFFFFFFF);
+        g.fill(lx - 3, sy + 18, lx - 2, sy + 22, 0xFFFFFFFF);
+        g.fill(lx + 2, sy + 18, lx + 3, sy + 22, 0xFFFFFFFF);
+        g.fill(lx - 2, sy + 17, lx + 2, sy + 18, 0xFFFFFFFF);
+        Ui.scaled(g, date, lx, sy + 36, 1f, 0xFFFFFFFF, true);
+        Ui.scaled(g, Ui.gameTime(), lx, sy + 48, Math.max(2.5f, sw / 45f), 0xFFFFFFFF, true);
+        // Notifications récentes
+        int ny = sy + sh / 2 - 20;
+        notifRects.clear();
+        List<LockNotif> list = lockNotifs();
+        for (int i = 0; i < list.size() && ny < sy + sh - 80; i++) {
+            LockNotif n = list.get(i);
+            int off = swipe.getOrDefault(n.key(), 0);
+            int nx = sx + 8, nw = sw - 16;
+            // Bouton ✕ révélé en glissant vers la gauche
+            if (off < 0) {
+                int cx = nx + nw - 18;
+                Ui.circle(g, cx, ny + 14, 11, 0xD0505058);
+                Ui.centered(g, "✕", cx, ny + 10, 0xFFFFFFFF);
+            }
+            Ui.roundRect(g, nx + off, ny, nw, 28, 8, 0xD0303035);
+            Apps.drawIcon(g, n.app(), nx + off + 4, ny + 5, 18);
+            g.drawString(font, Ui.clip(font, n.title(), nw - 64), nx + off + 26, ny + 5, 0xFFFFFFFF, false);
+            String when = Ui.day(n.ts());
+            g.drawString(font, when, nx + off + nw - 4 - font.width(when), ny + 5, 0xFF9A9AA0, false);
+            g.drawString(font, Ui.clip(font, n.text(), nw - 30), nx + off + 26, ny + 16, 0xFFD0D0D0, false);
+            notifRects.add(new int[]{nx, ny, nw, 28, i});
+            ny += 31;
+        }
+        if (list.size() > 1) {
+            String clear = "Tout effacer";
+            g.drawString(font, clear, sx + sw - 10 - font.width(clear), sy + sh / 2 - 32, 0xFFE0E0E0, false);
+            hit(sx + sw - 14 - font.width(clear), sy + sh / 2 - 35, font.width(clear) + 8, 13, () -> {
+                for (LockNotif n : lockNotifs()) dismiss(n.key());
+            });
+        }
+        lastNotifs = list;
+        // Lampe torche et appareil photo
+        Ui.circle(g, sx + 26, sy + sh - 28, 12, 0x80303035);
+        Ui.circle(g, sx + sw - 26, sy + sh - 28, 12, 0x80303035);
+        Ui.centered(g, "◐", sx + 26, sy + sh - 32, 0xFFFFFFFF);
+        Ui.centered(g, "◉", sx + sw - 26, sy + sh - 32, 0xFFFFFFFF);
+        Ui.centered(g, (System.currentTimeMillis() / 600) % 2 == 0 ? "Clique pour déverrouiller" : "", lx, sy + sh - 14, 0xFFE0E0E0);
+        g.fill(sx + sw / 3, sy + sh - 5, sx + sw * 2 / 3, sy + sh - 3, 0xFFFFFFFF);
+        hit(sx + sw - 40, sy + sh - 42, 28, 28, () -> {
+            unlockFlow();
+            if (mode.equals("home")) launch("camera", "");
+        });
+        hit(sx, sy, sw, sh, this::unlockFlow);
+    }
+
+    // ---------- Notifications de l'écran verrouillé ----------
+
+    public record LockNotif(String key, String app, String arg, String title, String text, long ts) {}
+
+    private final List<int[]> notifRects = new ArrayList<>();
+    private final java.util.Map<String, Integer> swipe = new java.util.HashMap<>();
+    private List<LockNotif> lastNotifs = new ArrayList<>();
+    private String swipeKey;
+    private double swipeStartX;
+    private int swipeBase;
+    private boolean swipeMoved;
+
+    private static void dismiss(String key) {
+        CompoundTag d = ClientPhone.settings().getCompound("ndis");
+        d.putBoolean(key, true);
+        // On ne garde que les plus récentes pour ne pas grossir à l'infini.
+        if (d.size() > 200) for (String k : new ArrayList<>(d.getAllKeys()).subList(0, 100)) d.remove(k);
+        ClientPhone.settings().put("ndis", d);
+        ClientPhone.saveSettings();
+    }
+
+    /** Ce qui n'a pas encore été lu ni supprimé : messages, snaps, chats, appels manqués. */
+    public static List<LockNotif> lockNotifs() {
+        List<LockNotif> out = new ArrayList<>();
+        CompoundTag dis = ClientPhone.settings().getCompound("ndis");
+        String me = ClientPhone.number;
+        if (me.isEmpty()) return out;
+        long seenFallback = ClientPhone.settings().getLong("seenMsgs");
+        for (CompoundTag m : ClientPhone.msgs) {
+            String f = m.getString("f");
+            if (f.equals(me) || !m.getString("t").equals(me)) continue;
+            if (m.getLong("id") <= MessagesUnread.seenOf(f, seenFallback)) continue;
+            String key = "m" + m.getLong("id");
+            if (dis.getBoolean(key)) continue;
+            String txt = switch (m.getString("ty")) {
+                case "photo" -> "Photo";
+                case "items" -> ItemList.preview();
+                case "link" -> m.getString("tx");
+                default -> m.getString("tx");
+            };
+            out.add(new LockNotif(key, "messages", "conv:" + f, ClientPhone.name(f), txt, m.getLong("ts")));
+        }
+        for (CompoundTag s : ClientPhone.snaps) {
+            if (!s.getString("t").equals(me) || s.getString("f").equals(me) || s.getBoolean("o")) continue;
+            String key = "s" + s.getLong("id");
+            if (dis.getBoolean(key)) continue;
+            boolean text = s.getString("ty").equals("text");
+            out.add(new LockNotif(key, "minechats", "", "MineChats",
+                    ClientPhone.name(s.getString("f")) + (text ? " : " + s.getString("tx") : " t'a envoyé un snap"), s.getLong("ts")));
+        }
+        long seenCalls = ClientPhone.settings().getLong("seenCalls");
+        for (CompoundTag c : ClientPhone.calls) {
+            if (!c.getString("t").equals(me) || !c.getString("st").equals("missed") || c.getLong("ts") <= seenCalls) continue;
+            String key = "c" + c.getLong("ts");
+            if (dis.getBoolean(key)) continue;
+            out.add(new LockNotif(key, "phone", "", "Appel manqué", ClientPhone.name(c.getString("f")), c.getLong("ts")));
+        }
+        out.sort((a, b) -> Long.compare(b.ts(), a.ts()));
+        return out;
+    }
+
+    private void unlockFlow() {
+        playClick();
+        if (locked()) {
+            mode = "code";
+            pin.value = "";
+        } else if (ClientPhone.hasSim() && !ClientPhone.unlocked && !ClientPhone.dead) {
+            mode = ClientPhone.blocked ? "puk" : "pin";
+            pin.value = "";
+            pinMsg = ClientPhone.blocked ? "SIM bloquée. Saisis le code PUK (voir la carte SIM)." : "";
+        } else mode = "home";
+    }
+
+    private void renderPin(GuiGraphics g) {
+        Ui.wallpaper(g, sx, sy, sw, sh);
+        g.fill(sx, sy, sx + sw, sy + sh, 0xA0000000);
+        boolean puk = mode.equals("puk"), code = mode.equals("code");
+        int len = code ? Math.max(4, ClientPhone.lockLen) : puk ? (pukValue == null ? 8 : 4) : 4;
+        String title = code ? "Saisir le code" : puk ? (pukValue == null ? "Code PUK" : "Nouveau code PIN") : "Code PIN de la SIM";
+        Ui.centered(g, title, sx + sw / 2, sy + 34, 0xFFFFFFFF);
+        // Points
+        int dw = 10, total = len * dw;
+        for (int i = 0; i < len; i++) {
+            int cx = sx + (sw - total) / 2 + i * dw + 5;
+            if (i < pin.value.length()) Ui.circle(g, cx, sy + 52, 3, 0xFFFFFFFF);
+            else {
+                Ui.circle(g, cx, sy + 52, 3, 0xFFFFFFFF);
+                Ui.circle(g, cx, sy + 52, 2, 0xFF303030);
+            }
+        }
+        if (!pinMsg.isEmpty()) {
+            int yy = sy + 62;
+            for (String l : Ui.wrap(font, pinMsg, sw - 16)) {
+                Ui.centered(g, l, sx + sw / 2, yy, 0xFFFF6961);
+                yy += 10;
+            }
+        }
+        // Clavier
+        int bs = Math.min(sw / 5, 30), gap = bs / 3;
+        int kx = sx + (sw - bs * 3 - gap * 2) / 2, ky = sy + sh / 2 - 20;
+        String[] keys = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫"};
+        String[] letters = {"", "ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ", "", "+", ""};
+        for (int i = 0; i < 12; i++) {
+            if (keys[i].isEmpty()) continue;
+            int bx = kx + (i % 3) * (bs + gap), by = ky + (i / 3) * (bs + gap / 2);
+            String k = keys[i];
+            if (!k.equals("⌫")) {
+                Ui.circle(g, bx + bs / 2, by + bs / 2, bs / 2, 0x50FFFFFF);
+                Ui.scaled(g, k, bx + bs / 2f, by + bs / 2f - 7, 1.4f, 0xFFFFFFFF, true);
+                Ui.scaled(g, letters[i], bx + bs / 2f, by + bs / 2f + 5, 0.5f, 0xFFFFFFFF, true);
+            } else Ui.centered(g, k, bx + bs / 2, by + bs / 2 - 4, 0xFFFFFFFF);
+            hit(bx, by, bs, bs, () -> pinKey(k));
+        }
+        String skip = code ? "" : "Ignorer";
+        g.drawString(font, skip, sx + sw - font.width(skip) - 10, sy + sh - 20, 0xFFFFFFFF, false);
+        if (!code) hit(sx + sw - font.width(skip) - 14, sy + sh - 24, font.width(skip) + 8, 14, () -> mode = locked() ? "lock" : "home");
+        g.drawString(font, "Annuler", sx + 10, sy + sh - 20, 0xFFFFFFFF, false);
+        hit(sx + 6, sy + sh - 24, font.width("Annuler") + 8, 14, () -> {
+            mode = "lock";
+            pin.value = "";
+        });
+    }
+
+    private void pinKey(String k) {
+        playClick();
+        if (k.equals("⌫")) {
+            if (!pin.value.isEmpty()) pin.value = pin.value.substring(0, pin.value.length() - 1);
+            return;
+        }
+        if (mode.equals("code")) {
+            if (pin.value.length() >= Math.max(4, ClientPhone.lockLen)) return;
+            pin.value += k;
+            if (pin.value.length() == Math.max(4, ClientPhone.lockLen)) {
+                CompoundTag t = ClientPhone.action("unlock_phone");
+                t.putString("code", pin.value);
+                Net.toServer(t);
+            }
+            return;
+        }
+        boolean puk = mode.equals("puk");
+        int len = puk && pukValue == null ? 8 : 4;
+        if (pin.value.length() >= len) return;
+        pin.value += k;
+        if (pin.value.length() == len) {
+            if (!puk) {
+                CompoundTag t = ClientPhone.action("unlock");
+                t.putString("pin", pin.value);
+                Net.toServer(t);
+                pin.value = "";
+            } else if (pukValue == null) {
+                pukValue = pin.value;
+                pin.value = "";
+                pinMsg = "";
+            } else {
+                CompoundTag t = ClientPhone.action("puk");
+                t.putString("puk", pukValue);
+                t.putString("newpin", pin.value);
+                Net.toServer(t);
+                pin.value = "";
+            }
+        }
+    }
+
+    private void renderHome(GuiGraphics g) {
+        Ui.wallpaper(g, sx, sy, sw, sh);
+        int icon = Math.max(18, sw * 16 / 100);
+        int cellW = sw / 4;
+        // Widget météo / horloge
+        int wy = sy + App.TOP + 6, wh = icon + 18;
+        Ui.roundRect(g, sx + 8, wy, sw - 16, wh, 12, 0x80202025);
+        var mc = minecraft;
+        String biome = "";
+        String weather = "Ensoleillé";
+        int temp = 18;
+        if (mc.level != null && mc.player != null) {
+            var b = mc.level.getBiome(mc.player.blockPosition());
+            biome = b.unwrapKey().map(k -> k.location().getPath().replace('_', ' ')).orElse("");
+            float t = b.value().getBaseTemperature();
+            temp = Math.round(t * 20 - 2);
+            weather = mc.level.isThundering() ? "Orageux" : mc.level.isRaining() ? (t < 0.15f ? "Neige" : "Pluie") : (mc.level.isNight() ? "Nuit claire" : "Ensoleillé");
+        }
+        Ui.scaled(g, temp + "°", sx + 16, wy + 6, 2f, 0xFFFFFFFF, false);
+        g.drawString(font, Ui.clip(font, weather, sw / 2 - 20), sx + 16, wy + 26, 0xFFFFFFFF, false);
+        g.drawString(font, Ui.clip(font, biome.isEmpty() ? "" : Character.toUpperCase(biome.charAt(0)) + biome.substring(1), sw / 2 - 20),
+                sx + 16, wy + 36, 0xFFC8C8D0, false);
+        String day = "Jour " + (mc.level == null ? 1 : mc.level.getDayTime() / 24000 + 1);
+        g.drawString(font, day, sx + sw - 16 - font.width(day), wy + 8, 0xFFFFFFFF, false);
+        String gt = Ui.gameTime();
+        g.drawString(font, "⌚ " + gt, sx + sw - 16 - font.width("⌚ " + gt), wy + 20, 0xFFC8C8D0, false);
+        hit(sx + 8, wy, sw - 16, wh, () -> {
+            if (ClientPhone.apps().contains("meteo")) launch("meteo", "");
+        });
+
+        // Grille d'applications
+        List<String> apps = new ArrayList<>(ClientPhone.apps());
+        apps.removeAll(DOCK);
+        int gy = wy + wh + 10;
+        int rowH = icon + 16;
+        for (int i = 0; i < apps.size(); i++) {
+            String id = apps.get(i);
+            int cx = sx + (i % 4) * cellW + (cellW - icon) / 2;
+            int cy = gy + (i / 4) * rowH;
+            if (cy + icon > sy + sh - icon - 20) break;
+            int jig = editing && !Apps.ALL.get(id).system() ? (int) (Math.sin(ticks * 1.3 + i) * 1.2) : 0;
+            Apps.drawIcon(g, id, cx + jig, cy, icon);
+            String label = Apps.name(id);
+            Ui.scaled(g, Ui.clip(font, label, (int) (cellW / 0.7f) - 2), cx + icon / 2f, cy + icon + 3, 0.7f, 0xFFFFFFFF, true);
+            badge(g, id, cx + icon, cy);
+            if (editing && !Apps.ALL.get(id).system()) {
+                Ui.circle(g, cx + 2, cy + 2, 5, 0xFF8E8E93);
+                g.drawString(font, "-", cx, cy - 2, 0xFFFFFFFF, false);
+                hit(cx - 4, cy - 4, 12, 12, () -> {
+                    List<String> l = new ArrayList<>(ClientPhone.apps());
+                    l.remove(id);
+                    ClientPhone.setApps(l);
+                });
+            } else hit(cx, cy, icon, icon, () -> {
+                if (editing) editing = false;
+                else launch(id, "");
+            });
+        }
+        if (editing) {
+            Ui.roundRect(g, sx + sw - 46, sy + App.TOP + 1, 40, 12, 6, 0xC0FFFFFF);
+            Ui.centered(g, "OK", sx + sw - 26, sy + App.TOP + 3, 0xFF000000);
+            hit(sx + sw - 46, sy + App.TOP, 40, 14, () -> editing = false);
+        }
+        // Dock
+        int dh = icon + 14, dy = sy + sh - dh - 10;
+        // Lecteur « En cours de lecture » (musique en arrière-plan)
+        if (com.minephone.client.BackgroundMedia.playing()) {
+            var entry = com.minephone.client.BackgroundMedia.all().entrySet().iterator().next();
+            String key = entry.getKey();
+            var e = entry.getValue();
+            int my = dy - 30;
+            Ui.roundRect(g, sx + 6, my, sw - 12, 26, 12, 0xC0202025);
+            Apps.drawIcon(g, e.app, sx + 10, my + 4, 18);
+            g.drawString(font, Ui.clip(font, Apps.name(e.app), sw - 110), sx + 32, my + 4, 0xFFFFFFFF, false);
+            g.drawString(font, e.paused ? "En pause" : "Lecture en cours", sx + 32, my + 14, 0xFFB0B0B8, false);
+            int bx = sx + sw - 62;
+            g.drawString(font, e.paused ? "▶" : "❚❚", bx, my + 9, 0xFFFFFFFF, false);
+            hit(bx - 4, my, 16, 26, () -> com.minephone.client.BackgroundMedia.togglePause(key));
+            g.drawString(font, "⏭", bx + 18, my + 9, 0xFFFFFFFF, false);
+            hit(bx + 14, my, 16, 26, () -> com.minephone.client.BackgroundMedia.next(key));
+            g.drawString(font, "✕", bx + 36, my + 9, 0xFFFFFFFF, false);
+            hit(bx + 32, my, 18, 26, () -> com.minephone.client.BackgroundMedia.stop(key));
+            hit(sx + 6, my, sw - 80, 26, () -> launch(e.app, ""));
+        }
+        Ui.roundRect(g, sx + 6, dy, sw - 12, dh, 16, 0x70E0E0E8);
+        for (int i = 0; i < DOCK.size(); i++) {
+            String id = DOCK.get(i);
+            int cx = sx + 6 + (sw - 12) * i / 4 + ((sw - 12) / 4 - icon) / 2;
+            Apps.drawIcon(g, id, cx, dy + 7, icon);
+            badge(g, id, cx + icon, dy + 7);
+            hit(cx, dy + 7, icon, icon, () -> launch(id, ""));
+        }
+    }
+
+    private void badge(GuiGraphics g, String id, int rx, int ty) {
+        int n = 0;
+        if (id.equals("messages")) n = MessagesUnread.count();
+        else if (id.equals("minechats")) n = (int) ClientPhone.snaps.stream()
+                .filter(s -> s.getString("t").equals(ClientPhone.number) && !s.getBoolean("o")).count();
+        else if (id.equals("phone")) n = (int) ClientPhone.calls.stream()
+                .filter(c -> c.getString("t").equals(ClientPhone.number) && c.getString("st").equals("missed")
+                        && c.getLong("ts") > ClientPhone.settings().getLong("seenCalls")).count();
+        if (n <= 0) return;
+        String s = n > 99 ? "99+" : String.valueOf(n);
+        int bw = Math.max(10, font.width(s) + 4);
+        Ui.roundRect(g, rx - bw / 2 - 1, ty - 4, bw, 10, 5, Ui.RED);
+        g.drawString(font, s, rx - font.width(s) / 2 - 1, ty - 3, 0xFFFFFFFF, false);
+    }
+
+    // ---------- Entrées ----------
+
+    public static void playClick() {
+        if (ClientPhone.flag("keyClicks"))
+            net.minecraft.client.Minecraft.getInstance().getSoundManager()
+                    .play(SimpleSoundInstance.forUI(SoundEvents.WOODEN_BUTTON_CLICK_ON, 2f, 0.15f));
+    }
+
+    @Override
+    public boolean mouseClicked(double mx, double my, int button) {
+        if (button == 1 && mode.equals("home") && Ui.in(mx, my, sx, sy, sw, sh)) {
+            editing = !editing;
+            return true;
+        }
+        if (app instanceof com.minephone.client.gui.apps.BrowserApp b && mode.equals("app")
+                && (ClientPhone.callState.isEmpty() || callHidden) && b.press(mx, my, button)) return true;
+        // Notification de l'écran verrouillé : on attend de savoir si c'est un clic ou un glissement.
+        if (mode.equals("lock") && button == 0 && (ClientPhone.callState.isEmpty() || callHidden)) {
+            for (int[] r : notifRects) {
+                if (Ui.in(mx, my, r[0], r[1], r[2], r[3]) && r[4] < lastNotifs.size()) {
+                    swipeKey = lastNotifs.get(r[4]).key();
+                    swipeStartX = mx;
+                    swipeBase = swipe.getOrDefault(swipeKey, 0);
+                    swipeMoved = false;
+                    return true;
+                }
+            }
+        }
+        for (DragHit d : dragHits) {
+            if (Ui.in(mx, my, d.x(), d.y(), d.w(), d.h())) {
+                dragging = d;
+                d.r().accept(mx, my);
+                return true;
+            }
+        }
+        for (int i = hits.size() - 1; i >= 0; i--) {
+            Hit h = hits.get(i);
+            if (Ui.in(mx, my, h.x(), h.y(), h.w(), h.h())) {
+                focused = null;
+                h.r().run();
+                return true;
+            }
+        }
+        focused = null;
+        return super.mouseClicked(mx, my, button);
+    }
+
+    @Override
+    public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
+        if (swipeKey != null) {
+            int off = (int) Math.max(-60, Math.min(0, swipeBase + mx - swipeStartX));
+            if (Math.abs(mx - swipeStartX) > 3) swipeMoved = true;
+            swipe.put(swipeKey, off);
+            return true;
+        }
+        if (dragging != null) {
+            dragging.r().accept(mx, my);
+            return true;
+        }
+        if (app != null && mode.equals("app") && app.drag(mx, my, dx, dy)) return true;
+        return super.mouseDragged(mx, my, button, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(double mx, double my, int button) {
+        if (swipeKey != null) {
+            String key = swipeKey;
+            swipeKey = null;
+            int off = swipe.getOrDefault(key, 0);
+            if (!swipeMoved) {
+                // Simple clic : sur le ✕ révélé → supprimer ; sinon ouvrir l'appli concernée.
+                if (off < -20 && mx > sx + sw - 8 - 32) {
+                    dismiss(key);
+                } else if (off < 0) {
+                    swipe.put(key, 0);
+                } else {
+                    for (LockNotif n : lastNotifs) {
+                        if (n.key().equals(key)) {
+                            pendingApp = n.app();
+                            pendingArg = n.arg();
+                        }
+                    }
+                    unlockFlow();
+                    if (mode.equals("home") && pendingApp != null) {
+                        String id = pendingApp;
+                        pendingApp = null;
+                        launch(id, pendingArg);
+                    }
+                }
+            } else if (off < -52) {
+                dismiss(key); // glissé jusqu'au bout
+            } else {
+                swipe.put(key, off < -20 ? -40 : 0);
+            }
+            return true;
+        }
+        dragging = null;
+        if (app != null && mode.equals("app")) app.release(mx, my);
+        return super.mouseReleased(mx, my, button);
+    }
+
+    @Override
+    public void mouseMoved(double mx, double my) {
+        if (app instanceof com.minephone.client.gui.apps.BrowserApp b && mode.equals("app")) b.mouseMoved(mx, my);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mx, double my, double d) {
+        if (app != null && mode.equals("app") && app.scroll(mx, my, d)) return true;
+        return super.mouseScrolled(mx, my, d);
+    }
+
+    @Override
+    public boolean keyPressed(int key, int scan, int mods) {
+        if (key == GLFW.GLFW_KEY_ESCAPE) {
+            if (focused != null) {
+                focused = null;
+                return true;
+            }
+            if (!ClientPhone.callState.isEmpty() && !callHidden && !ClientPhone.callState.equals("in")) {
+                callHidden = true;
+                return true;
+            }
+            if (mode.equals("app") && app != null && !app.back()) home();
+            else if (mode.equals("home") || mode.equals("lock") || mode.equals("pin") || mode.equals("puk") || mode.equals("code")) onClose();
+            return true;
+        }
+        if (mode.equals("pin") || mode.equals("puk") || mode.equals("code")) {
+            if (key == GLFW.GLFW_KEY_BACKSPACE) pinKey("⌫");
+            return true;
+        }
+        if (focused != null) return focused.key(key, mods);
+        if (mode.equals("app") && app != null && app.key(key, scan, mods)) return true;
+        if (minecraft.options.keyInventory.matches(key, scan) || com.minephone.client.ClientSetup.OPEN.matches(key, scan)) {
+            onClose();
+            return true;
+        }
+        return super.keyPressed(key, scan, mods);
+    }
+
+    @Override
+    public boolean keyReleased(int key, int scan, int mods) {
+        if (app instanceof com.minephone.client.gui.apps.BrowserApp b && mode.equals("app") && focused == null)
+            return b.keyReleased(key, scan, mods);
+        return super.keyReleased(key, scan, mods);
+    }
+
+    @Override
+    public boolean charTyped(char c, int mods) {
+        if (mode.equals("pin") || mode.equals("puk") || mode.equals("code")) {
+            if (Character.isDigit(c)) pinKey(String.valueOf(c));
+            return true;
+        }
+        if (focused != null) return focused.chr(c);
+        if (mode.equals("app") && app != null) return app.chr(c);
+        return false;
+    }
+
+    @Override
+    public void tick() {
+        ticks++;
+        if (mode.equals("app") && app != null) app.tick();
+        if (callView != null && !ClientPhone.callState.isEmpty()) callView.tick();
+    }
+
+    @Override
+    public void removed() {
+        if (app != null) app.close();
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
+    @Override
+    public void renderBackground(GuiGraphics g) {}
+
+    /** Petit utilitaire pour le badge iMessage. */
+    public static final class MessagesUnread {
+        public static int count() {
+            long seen = ClientPhone.settings().getLong("seenMsgs");
+            int n = 0;
+            for (CompoundTag m : ClientPhone.msgs)
+                if (m.getString("t").equals(ClientPhone.number) && !m.getString("f").equals(ClientPhone.number)
+                        && m.getLong("id") > seenOf(m.getString("f"), seen)) n++;
+            return n;
+        }
+
+        public static long seenOf(String num, long fallback) {
+            CompoundTag s = ClientPhone.settings().getCompound("seen");
+            return s.contains(num) ? s.getLong(num) : fallback;
+        }
+
+        public static void markSeen(String num) {
+            long max = 0;
+            for (CompoundTag m : ClientPhone.msgs)
+                if (m.getString("f").equals(num) || m.getString("t").equals(num)) max = Math.max(max, m.getLong("id"));
+            CompoundTag s = ClientPhone.settings().getCompound("seen");
+            if (s.getLong(num) != max) {
+                s.putLong(num, max);
+                ClientPhone.settings().put("seen", s);
+                ClientPhone.saveSettings();
+                // Accusé de lecture envoyé à l'expéditeur
+                if (ClientPhone.online()) {
+                    CompoundTag t = ClientPhone.action("msg_read");
+                    t.putString("num", num);
+                    com.minephone.network.Net.toServer(t);
+                }
+            }
+        }
+    }
+}

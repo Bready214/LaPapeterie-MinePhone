@@ -1,0 +1,272 @@
+package com.minephone.server;
+
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+
+/** MineGram : publications photo, j'aime, commentaires, abonnements, activité. Comptes = numéros de SIM. */
+public final class ServerGram {
+    private static final int MAX_POSTS = 800;
+
+    private ServerGram() {}
+
+    private static ListTag posts(PhoneData d) {
+        if (!d.gram.contains("posts")) d.gram.put("posts", new ListTag());
+        return d.gram.getList("posts", Tag.TAG_COMPOUND);
+    }
+
+    private static CompoundTag sub(PhoneData d, String key) {
+        if (!d.gram.contains(key)) d.gram.put(key, new CompoundTag());
+        return d.gram.getCompound(key);
+    }
+
+    private static ListTag following(PhoneData d, String num) {
+        CompoundTag f = sub(d, "follows");
+        if (!f.contains(num)) f.put(num, new ListTag());
+        return f.getList(num, Tag.TAG_STRING);
+    }
+
+    private static boolean contains(ListTag l, String s) {
+        for (Tag t : l) if (t.getAsString().equals(s)) return true;
+        return false;
+    }
+
+    private static void remove(ListTag l, String s) {
+        l.removeIf(t -> t.getAsString().equals(s));
+    }
+
+    private static CompoundTag post(PhoneData d, long id) {
+        for (Tag t : posts(d)) if (((CompoundTag) t).getLong("id") == id) return (CompoundTag) t;
+        return null;
+    }
+
+    private static void activity(ServerPlayer p, PhoneData d, String me, String to, String type, String text, long post) {
+        activity(p.server, p.getGameProfile().getName(), d, me, to, type, text, post);
+    }
+
+    private static void activity(MinecraftServer srv, String who, PhoneData d, String me, String to, String type, String text, long post) {
+        if (to.equals(me)) return;
+        CompoundTag act = sub(d, "activity");
+        if (!act.contains(to)) act.put(to, new ListTag());
+        ListTag l = act.getList(to, Tag.TAG_COMPOUND);
+        CompoundTag a = new CompoundTag();
+        a.putString("ty", type);
+        a.putString("name", who);
+        a.putString("tx", text);
+        a.putLong("post", post);
+        a.putLong("ts", System.currentTimeMillis());
+        l.add(a);
+        while (l.size() > 60) l.remove(0);
+        String msg = switch (type) {
+            case "like" -> who + " a aimé ta publication";
+            case "comment" -> who + " a commenté : " + text;
+            default -> who + " s'est abonné(e) à toi";
+        };
+        CompoundTag n = new CompoundTag();
+        n.putString("text", msg);
+        ServerPhone.sendToNumber(srv, to, "gram_notif", n);
+    }
+
+    /** Une publication a changé : tous les joueurs en ligne la reçoivent. */
+    private static void broadcast(ServerPlayer p, CompoundTag post, boolean deleted) { broadcast(p.server, post, deleted); }
+
+    private static void broadcast(MinecraftServer srv, CompoundTag post, boolean deleted) {
+        CompoundTag t = new CompoundTag();
+        t.put("post", post.copy());
+        t.putBoolean("del", deleted);
+        for (ServerPlayer o : srv.getPlayerList().getPlayers()) ServerPhone.send(o, "gram_post", t.copy());
+    }
+
+    // ------------------------------------------------------------ comptes virtuels (PNJ d'autres mods)
+
+    /** Nom et bio d'un compte virtuel (apparait dans les suggestions). */
+    public static void profile(MinecraftServer s, String num, String name, String bio) {
+        PhoneData d = PhoneData.get(s);
+        sub(d, "names").putString(num, name);
+        if (bio != null) sub(d, "bios").putString(num, bio.length() > 120 ? bio.substring(0, 120) : bio);
+        d.setDirty();
+    }
+
+    /** Publication sans photo : grande icone d'objet (ex. minecraft:bread) + legende. Renvoie l'id. */
+    public static long post(MinecraftServer s, String num, String name, String item, String cap) {
+        PhoneData d = PhoneData.get(s);
+        CompoundTag post = new CompoundTag();
+        post.putLong("id", d.id());
+        post.putString("f", num);
+        post.putString("name", name);
+        post.putLong("p", 0);
+        post.putString("item", item == null ? "" : item);
+        post.putString("cap", cap.length() > 300 ? cap.substring(0, 300) : cap);
+        post.putLong("ts", System.currentTimeMillis());
+        post.put("likes", new ListTag());
+        post.put("com", new ListTag());
+        posts(d).add(post);
+        while (posts(d).size() > MAX_POSTS) posts(d).remove(0);
+        sub(d, "names").putString(num, name);
+        d.setDirty();
+        broadcast(s, post, false);
+        return post.getLong("id");
+    }
+
+    public static void like(MinecraftServer s, String num, String name, long id) {
+        PhoneData d = PhoneData.get(s);
+        CompoundTag post = post(d, id);
+        if (post == null) return;
+        ListTag likes = post.getList("likes", Tag.TAG_STRING);
+        if (contains(likes, num)) return;
+        likes.add(StringTag.valueOf(num));
+        post.put("likes", likes);
+        activity(s, name, d, num, post.getString("f"), "like", "", id);
+        d.setDirty();
+        broadcast(s, post, false);
+    }
+
+    public static void comment(MinecraftServer s, String num, String name, long id, String tx) {
+        PhoneData d = PhoneData.get(s);
+        CompoundTag post = post(d, id);
+        if (post == null || tx.isBlank()) return;
+        if (tx.length() > 200) tx = tx.substring(0, 200);
+        ListTag com = post.getList("com", Tag.TAG_COMPOUND);
+        CompoundTag c = new CompoundTag();
+        c.putString("f", num);
+        c.putString("name", name);
+        c.putString("tx", tx);
+        c.putLong("ts", System.currentTimeMillis());
+        com.add(c);
+        while (com.size() > 100) com.remove(0);
+        post.put("com", com);
+        activity(s, name, d, num, post.getString("f"), "comment", tx, id);
+        d.setDirty();
+        broadcast(s, post, false);
+    }
+
+    public static void follow(MinecraftServer s, String num, String name, String who) {
+        PhoneData d = PhoneData.get(s);
+        if (who.equals(num) || !d.exists(who)) return;
+        ListTag f = following(d, num);
+        if (contains(f, who)) return;
+        f.add(StringTag.valueOf(who));
+        sub(d, "follows").put(num, f);
+        activity(s, name, d, num, who, "follow", "", 0);
+        d.setDirty();
+    }
+
+    /** Les {@code n} dernieres publications (copies). */
+    public static java.util.List<CompoundTag> recent(MinecraftServer s, int n) {
+        ListTag l = posts(PhoneData.get(s));
+        java.util.List<CompoundTag> out = new java.util.ArrayList<>();
+        for (int i = Math.max(0, l.size() - n); i < l.size(); i++) out.add(((CompoundTag) l.get(i)).copy());
+        return out;
+    }
+
+    public static boolean handle(ServerPlayer p, String me, String a, CompoundTag t) {
+        PhoneData d = PhoneData.get(p.server);
+        sub(d, "names").putString(me, p.getGameProfile().getName());
+        switch (a) {
+            case "gram_sync" -> sync(p, me, d);
+            case "gram_post" -> {
+                long pid = t.getLong("pid");
+                if (pid <= 0) return true;
+                String cap = t.getString("cap");
+                if (cap.length() > 300) cap = cap.substring(0, 300);
+                CompoundTag post = new CompoundTag();
+                post.putLong("id", d.id());
+                post.putString("f", me);
+                post.putString("name", p.getGameProfile().getName());
+                post.putLong("p", pid);
+                post.putString("cap", cap);
+                post.putLong("ts", System.currentTimeMillis());
+                post.put("likes", new ListTag());
+                post.put("com", new ListTag());
+                posts(d).add(post);
+                while (posts(d).size() > MAX_POSTS) posts(d).remove(0);
+                broadcast(p, post, false);
+            }
+            case "gram_like" -> {
+                CompoundTag post = post(d, t.getLong("post"));
+                if (post == null) return true;
+                ListTag likes = post.getList("likes", Tag.TAG_STRING);
+                if (contains(likes, me)) remove(likes, me);
+                else {
+                    likes.add(StringTag.valueOf(me));
+                    activity(p, d, me, post.getString("f"), "like", "", post.getLong("id"));
+                }
+                post.put("likes", likes);
+                broadcast(p, post, false);
+            }
+            case "gram_comment" -> {
+                CompoundTag post = post(d, t.getLong("post"));
+                String tx = t.getString("tx").trim();
+                if (post == null || tx.isEmpty()) return true;
+                if (tx.length() > 200) tx = tx.substring(0, 200);
+                ListTag com = post.getList("com", Tag.TAG_COMPOUND);
+                CompoundTag c = new CompoundTag();
+                c.putString("f", me);
+                c.putString("name", p.getGameProfile().getName());
+                c.putString("tx", tx);
+                c.putLong("ts", System.currentTimeMillis());
+                com.add(c);
+                while (com.size() > 100) com.remove(0);
+                post.put("com", com);
+                activity(p, d, me, post.getString("f"), "comment", tx, post.getLong("id"));
+                broadcast(p, post, false);
+            }
+            case "gram_del" -> {
+                CompoundTag post = post(d, t.getLong("post"));
+                if (post == null || !post.getString("f").equals(me)) return true;
+                posts(d).remove(post);
+                broadcast(p, post, true);
+            }
+            case "gram_follow" -> {
+                String who = t.getString("num");
+                if (who.equals(me) || !d.exists(who)) return true;
+                ListTag f = following(d, me);
+                if (contains(f, who)) remove(f, who);
+                else {
+                    f.add(StringTag.valueOf(who));
+                    activity(p, d, me, who, "follow", "", 0);
+                }
+                sub(d, "follows").put(me, f);
+                sync(p, me, d);
+            }
+            case "gram_bio" -> {
+                String bio = t.getString("bio");
+                sub(d, "bios").putString(me, bio.length() > 120 ? bio.substring(0, 120) : bio);
+                sync(p, me, d);
+            }
+            default -> {
+                return false;
+            }
+        }
+        d.setDirty();
+        return true;
+    }
+
+    static void sync(ServerPlayer p, String me, PhoneData d) {
+        CompoundTag r = new CompoundTag();
+        ListTag posts = posts(d);
+        ListTag out = new ListTag();
+        for (int i = Math.max(0, posts.size() - 300); i < posts.size(); i++) out.add(posts.get(i).copy());
+        r.put("posts", out);
+        r.put("following", following(d, me).copy());
+        CompoundTag followers = new CompoundTag();
+        CompoundTag followingCount = new CompoundTag();
+        CompoundTag all = sub(d, "follows");
+        for (String k : all.getAllKeys()) {
+            ListTag l = all.getList(k, Tag.TAG_STRING);
+            followingCount.putInt(k, l.size());
+            for (Tag x : l) followers.putInt(x.getAsString(), followers.getInt(x.getAsString()) + 1);
+        }
+        r.put("followers", followers);
+        r.put("followingCount", followingCount);
+        r.put("names", sub(d, "names").copy());
+        r.put("bios", sub(d, "bios").copy());
+        CompoundTag act = sub(d, "activity");
+        r.put("activity", act.contains(me) ? act.getList(me, Tag.TAG_COMPOUND).copy() : new ListTag());
+        ServerPhone.send(p, "gram", r);
+    }
+
+}

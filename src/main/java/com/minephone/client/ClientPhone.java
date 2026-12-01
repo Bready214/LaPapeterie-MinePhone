@@ -1,0 +1,367 @@
+package com.minephone.client;
+
+import com.minephone.Ringtones;
+import com.minephone.client.gui.PhoneScreen;
+import com.minephone.item.SimCardItem;
+import com.minephone.network.Net;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/** État du téléphone ouvert côté client + réception des paquets du serveur. */
+public final class ClientPhone {
+    public static CompoundTag phone = new CompoundTag();
+    public static UUID id;
+    public static boolean unlocked, blocked, dead;
+    /** Code de verrouillage de l'appareil (vérifié par le serveur). */
+    public static boolean hasLock, deviceOk;
+    public static int lockLen;
+    public static String number = "";
+    public static CompoundTag contacts = new CompoundTag();
+    /** Fiches entreprise des contacts (lignes virtuelles) : num -> {f:[{k,v}]}. */
+    public static CompoundTag cards = new CompoundTag();
+    public static final List<CompoundTag> msgs = new ArrayList<>();
+    public static final List<CompoundTag> calls = new ArrayList<>();
+    public static long[] gallery = new long[0];
+    public static final List<CompoundTag> snaps = new ArrayList<>();
+    public static final List<CompoundTag> stories = new ArrayList<>();
+    public static CompoundTag scores = new CompoundTag();
+    public static CompoundTag online = new CompoundTag();
+    /** Accusés de lecture : numéro → {id, ts} du dernier de mes messages qu'il a lu. */
+    public static CompoundTag reads = new CompoundTag();
+    /** « est en train d'écrire » : "msg:numéro" ou "snap:numéro" → fin d'affichage (ms). */
+    public static final java.util.Map<String, Long> typing = new java.util.HashMap<>();
+
+    public static boolean isTyping(String app, String num) {
+        Long until = typing.get(app + ":" + num);
+        return until != null && until > System.currentTimeMillis();
+    }
+
+    private static long lastTypingSent;
+
+    /** Prévient le correspondant que j'écris (au plus toutes les 2 s). */
+    public static void sendTyping(String app, String to) {
+        long now = System.currentTimeMillis();
+        if (!online() || now - lastTypingSent < 2000) return;
+        lastTypingSent = now;
+        CompoundTag t = action("typing");
+        t.putString("to", to);
+        t.putString("app", app);
+        com.minephone.network.Net.toServer(t);
+    }
+    // MineGram
+    public static final List<CompoundTag> gramPosts = new ArrayList<>();
+    public static final java.util.Set<String> gramFollowing = new java.util.HashSet<>();
+    public static CompoundTag gramFollowers = new CompoundTag(), gramFollowingCount = new CompoundTag(),
+            gramNames = new CompoundTag(), gramBios = new CompoundTag();
+    public static final List<CompoundTag> gramActivity = new ArrayList<>();
+
+    /** Numéro de la conversation affichée (pas de notification pour elle). */
+    public static String viewing = "";
+
+    // Appel en cours
+    public static String callState = "", callNum = "";
+    public static long callSince;
+
+    /** Incrémenté à chaque changement : les écrans se rafraîchissent. */
+    public static int rev;
+
+    private ClientPhone() {}
+
+    public static CompoundTag settings() {
+        if (!phone.contains("set")) phone.put("set", new CompoundTag());
+        return phone.getCompound("set");
+    }
+
+    public static int setting(String k, int def) {
+        CompoundTag s = settings();
+        return s.contains(k) ? s.getInt(k) : def;
+    }
+
+    public static boolean flag(String k) {
+        return settings().getBoolean(k);
+    }
+
+    public static boolean dark() {
+        return flag("dark");
+    }
+
+    public static List<String> apps() {
+        List<String> out = new ArrayList<>();
+        for (Tag t : phone.getList("apps", Tag.TAG_STRING)) out.add(t.getAsString());
+        return out;
+    }
+
+    public static void setApps(List<String> apps) {
+        ListTag l = new ListTag();
+        for (String a : apps) l.add(StringTag.valueOf(a));
+        phone.put("apps", l);
+        CompoundTag t = action("save");
+        t.put("apps", l.copy());
+        Net.toServer(t);
+    }
+
+    public static void saveSettings() {
+        CompoundTag t = action("save");
+        t.put("set", settings().copy());
+        Net.toServer(t);
+        rev++;
+    }
+
+    public static void saveNotes(ListTag notes) {
+        phone.put("notes", notes);
+        CompoundTag t = action("save");
+        t.put("notes", notes.copy());
+        Net.toServer(t);
+    }
+
+    public static CompoundTag action(String a) {
+        CompoundTag t = new CompoundTag();
+        t.putString("a", a);
+        if (id != null) t.putUUID("id", id);
+        return t;
+    }
+
+    public static void send(String a) {
+        Net.toServer(action(a));
+    }
+
+    public static boolean hasSim() {
+        return phone.contains("sim");
+    }
+
+    /** Accès Internet : Wi-Fi (par défaut) ou données de la SIM, sauf en mode avion. */
+    public static boolean internet() {
+        return !flag("airplane") && (!flag("noWifi") || online());
+    }
+
+    public static boolean online() {
+        return hasSim() && unlocked && !flag("airplane");
+    }
+
+    public static String name(String num) {
+        if (num == null || num.isEmpty()) return "";
+        if (contacts.contains(num)) return contacts.getString(num);
+        return SimCardItem.format(num);
+    }
+
+    public static int phoneColor() {
+        var mc = Minecraft.getInstance();
+        if (mc.player != null && id != null) {
+            for (var s : mc.player.getInventory().items) {
+                if (s.getItem() instanceof com.minephone.item.PhoneItem p && s.hasTag() && s.getTag().hasUUID("pid")
+                        && s.getTag().getUUID("pid").equals(id)) return p.color;
+            }
+        }
+        return 0x6E2A33;
+    }
+
+    // ---------- Sons ----------
+
+    public static void playTone(int tone) {
+        int[] notes = Ringtones.tone(tone);
+        var mc = Minecraft.getInstance();
+        for (int i = 0; i < notes.length; i++) {
+            if (notes[i] < 0) continue;
+            int n = notes[i];
+            Scheduler.later(i * 3, () -> mc.getSoundManager().play(SimpleSoundInstance.forUI(Ringtones.toneInstrument(tone),
+                    Ringtones.pitch(n), setting("msgVol", 70) / 100f)));
+        }
+    }
+
+    // ---------- Paquets ----------
+
+    public static void handle(CompoundTag t) {
+        var mc = Minecraft.getInstance();
+        String a = t.getString("a");
+        switch (a) {
+            case "open" -> {
+                CompoundTag ph = t.getCompound("phone");
+                UUID nid = ph.hasUUID("pid") ? ph.getUUID("pid") : null;
+                boolean same = nid != null && nid.equals(id);
+                phone = ph;
+                id = nid;
+                unlocked = t.getBoolean("unlocked");
+                blocked = t.getBoolean("blocked");
+                dead = t.getBoolean("dead");
+                hasLock = t.getBoolean("hasLock");
+                deviceOk = t.getBoolean("deviceOk");
+                lockLen = t.getInt("lockLen");
+                if (!same || !hasSim()) clearAccount();
+                number = hasSim() ? ph.getCompound("sim").getString("num") : "";
+                if (unlocked) send("sync");
+                if (mc.screen instanceof PhoneScreen ps) ps.refresh();
+                else mc.setScreen(new PhoneScreen());
+            }
+            case "unlock" -> {
+                String res = t.getString("res");
+                if (res.equals("ok")) {
+                    unlocked = true;
+                    blocked = false;
+                } else if (res.equals("blocked")) blocked = true;
+                if (mc.screen instanceof PhoneScreen ps) ps.onUnlock(res, t.getInt("left"));
+            }
+            case "unlock_phone" -> {
+                if (mc.screen instanceof PhoneScreen ps) ps.onDeviceUnlock(t.getString("res"), t.getInt("left"), t.getInt("secs"));
+            }
+            case "device_locked" -> {
+                deviceOk = false;
+                if (mc.screen instanceof PhoneScreen ps) ps.refresh();
+            }
+            case "locked" -> {
+                unlocked = false;
+                if (mc.screen instanceof PhoneScreen ps) ps.refresh();
+            }
+            case "sync" -> {
+                number = t.getString("num");
+                contacts = t.getCompound("contacts");
+                cards = t.getCompound("cards");
+                fill(msgs, t.getList("msgs", Tag.TAG_COMPOUND));
+                fill(calls, t.getList("calls", Tag.TAG_COMPOUND));
+                gallery = t.getLongArray("gallery");
+                fill(snaps, t.getList("snaps", Tag.TAG_COMPOUND));
+                fill(stories, t.getList("stories", Tag.TAG_COMPOUND));
+                scores = t.getCompound("scores");
+                online = t.getCompound("online");
+                reads = t.getCompound("reads");
+            }
+            case "msg" -> {
+                CompoundTag m = t.getCompound("m");
+                typing.remove("msg:" + m.getString("f"));
+                msgs.add(m);
+                String from = m.getString("f");
+                if (!from.equals(number) && !from.equals(viewing)) {
+                    String body = switch (m.getString("ty")) {
+                        case "photo" -> "Photo";
+                        case "items" -> com.minephone.client.gui.ItemList.preview();
+                        case "link" -> "Lien : " + m.getString("tx");
+                        default -> m.getString("tx");
+                    };
+                    notify("messages", name(from), body);
+                }
+            }
+            case "gallery" -> gallery = t.getLongArray("gallery");
+            case "photo" -> PhotoCache.receive(t.getLong("pid"), t.getByteArray("img"));
+            case "photo_saved" -> {
+                long pid = t.getLong("pid");
+                CompoundTag ctx = t.getCompound("ctx");
+                String kind = ctx.getString("kind");
+                if (kind.equals("msg")) {
+                    CompoundTag m = action("send_msg");
+                    m.putString("to", ctx.getString("to"));
+                    m.putString("type", "photo");
+                    m.putLong("pid", pid);
+                    Net.toServer(m);
+                    mc.setScreen(PhoneScreen.openApp("messages", "conv:" + ctx.getString("to")));
+                } else if (kind.equals("gram")) {
+                    mc.setScreen(PhoneScreen.openApp("minegram", "post:" + pid));
+                } else if (kind.equals("snap")) {
+                    mc.setScreen(PhoneScreen.openApp("minechats", "send:" + pid + (ctx.contains("to") ? ":" + ctx.getString("to") : "")));
+                } else {
+                    notify("photos", "Photos", "Photo enregistrée dans la galerie");
+                }
+            }
+            case "call" -> {
+                String st = t.getString("state");
+                String num = t.getString("num");
+                if (st.equals("end")) {
+                    if (callState.equals("in") && !num.isEmpty()) notify("phone", "Appel manqué", name(num));
+                    callState = "";
+                    VoiceClient.stop();
+                } else {
+                    callState = st;
+                    callNum = num;
+                    if (st.equals("active")) {
+                        callSince = System.currentTimeMillis();
+                        VoiceClient.start();
+                    }
+                    if (st.equals("in")) notify("phone", "Appel entrant", name(num) + " — touche " + ClientSetup.keyName() + " pour répondre");
+                }
+                if (mc.screen instanceof PhoneScreen ps) ps.onCall();
+            }
+            case "snap" -> {
+                CompoundTag s = t.getCompound("s");
+                if (s.getString("ty").equals("text")) typing.remove("snap:" + s.getString("f"));
+                snaps.removeIf(x -> x.getLong("id") == s.getLong("id"));
+                snaps.add(s);
+                boolean text = s.getString("ty").equals("text");
+                if (text) {
+                    if (s.getString("t").equals(number) && !s.getBoolean("o") && !viewing.equals("mc:" + s.getString("f")))
+                        notify("minechats", name(s.getString("f")), s.getString("tx"));
+                } else if (s.getString("t").equals(number) && !s.getBoolean("o") && !s.getString("f").equals(number))
+                    notify("minechats", "MineChats", name(s.getString("f")) + " t'a envoyé un snap !");
+                else if (s.getBoolean("o") && s.getString("f").equals(number))
+                    notify("minechats", "MineChats", name(s.getString("t")) + " a ouvert ton snap");
+            }
+            case "typing" -> typing.put(t.getString("app") + ":" + t.getString("from"), System.currentTimeMillis() + 3500);
+            case "msg_read" -> reads.put(t.getString("by"), t.getCompound("rd"));
+            case "gram" -> {
+                fill(gramPosts, t.getList("posts", Tag.TAG_COMPOUND));
+                gramFollowing.clear();
+                for (Tag x : t.getList("following", Tag.TAG_STRING)) gramFollowing.add(x.getAsString());
+                gramFollowers = t.getCompound("followers");
+                gramFollowingCount = t.getCompound("followingCount");
+                gramNames = t.getCompound("names");
+                gramBios = t.getCompound("bios");
+                fill(gramActivity, t.getList("activity", Tag.TAG_COMPOUND));
+            }
+            case "gram_post" -> {
+                CompoundTag post = t.getCompound("post");
+                long pid = post.getLong("id");
+                int idx = -1;
+                for (int i = 0; i < gramPosts.size(); i++) if (gramPosts.get(i).getLong("id") == pid) idx = i;
+                if (t.getBoolean("del")) {
+                    if (idx >= 0) gramPosts.remove(idx);
+                } else if (idx >= 0) gramPosts.set(idx, post);
+                else {
+                    gramPosts.add(post);
+                    gramNames.putString(post.getString("f"), post.getString("name"));
+                }
+            }
+            case "gram_notif" -> {
+                if (hasSim()) {
+                    notify("minegram", "MineGram", t.getString("text"));
+                    send("gram_sync");
+                }
+            }
+            case "story" -> {
+                CompoundTag s = t.getCompound("st");
+                stories.add(s);
+            }
+            case "toast" -> notify("settings", "iPhone", t.getString("text"));
+            case "pin_changed" -> notify("settings", "Carte SIM", t.getString("res").equals("ok")
+                    ? "Code PIN modifié" : "Code PIN incorrect");
+            default -> {}
+        }
+        rev++;
+    }
+
+    private static void fill(List<CompoundTag> list, ListTag tags) {
+        list.clear();
+        for (Tag x : tags) list.add((CompoundTag) x);
+    }
+
+    private static void clearAccount() {
+        contacts = new CompoundTag();
+        msgs.clear();
+        calls.clear();
+        gallery = new long[0];
+        snaps.clear();
+        stories.clear();
+        scores = new CompoundTag();
+        callState = "";
+    }
+
+    public static void notify(String app, String title, String text) {
+        boolean dnd = flag("dnd") || flag("silent");
+        Banners.push(app, title, text);
+        if (!dnd && !app.equals("phone")) playTone(setting("msgTone", 0));
+    }
+}
