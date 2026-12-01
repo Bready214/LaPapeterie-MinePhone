@@ -102,7 +102,7 @@ public final class ServerBusiness {
     static void ensureAccount(MinecraftServer s, String id) {
         CompoundTag b = get(PhoneData.get(s), id);
         if (b == null || !b.getString("status").equals(ACCEPTED)) return;
-        if (EcoBridge.present()) EcoBridge.ensure(accountId(id), "Entreprise " + b.getString("name"));
+        if (EcoBridge.present()) EcoBridge.ensureBusiness(accountId(id), "Entreprise " + b.getString("name"));
         else ServerEco.account(PhoneData.get(s), accountId(id));
     }
 

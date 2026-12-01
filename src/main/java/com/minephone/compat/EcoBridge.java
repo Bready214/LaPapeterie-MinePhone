@@ -54,6 +54,11 @@ public final class EcoBridge {
         call("ensureAccount", new Class[]{UUID.class, String.class}, player, name);
     }
 
+    /** Compte d'entreprise : ouvert à 0 € (pas le solde de départ des joueurs). */
+    public static void ensureBusiness(UUID account, String name) {
+        call("openAccount", new Class[]{UUID.class, String.class, long.class}, account, name, 0L);
+    }
+
     public static long balance(UUID player) {
         Object r = call("getBalance", new Class[]{UUID.class}, player);
         return r instanceof Long l ? l : 0;
