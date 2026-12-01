@@ -51,7 +51,7 @@ public final class CameraMode {
         {
             String kind = ctx.getString("kind");
             if (kind.equals("msg")) mc.setScreen(PhoneScreen.openApp("messages", "conv:" + ctx.getString("to")));
-            else if (kind.equals("gram")) mc.setScreen(PhoneScreen.openApp("minegram", ""));
+            else if (kind.equals("gram") || kind.equals("gramstory")) mc.setScreen(PhoneScreen.openApp("minegram", ""));
             else if (kind.equals("snap")) mc.setScreen(PhoneScreen.openApp("minechats", ""));
             else mc.setScreen(PhoneScreen.openApp("photos", ""));
         }
@@ -122,7 +122,7 @@ public final class CameraMode {
         }
         g.drawCenteredString(font, "⚡ AUTO", 30, band / 2 - 4, 0xFFFFD60A);
         String kind = ctx.getString("kind");
-        String title = kind.equals("gram") ? "MineGram" : kind.equals("snap") ? "MineChats" : kind.equals("msg") ? "iMessage" : "PHOTO";
+        String title = kind.startsWith("gram") ? "MineGram" : kind.equals("snap") ? "MineChats" : kind.equals("msg") ? "iMessage" : "PHOTO";
         g.drawCenteredString(font, title, w / 2, h - band * 2 + 6, 0xFFFFD60A);
         int cx = w / 2, cy = h - band + 2, r = Math.min(band - 6, 22);
         Ui.circle(g, cx, cy, r, 0xFFFFFFFF);

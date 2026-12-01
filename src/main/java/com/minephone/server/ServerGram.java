@@ -44,7 +44,7 @@ public final class ServerGram {
     }
 
     private static void activity(ServerPlayer p, PhoneData d, String me, String to, String type, String text, long post) {
-        activity(p.server, p.getGameProfile().getName(), d, me, to, type, text, post);
+        activity(p.server, display(d, me, p), d, me, to, type, text, post);
     }
 
     private static void activity(MinecraftServer srv, String who, PhoneData d, String me, String to, String type, String text, long post) {
@@ -164,9 +164,52 @@ public final class ServerGram {
 
     public static boolean handle(ServerPlayer p, String me, String a, CompoundTag t) {
         PhoneData d = PhoneData.get(p.server);
-        sub(d, "names").putString(me, p.getGameProfile().getName());
+        sub(d, "names").putString(me, display(d, me, p));
         switch (a) {
             case "gram_sync" -> sync(p, me, d);
+            case "gram_register" -> {
+                String u = t.getString("user").trim().toLowerCase();
+                if (!u.matches(ServerSnap.USER_RULE)) {
+                    ServerPhone.toast(p, "Nom invalide : 3 à 16 caractères (a-z, 0-9, . _)");
+                    return true;
+                }
+                CompoundTag users = sub(d, "gramUsers");
+                for (String k : users.getAllKeys())
+                    if (!k.equals(me) && users.getString(k).equalsIgnoreCase(u)) {
+                        ServerPhone.toast(p, "Ce nom d'utilisateur est déjà pris");
+                        return true;
+                    }
+                users.putString(me, u);
+                sub(d, "names").putString(me, u);
+                // Les anciennes publications prennent le nouveau nom.
+                for (Tag x : posts(d)) if (((CompoundTag) x).getString("f").equals(me)) ((CompoundTag) x).putString("name", u);
+                sync(p, me, d);
+            }
+            case "gram_story" -> {
+                long pid = t.getLong("pid");
+                if (pid <= 0) return true;
+                String cap = t.getString("cap");
+                CompoundTag st = new CompoundTag();
+                st.putLong("id", d.id());
+                st.putString("f", me);
+                st.putString("name", display(d, me, p));
+                st.putLong("p", pid);
+                st.putString("cap", cap.length() > 120 ? cap.substring(0, 120) : cap);
+                st.putLong("ts", System.currentTimeMillis());
+                st.putBoolean("pub", t.getBoolean("pub"));
+                stories(d).add(st);
+                CompoundTag r = new CompoundTag();
+                r.put("st", st);
+                for (ServerPlayer o : p.server.getPlayerList().getPlayers()) {
+                    String n = ServerSnap.numberOf(o);
+                    if (n != null && canSee(d, st, n)) ServerPhone.send(o, "gram_story", r.copy());
+                }
+            }
+            case "gram_story_del" -> {
+                long id = t.getLong("id");
+                stories(d).removeIf(x -> ((CompoundTag) x).getLong("id") == id && ((CompoundTag) x).getString("f").equals(me));
+                sync(p, me, d);
+            }
             case "gram_post" -> {
                 long pid = t.getLong("pid");
                 if (pid <= 0) return true;
@@ -175,7 +218,7 @@ public final class ServerGram {
                 CompoundTag post = new CompoundTag();
                 post.putLong("id", d.id());
                 post.putString("f", me);
-                post.putString("name", p.getGameProfile().getName());
+                post.putString("name", display(d, me, p));
                 post.putLong("p", pid);
                 post.putString("cap", cap);
                 post.putLong("ts", System.currentTimeMillis());
@@ -205,7 +248,7 @@ public final class ServerGram {
                 ListTag com = post.getList("com", Tag.TAG_COMPOUND);
                 CompoundTag c = new CompoundTag();
                 c.putString("f", me);
-                c.putString("name", p.getGameProfile().getName());
+                c.putString("name", display(d, me, p));
                 c.putString("tx", tx);
                 c.putLong("ts", System.currentTimeMillis());
                 com.add(c);
@@ -245,8 +288,30 @@ public final class ServerGram {
         return true;
     }
 
+    private static String display(PhoneData d, String me, ServerPlayer p) {
+        String u = sub(d, "gramUsers").getString(me);
+        return u.isEmpty() ? p.getGameProfile().getName() : u;
+    }
+
+    private static ListTag stories(PhoneData d) {
+        if (!d.gram.contains("stories")) d.gram.put("stories", new ListTag());
+        return d.gram.getList("stories", Tag.TAG_COMPOUND);
+    }
+
+    /** Story visible : la mienne, publique, ou d'un compte que je suis (privée = abonnés). */
+    private static boolean canSee(PhoneData d, CompoundTag st, String me) {
+        String f = st.getString("f");
+        return f.equals(me) || st.getBoolean("pub") || contains(following(d, me), f);
+    }
+
     static void sync(ServerPlayer p, String me, PhoneData d) {
         CompoundTag r = new CompoundTag();
+        r.putString("me", sub(d, "gramUsers").getString(me));
+        long now = System.currentTimeMillis();
+        stories(d).removeIf(x -> now - ((CompoundTag) x).getLong("ts") > PhoneData.STORY_LIFE);
+        ListTag st = new ListTag();
+        for (Tag x : stories(d)) if (canSee(d, (CompoundTag) x, me)) st.add(x.copy());
+        r.put("stories", st);
         ListTag posts = posts(d);
         ListTag out = new ListTag();
         for (int i = Math.max(0, posts.size() - 300); i < posts.size(); i++) out.add(posts.get(i).copy());

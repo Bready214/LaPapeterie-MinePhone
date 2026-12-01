@@ -4,6 +4,7 @@ import com.minephone.client.CameraMode;
 import com.minephone.client.ClientPhone;
 import com.minephone.client.PhotoCache;
 import com.minephone.client.gui.App;
+import com.minephone.client.gui.Apps;
 import com.minephone.client.gui.TextField;
 import com.minephone.client.gui.Ui;
 import com.minephone.network.Net;
@@ -39,7 +40,181 @@ public class MineGramApp extends App {
             composePid = Long.parseLong(arg.substring(5));
             page = "compose";
             caption.value = "";
+        } else if (arg.startsWith("story:")) {
+            composePid = Long.parseLong(arg.substring(6));
+            page = "storycompose";
+            caption.value = "";
+            storyPub = false;
         }
+    }
+
+    // ---------- Compte (nom d'utilisateur) ----------
+
+    private final TextField userField = new TextField("nom_utilisateur");
+
+    private void renderRegister(GuiGraphics g) {
+        int cx = x + w / 2, cy = y + TOP + 26;
+        Ui.scaled(g, "§o§lMineGram", cx, cy, 2f, Ui.fg(), true);
+        cy += 30;
+        Apps.drawIcon(g, "minegram", cx - 20, cy, 40);
+        cy += 50;
+        for (String l : Ui.wrap(font, "Crée ton compte : choisis un nom d'utilisateur. Les autres pourront te trouver et s'abonner à toi.", w - 24)) {
+            Ui.centered(g, l, cx, cy, Ui.sub());
+            cy += 10;
+        }
+        cy += 8;
+        userField.maxLen = 16;
+        userField.onEnter = v -> registerUser();
+        userField.render(os, g, x + 12, cy, w - 24, 18, Ui.dark() ? 0xFF262626 : 0xFFEFEFEF);
+        cy += 24;
+        g.drawString(font, "3 à 16 caractères : a-z 0-9 . _", x + 14, cy, Ui.sub(), false);
+        cy += 16;
+        button(g, "S'inscrire", x + 12, cy, w - 24, 20, 0xFF0095F6, this::registerUser);
+    }
+
+    private void registerUser() {
+        String u = userField.value.trim().toLowerCase();
+        if (!u.matches("[a-z0-9._]{3,16}")) {
+            ClientPhone.notify("minegram", "MineGram", "Nom invalide : 3 à 16 caractères (a-z, 0-9, . _)");
+            return;
+        }
+        CompoundTag t = ClientPhone.action("gram_register");
+        t.putString("user", u);
+        Net.toServer(t);
+        os.focused = null;
+    }
+
+    // ---------- Stories ----------
+
+    private boolean storyMode, storyPub;
+    private final java.util.ArrayDeque<CompoundTag> storyQueue = new java.util.ArrayDeque<>();
+    private CompoundTag storyCur;
+    private long storyAt;
+    private int storyTotal;
+    private String storyReturn = "";
+    private static final java.util.Set<Long> SEEN = new java.util.HashSet<>();
+
+    private static List<CompoundTag> storiesOf(String num) {
+        List<CompoundTag> l = new ArrayList<>();
+        long now = System.currentTimeMillis();
+        for (CompoundTag s : ClientPhone.gramStories)
+            if (s.getString("f").equals(num) && now - s.getLong("ts") < 24L * 3600 * 1000) l.add(s);
+        return l;
+    }
+
+    private static boolean unseen(List<CompoundTag> l) {
+        for (CompoundTag s : l) if (!SEEN.contains(s.getLong("id"))) return true;
+        return false;
+    }
+
+    private void openStories(List<CompoundTag> l) {
+        storyQueue.clear();
+        storyQueue.addAll(l);
+        storyTotal = l.size();
+        storyReturn = page;
+        page = "story";
+        nextStory();
+    }
+
+    private void nextStory() {
+        storyCur = storyQueue.pollFirst();
+        if (storyCur == null) {
+            page = storyReturn.equals("story") ? "" : storyReturn;
+            return;
+        }
+        SEEN.add(storyCur.getLong("id"));
+        storyAt = System.currentTimeMillis();
+    }
+
+    @Override
+    public void tick() {
+        if (page.equals("story") && storyCur != null && System.currentTimeMillis() - storyAt > 5000) nextStory();
+    }
+
+    /** Rond de story : dégradé si non vue, gris si vue, rien si pas de story. */
+    private void storyRing(GuiGraphics g, int cx, int cy, int r, List<CompoundTag> l) {
+        if (l.isEmpty()) return;
+        Ui.circle(g, cx, cy, r, unseen(l) ? 0xFFE1306C : Ui.GRAY);
+        Ui.circle(g, cx, cy, r - 1, Ui.dark() ? 0xFF000000 : 0xFFFFFFFF);
+    }
+
+    private void renderStory(GuiGraphics g) {
+        g.fill(x, y, x + w, y + h, 0xFF000000);
+        if (storyCur == null) {
+            page = "";
+            return;
+        }
+        PhotosApp.fit(g, storyCur.getLong("p"), x, y, w, h);
+        // Barres de progression (une par story)
+        int done = storyTotal - storyQueue.size() - 1;
+        float prog = Math.min(1, (System.currentTimeMillis() - storyAt) / 5000f);
+        int seg = (w - 8 - (storyTotal - 1) * 2) / Math.max(1, storyTotal);
+        for (int i = 0; i < storyTotal; i++) {
+            int sx = x + 4 + i * (seg + 2);
+            g.fill(sx, y + TOP, sx + seg, y + TOP + 2, 0x60FFFFFF);
+            int fw = i < done ? seg : i == done ? (int) (seg * prog) : 0;
+            g.fill(sx, y + TOP, sx + fw, y + TOP + 2, 0xFFFFFFFF);
+        }
+        String f = storyCur.getString("f");
+        avatar(g, f, null, x + 6, y + TOP + 6, 14);
+        g.drawString(font, Ui.clip(font, f.equals(ClientPhone.number) ? "Ta story" : name(f), w - 90), x + 24, y + TOP + 9, 0xFFFFFFFF, true);
+        String info = ago(storyCur.getLong("ts")) + (storyCur.getBoolean("pub") ? " · Public" : " · Abonnés");
+        Ui.scaled(g, info, x + 24, y + TOP + 19, 0.6f, 0xFFDDDDDD, false);
+        String cap = storyCur.getString("cap");
+        if (!cap.isEmpty()) {
+            int cy = y + h * 2 / 3;
+            g.fill(x, cy, x + w, cy + 14, 0x90000000);
+            Ui.centered(g, Ui.clip(font, cap, w - 8), x + w / 2, cy + 3, 0xFFFFFFFF);
+        }
+        Ui.text(g, "✕", x + w - 14, y + TOP + 8, 0xFFFFFFFF);
+        os.hit(x, y, w, h, this::nextStory);
+        os.hit(x + w - 20, y + TOP + 4, 18, 16, () -> {
+            storyQueue.clear();
+            nextStory();
+        });
+        if (f.equals(ClientPhone.number)) {
+            long id = storyCur.getLong("id");
+            button(g, "Supprimer", x + w / 2 - 34, y + h - 34, 68, 16, 0xC0303035, () -> {
+                CompoundTag t = ClientPhone.action("gram_story_del");
+                t.putLong("id", id);
+                Net.toServer(t);
+                ClientPhone.gramStories.removeIf(s -> s.getLong("id") == id);
+                nextStory();
+            });
+        }
+    }
+
+    private void renderStoryCompose(GuiGraphics g) {
+        navBar(g, "Nouvelle story", "", () -> {
+            page = "";
+            tab = "new";
+        }, null, null);
+        int ih = h / 2 - 10;
+        PhotosApp.fit(g, composePid, x + 8, y + TOP + 22, w - 16, ih);
+        int cy = y + TOP + 28 + ih;
+        caption.render(os, g, x + 6, cy, w - 12, 16, Ui.dark() ? 0xFF262626 : 0xFFEFEFEF);
+        cy += 22;
+        int half = (w - 18) / 2;
+        for (int i = 0; i < 2; i++) {
+            boolean pub = i == 1, sel = storyPub == pub;
+            int bx = x + 6 + i * (half + 6);
+            Ui.roundRect(g, bx, cy, half, 30, 8, sel ? 0xFF0095F6 : (Ui.dark() ? 0xFF262626 : 0xFFEFEFEF));
+            Ui.centered(g, pub ? "Publique" : "Privée", bx + half / 2, cy + 5, sel ? 0xFFFFFFFF : Ui.fg());
+            Ui.scaled(g, pub ? "visible par tous" : "tes abonnés", bx + half / 2f, cy + 17, 0.65f, sel ? 0xFFE0F0FF : Ui.sub(), true);
+            os.hit(bx, cy, half, 30, () -> storyPub = pub);
+        }
+        cy += 36;
+        button(g, "Partager la story", x + 6, cy, w - 12, 18, 0xFF0095F6, () -> {
+            CompoundTag t = ClientPhone.action("gram_story");
+            t.putLong("pid", composePid);
+            t.putString("cap", caption.value.trim());
+            t.putBoolean("pub", storyPub);
+            Net.toServer(t);
+            page = "";
+            tab = "feed";
+            os.focused = null;
+            ClientPhone.notify("minegram", "MineGram", storyPub ? "Story publique partagée !" : "Story partagée à tes abonnés !");
+        });
     }
 
     @Override
@@ -187,7 +362,13 @@ public class MineGramApp extends App {
             Ui.centered(g, "Insère une SIM active", x + w / 2, y + h / 2 + 6, Ui.sub());
             return;
         }
+        if (ClientPhone.gramMe.isEmpty()) {
+            renderRegister(g);
+            return;
+        }
         switch (page) {
+            case "story" -> renderStory(g);
+            case "storycompose" -> renderStoryCompose(g);
             case "compose" -> renderCompose(g);
             case "post" -> renderSingle(g);
             case "comments" -> renderComments(g);
@@ -350,14 +531,28 @@ public class MineGramApp extends App {
         List<String> people = new ArrayList<>(ClientPhone.gramFollowing);
         for (var st : GramStars.STARS) if (GramStars.following(st.num())) people.add(st.num());
         people.add(0, ClientPhone.number);
+        // Comptes suivis qui ont une story en premier
+        people.sort((a, b) -> Boolean.compare(!storiesOf(a).isEmpty() || a.equals(ClientPhone.number),
+                !storiesOf(b).isEmpty() || b.equals(ClientPhone.number)) * -1);
         for (int i = 0; i < people.size() && i < 6; i++) {
             String n = people.get(i);
             int cx = x + 8 + i * 30;
-            Ui.circle(g, cx + 11, py + 13, 12, i == 0 ? Ui.GRAY : 0xFFE1306C);
-            Ui.circle(g, cx + 11, py + 13, 11, Ui.dark() ? 0xFF000000 : 0xFFFFFFFF);
+            List<CompoundTag> st = storiesOf(n);
+            storyRing(g, cx + 11, py + 13, 12, st);
             avatar(g, n, null, cx + 2, py + 4, 18);
-            Ui.scaled(g, Ui.clip(font, i == 0 ? "Toi" : name(n), 36), cx + 11, py + 28, 0.6f, Ui.fg(), true);
-            os.hit(cx, py, 24, 34, () -> openProfile(n));
+            Ui.scaled(g, Ui.clip(font, i == 0 ? "Ta story" : name(n), 36), cx + 11, py + 28, 0.6f, Ui.fg(), true);
+            if (i == 0) {
+                // « + » pour publier une story
+                Ui.circle(g, cx + 18, py + 20, 4, 0xFF0095F6);
+                Ui.scaled(g, "+", cx + 18, py + 17, 0.7f, 0xFFFFFFFF, true);
+            }
+            if (!st.isEmpty()) os.hit(cx, py, 24, 34, () -> openStories(st));
+            else if (i == 0) os.hit(cx, py, 24, 34, () -> {
+                tab = "new";
+                storyMode = true;
+                scroll = 0;
+            });
+            else os.hit(cx, py, 24, 34, () -> openProfile(n));
         }
         py += 38;
         g.fill(x, py, x + w, py + 1, Ui.sep());
@@ -481,17 +676,26 @@ public class MineGramApp extends App {
     }
 
     private void renderNew(GuiGraphics g) {
-        Ui.centered(g, "Nouvelle publication", x + w / 2, y + TOP + 5, Ui.fg());
+        // Publication ou story
+        int half = (w - 16) / 2;
+        for (int i = 0; i < 2; i++) {
+            boolean st = i == 1, sel = storyMode == st;
+            int bx = x + 8 + i * half;
+            Ui.roundRect(g, bx, y + TOP + 2, half, 14, 7, sel ? Ui.fg() : (Ui.dark() ? 0xFF262626 : 0xFFEFEFEF));
+            Ui.centered(g, st ? "Story" : "Publication", bx + half / 2, y + TOP + 5, sel ? (Ui.dark() ? 0xFF000000 : 0xFFFFFFFF) : Ui.fg());
+            os.hit(bx, y + TOP + 2, half, 14, () -> storyMode = st);
+        }
         button(g, "Prendre une photo", x + 8, y + TOP + 20, w - 16, 18, 0xFF0095F6, () -> {
             CompoundTag ctx = new CompoundTag();
-            ctx.putString("kind", "gram");
+            ctx.putString("kind", storyMode ? "gramstory" : "gram");
             CameraMode.enter(ctx);
         });
         g.drawString(font, "Ou choisis dans ta galerie :", x + 8, y + TOP + 44, Ui.sub(), false);
         PhotosApp.grid(this, os, g, x, y + TOP + 56, w, bottom() - y - TOP - 58, scroll, pid -> {
             composePid = pid;
             caption.value = "";
-            page = "compose";
+            page = storyMode ? "storycompose" : "compose";
+            storyPub = false;
             os.focused = caption;
         });
         if (ClientPhone.gallery.length == 0) Ui.centered(g, "Galerie vide", x + w / 2, y + h / 2, Ui.sub());
@@ -639,6 +843,28 @@ public class MineGramApp extends App {
         int top = y + TOP + 20;
         os.pushClip(g, x, top, x + w, bottom());
         int py = top + 2 - scroll;
+        // Stories publiques des comptes que tu ne suis pas
+        java.util.Map<String, List<CompoundTag>> pub = new java.util.LinkedHashMap<>();
+        for (CompoundTag s : ClientPhone.gramStories) {
+            String f = s.getString("f");
+            if (s.getBoolean("pub") && !f.equals(ClientPhone.number) && !ClientPhone.gramFollowing.contains(f))
+                pub.computeIfAbsent(f, k -> new ArrayList<>()).add(s);
+        }
+        if (!pub.isEmpty()) {
+            Ui.text(g, "Stories publiques", x + 8, py, Ui.sub());
+            py += 12;
+            int i = 0;
+            for (var e : pub.entrySet()) {
+                int cx = x + 8 + (i % 5) * 32, cy = py + (i / 5) * 40;
+                storyRing(g, cx + 13, cy + 13, 13, e.getValue());
+                avatar(g, e.getKey(), null, cx + 3, cy + 3, 20);
+                Ui.scaled(g, Ui.clip(font, name(e.getKey()), 40), cx + 13, cy + 29, 0.6f, Ui.fg(), true);
+                List<CompoundTag> l = e.getValue();
+                os.hit(cx, cy, 28, 36, () -> openStories(l));
+                i++;
+            }
+            py += ((i + 4) / 5) * 40 + 4;
+        }
         Ui.text(g, "Comptes populaires", x + 8, py, Ui.sub());
         py += 12;
         for (var st : GramStars.STARS) {

@@ -412,7 +412,7 @@ public final class ServerPhone {
                 int secs = Math.max(1, Math.min(10, t.getInt("secs")));
                 for (Tag x : t.getList("to", Tag.TAG_STRING)) {
                     String to = x.getAsString();
-                    if (!data.exists(to)) continue;
+                    if (!data.exists(to) || !ServerSnap.friends(data, me, to)) continue;
                     CompoundTag s = new CompoundTag();
                     s.putLong("id", data.id());
                     s.putString("f", me);
@@ -436,10 +436,9 @@ public final class ServerPhone {
                     st.putLong("p", pid);
                     st.putString("cap", cap);
                     st.putLong("ts", System.currentTimeMillis());
+                    st.putBoolean("pub", t.getBoolean("pub"));
                     data.stories.add(st);
-                    CompoundTag r = new CompoundTag();
-                    r.put("st", st);
-                    for (ServerPlayer o : server.getPlayerList().getPlayers()) send(o, "story", r.copy());
+                    ServerSnap.broadcastStory(server, data, st);
                 }
                 data.setDirty();
             }
@@ -481,7 +480,7 @@ public final class ServerPhone {
             case "snap_text" -> {
                 String to = t.getString("to");
                 String tx = t.getString("tx").trim();
-                if (!data.exists(to) || tx.isEmpty()) return;
+                if (!data.exists(to) || tx.isEmpty() || !ServerSnap.friends(data, me, to)) return;
                 if (tx.length() > 300) tx = tx.substring(0, 300);
                 CompoundTag s = new CompoundTag();
                 s.putLong("id", data.id());
@@ -511,7 +510,9 @@ public final class ServerPhone {
                     }
                 }
             }
-            default -> ServerGram.handle(p, me, a, t);
+            default -> {
+                if (!ServerSnap.handle(p, me, a, t)) ServerGram.handle(p, me, a, t);
+            }
         }
     }
 
@@ -561,7 +562,10 @@ public final class ServerPhone {
         }
         while (snaps.size() > 200) snaps.remove(0);
         r.put("snaps", snaps);
-        r.put("stories", data.stories.copy());
+        ListTag stories = new ListTag();
+        for (Tag x : data.stories) if (ServerSnap.canSee(data, (CompoundTag) x, me)) stories.add(x.copy());
+        r.put("stories", stories);
+        ServerSnap.fill(r, data, me);
         CompoundTag scores = new CompoundTag();
         for (String k : data.scores.getAllKeys()) {
             String[] ab = k.split("\\|");

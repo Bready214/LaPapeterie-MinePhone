@@ -3,6 +3,7 @@ package com.minephone.client.gui.apps;
 import com.minephone.client.CameraMode;
 import com.minephone.client.ClientPhone;
 import com.minephone.client.gui.App;
+import com.minephone.client.gui.Apps;
 import com.minephone.client.gui.TextField;
 import com.minephone.client.gui.Ui;
 import com.minephone.network.Net;
@@ -28,6 +29,146 @@ public class MineChatsApp extends App {
     private int scroll;
     private String chatWith = "";
     private final TextField chatInput = new TextField("Envoyer un chat");
+    /** Story : 0 = non, 1 = privée (amis), 2 = publique. */
+    private int storyMode;
+    private final TextField userField = new TextField("nom_utilisateur");
+    private final TextField addField = new TextField("Nom d'utilisateur de ton ami");
+
+    // ---------- Compte et amis ----------
+
+    private void renderRegister(GuiGraphics g) {
+        g.fill(x, y, x + w, y + h, Ui.SNAP);
+        int cx = x + w / 2, cy = y + TOP + 30;
+        Apps.drawIcon(g, "minechats", cx - 22, cy, 44);
+        cy += 54;
+        Ui.scaled(g, "Bienvenue sur MineChats", cx, cy, 1.1f, 0xFF000000, true);
+        cy += 16;
+        for (String l : Ui.wrap(font, "Choisis ton nom d'utilisateur : tes amis l'utiliseront pour t'ajouter.", w - 24)) {
+            Ui.centered(g, l, cx, cy, 0xFF333333);
+            cy += 10;
+        }
+        cy += 8;
+        userField.maxLen = 16;
+        userField.onEnter = v -> register();
+        userField.render(os, g, x + 12, cy, w - 24, 18, 0xFFFFFFFF);
+        cy += 24;
+        g.drawString(font, "3 à 16 caractères : a-z 0-9 . _", x + 14, cy, 0xFF555555, false);
+        cy += 16;
+        button(g, "Créer mon compte", x + 12, cy, w - 24, 20, 0xFF0EADFF, this::register);
+        if (!ClientPhone.online()) Ui.centered(g, "Nécessite une SIM active", cx, cy + 30, Ui.RED);
+    }
+
+    private void register() {
+        String u = userField.value.trim().toLowerCase();
+        if (!u.matches("[a-z0-9._]{3,16}")) {
+            ClientPhone.notify("minechats", "MineChats", "Nom invalide : 3 à 16 caractères (a-z, 0-9, . _)");
+            return;
+        }
+        CompoundTag t = ClientPhone.action("snap_register");
+        t.putString("user", u);
+        Net.toServer(t);
+        os.focused = null;
+    }
+
+    private void friendAction(String a, String num) {
+        CompoundTag t = ClientPhone.action(a);
+        t.putString("num", num);
+        Net.toServer(t);
+    }
+
+    private void addByName(String user) {
+        if (user.isBlank()) return;
+        CompoundTag t = ClientPhone.action("snap_add");
+        t.putString("user", user.trim().toLowerCase());
+        Net.toServer(t);
+        addField.value = "";
+    }
+
+    private int smallBtn(GuiGraphics g, String label, int rx, int ry, int color, int text, Runnable r) {
+        int bw = font.width(label) + 10;
+        Ui.roundRect(g, rx - bw, ry, bw, 13, 6, color);
+        g.drawString(font, label, rx - bw + 5, ry + 3, text, false);
+        os.hit(rx - bw, ry, bw, 13, r);
+        return bw;
+    }
+
+    private void personRow(GuiGraphics g, int ry, String num) {
+        MessagesApp.avatar(g, ClientPhone.snapName(num), x + 8, ry + 2, 18);
+        Ui.text(g, Ui.clip(font, ClientPhone.snapName(num), w - 110), x + 30, ry + 7, Ui.fg());
+    }
+
+    private void renderAdd(GuiGraphics g) {
+        int bg = Ui.dark() ? 0xFF000000 : 0xFFFFFFFF;
+        g.fill(x, y, x + w, y + h, bg);
+        int top = y + TOP + 22;
+        os.pushClip(g, x, top, x + w, y + h - 10);
+        int ry = top + 4 - scroll;
+        Ui.roundRect(g, x + 8, ry, w - 16, 22, 8, Ui.SNAP);
+        Ui.centered(g, "Mon nom : " + ClientPhone.snapMe, x + w / 2, ry + 7, 0xFF000000);
+        ry += 28;
+        addField.maxLen = 16;
+        addField.onEnter = this::addByName;
+        addField.render(os, g, x + 8, ry, w - 70, 16, Ui.dark() ? 0xFF2C2C2E : 0xFFEDEDF0);
+        button(g, "Ajouter", x + w - 58, ry, 50, 16, 0xFF0EADFF, () -> addByName(addField.value));
+        ry += 24;
+        if (!ClientPhone.snapIn.isEmpty()) {
+            Ui.text(g, "Demandes reçues", x + 8, ry, Ui.sub());
+            ry += 12;
+            for (String n : new ArrayList<>(ClientPhone.snapIn)) {
+                personRow(g, ry, n);
+                int bw = smallBtn(g, "Accepter", x + w - 8, ry + 5, 0xFF0EADFF, 0xFFFFFFFF, () -> friendAction("snap_accept", n));
+                smallBtn(g, "✕", x + w - 12 - bw, ry + 5, Ui.dark() ? 0xFF2C2C2E : 0xFFEDEDF0, Ui.fg(), () -> friendAction("snap_decline", n));
+                ry += 24;
+            }
+            ry += 4;
+        }
+        if (!ClientPhone.snapOut.isEmpty()) {
+            Ui.text(g, "Demandes envoyées", x + 8, ry, Ui.sub());
+            ry += 12;
+            for (String n : new ArrayList<>(ClientPhone.snapOut)) {
+                personRow(g, ry, n);
+                smallBtn(g, "Annuler", x + w - 8, ry + 5, Ui.dark() ? 0xFF2C2C2E : 0xFFEDEDF0, Ui.fg(), () -> friendAction("snap_remove", n));
+                ry += 24;
+            }
+            ry += 4;
+        }
+        Ui.text(g, "Mes amis (" + ClientPhone.snapFriends.size() + ")", x + 8, ry, Ui.sub());
+        ry += 12;
+        for (String n : new ArrayList<>(ClientPhone.snapFriends)) {
+            personRow(g, ry, n);
+            smallBtn(g, "Retirer", x + w - 8, ry + 5, Ui.dark() ? 0xFF2C2C2E : 0xFFEDEDF0, Ui.fg(), () -> friendAction("snap_remove", n));
+            ry += 24;
+        }
+        if (ClientPhone.snapFriends.isEmpty()) {
+            g.drawString(font, "Aucun ami pour l'instant", x + 10, ry, Ui.sub(), false);
+            ry += 14;
+        }
+        ry += 4;
+        // Suggestions : comptes MineChats du serveur pas encore amis
+        boolean head = false;
+        for (String n : ClientPhone.snapUsers.getAllKeys()) {
+            if (n.equals(ClientPhone.number) || ClientPhone.snapFriends.contains(n) || ClientPhone.snapOut.contains(n)
+                    || ClientPhone.snapIn.contains(n)) continue;
+            if (!head) {
+                Ui.text(g, "Suggestions", x + 8, ry, Ui.sub());
+                ry += 12;
+                head = true;
+            }
+            personRow(g, ry, n);
+            String u = ClientPhone.snapUsers.getString(n);
+            smallBtn(g, "+ Ajouter", x + w - 8, ry + 5, Ui.SNAP, 0xFF000000, () -> addByName(u));
+            ry += 24;
+        }
+        int content = ry + scroll - top;
+        os.popClip(g);
+        scroll = Math.max(0, Math.min(scroll, content - (y + h - 10 - top)));
+        g.fill(x, y, x + w, top, bg);
+        navBar(g, "Ajouter des amis", "Retour", () -> {
+            page = "chats";
+            scroll = 0;
+            os.focused = null;
+        }, null, null);
+    }
 
     @Override
     public void open(String arg) {
@@ -40,7 +181,7 @@ public class MineChatsApp extends App {
             page = "send";
             targets.clear();
             if (parts.length > 1) targets.add(parts[1]);
-            story = false;
+            storyMode = 0;
             caption.value = "";
         }
     }
@@ -51,7 +192,7 @@ public class MineChatsApp extends App {
             endView();
             return true;
         }
-        if (page.equals("send") || page.equals("chat")) {
+        if (page.equals("send") || page.equals("chat") || page.equals("add")) {
             page = "chats";
             chatWith = "";
             ClientPhone.viewing = "";
@@ -122,7 +263,12 @@ public class MineChatsApp extends App {
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float pt) {
+        if (ClientPhone.snapMe.isEmpty() && !page.equals("view")) {
+            renderRegister(g);
+            return;
+        }
         switch (page) {
+            case "add" -> renderAdd(g);
             case "view" -> renderView(g);
             case "send" -> renderSend(g);
             case "chat" -> renderChat(g);
@@ -168,7 +314,7 @@ public class MineChatsApp extends App {
         ClientPhone.viewing = "mc:" + chatWith;
         int bg = Ui.dark() ? 0xFF000000 : 0xFFFFFFFF;
         g.fill(x, y, x + w, y + h, bg);
-        String fname = ClientPhone.name(chatWith);
+        String fname = ClientPhone.snapName(chatWith);
         List<Line> items = new ArrayList<>();
         int total = 0;
         String lastAuthor = "";
@@ -254,13 +400,15 @@ public class MineChatsApp extends App {
         chatInput.render(os, g, x + 26, bottom + 4, w - 32, 16, Ui.dark() ? 0xFF2C2C2E : 0xFFEDEDF0);
     }
 
+    /** Amis MineChats, triés par dernière activité. */
     private List<String> friends() {
         Set<String> s = new LinkedHashSet<>();
         for (int i = ClientPhone.snaps.size() - 1; i >= 0; i--) {
             CompoundTag sn = ClientPhone.snaps.get(i);
-            s.add(sn.getString("f").equals(ClientPhone.number) ? sn.getString("t") : sn.getString("f"));
+            String o = sn.getString("f").equals(ClientPhone.number) ? sn.getString("t") : sn.getString("f");
+            if (ClientPhone.snapFriends.contains(o)) s.add(o);
         }
-        s.addAll(ClientPhone.contacts.getAllKeys());
+        s.addAll(ClientPhone.snapFriends);
         s.remove(ClientPhone.number);
         return new ArrayList<>(s);
     }
@@ -286,8 +434,8 @@ public class MineChatsApp extends App {
                     if (fromMe) lastSent = sn;
                     if (toMe || fromMe) lastAny = sn;
                 }
-                MessagesApp.avatar(g, ClientPhone.name(f), x + 8, ry + 3, 22);
-                Ui.text(g, Ui.clip(font, ClientPhone.name(f), w - 90), x + 36, ry + 4, Ui.fg());
+                MessagesApp.avatar(g, ClientPhone.snapName(f), x + 8, ry + 3, 22);
+                Ui.text(g, Ui.clip(font, ClientPhone.snapName(f), w - 90), x + 36, ry + 4, Ui.fg());
                 String status;
                 int col;
                 if (!unread.isEmpty()) {
@@ -327,13 +475,43 @@ public class MineChatsApp extends App {
                 ry += 30;
             }
             if (friends().isEmpty()) {
-                Ui.centered(g, "Ajoute des contacts dans", x + w / 2, top + 30, Ui.sub());
-                Ui.centered(g, "Téléphone pour snapper !", x + w / 2, top + 42, Ui.sub());
+                Ui.centered(g, "Ajoute des amis avec", x + w / 2, top + 30, Ui.sub());
+                Ui.centered(g, "le bouton + en haut à droite !", x + w / 2, top + 42, Ui.sub());
             }
         } else {
             ClientPhone.stories.removeIf(s -> System.currentTimeMillis() - s.getLong("ts") > 24L * 3600 * 1000);
-            Map<String, List<CompoundTag>> by = new LinkedHashMap<>();
-            for (CompoundTag s : ClientPhone.stories) by.computeIfAbsent(s.getString("f"), k -> new ArrayList<>()).add(s);
+            Map<String, List<CompoundTag>> friendsBy = new LinkedHashMap<>(), publicBy = new LinkedHashMap<>();
+            for (CompoundTag s : ClientPhone.stories) {
+                String f = s.getString("f");
+                boolean friend = f.equals(ClientPhone.number) || ClientPhone.snapFriends.contains(f);
+                if (friend) friendsBy.computeIfAbsent(f, k -> new ArrayList<>()).add(s);
+                else if (s.getBoolean("pub")) publicBy.computeIfAbsent(f, k -> new ArrayList<>()).add(s);
+            }
+            Ui.text(g, "Amis", x + 8, ry, Ui.fg());
+            ry += 12;
+            ry = storyGrid(g, friendsBy, ry, false);
+            if (friendsBy.isEmpty()) {
+                g.drawString(font, "Aucune story d'amis", x + 10, ry, Ui.sub(), false);
+                ry += 14;
+            }
+            ry += 6;
+            Ui.text(g, "Découvrir · Suggestions publiques", x + 8, ry, Ui.fg());
+            ry += 12;
+            ry = storyGrid(g, publicBy, ry, true);
+            if (publicBy.isEmpty()) {
+                g.drawString(font, "Aucune story publique", x + 10, ry, Ui.sub(), false);
+                ry += 14;
+            }
+        }
+        int contentH = ry + scroll - top;
+        os.popClip(g);
+        scroll = Math.max(0, Math.min(scroll, contentH - (y + h - 52 - top)));
+        mainChrome(g, stories, top);
+    }
+
+    /** Grille de stories (2 colonnes) ; {@code suggest} = comptes non amis avec bouton « + Ajouter ». */
+    private int storyGrid(GuiGraphics g, Map<String, List<CompoundTag>> by, int ry, boolean suggest) {
+        {
             int cols = 2, cw = (w - 24) / cols, ch = cw * 3 / 2;
             int i = 0;
             for (var e : by.entrySet()) {
@@ -345,8 +523,11 @@ public class MineChatsApp extends App {
                     g.blit(p.tex(), sx, sy, cw, ch, (p.w() - side) / 2f, 0, side, Math.min(p.h(), side * 3 / 2), p.w(), p.h());
                 } else Ui.roundRect(g, sx, sy, cw, ch, 8, 0xFF3A3A3C);
                 Ui.cornerMask(g, sx, sy, cw, ch, 8, Ui.dark() ? 0xFF000000 : 0xFFFFFFFF);
-                String nm = e.getKey().equals(ClientPhone.number) ? "Ma story" : ClientPhone.contacts.contains(e.getKey())
-                        ? ClientPhone.name(e.getKey()) : last.getString("name");
+                String nm = e.getKey().equals(ClientPhone.number) ? "Ma story" : ClientPhone.snapName(e.getKey());
+                if (last.getBoolean("pub") && !suggest) {
+                    Ui.roundRect(g, sx + 3, sy + 3, 34, 11, 5, 0xC0000000);
+                    Ui.scaled(g, "Public", sx + 20, sy + 5, 0.7f, 0xFFFFFFFF, true);
+                }
                 g.fillGradient(sx, sy + ch - 18, sx + cw, sy + ch, 0x00000000, 0xC0000000);
                 g.drawString(font, Ui.clip(font, nm, cw - 6), sx + 4, sy + ch - 11, 0xFFFFFFFF, false);
                 int count = e.getValue().size();
@@ -357,18 +538,41 @@ public class MineChatsApp extends App {
                     g.drawString(font, c, sx + cw - 3 - bw / 2 - font.width(c) / 2, sy + 5, 0xFFFFFFFF, false);
                 }
                 List<CompoundTag> list = e.getValue();
+                if (suggest) {
+                    // Compte non ami : bouton d'ajout (ou « Demandé »)
+                    String num = e.getKey();
+                    boolean asked = ClientPhone.snapOut.contains(num);
+                    int bw = 44, bx = sx + cw - bw - 3, byy = sy + ch - 32;
+                    Ui.roundRect(g, bx, byy, bw, 12, 6, asked ? 0xC0000000 : Ui.SNAP);
+                    Ui.scaled(g, asked ? "Demandé" : "+ Ajouter", bx + bw / 2f, byy + 3, 0.7f, asked ? 0xFFFFFFFF : 0xFF000000, true);
+                    String u = ClientPhone.snapUsers.getString(num);
+                    if (!asked) os.hit(bx, byy, bw, 12, () -> addByName(u));
+                }
                 os.hit(sx, sy, cw, ch, () -> startView(list, true));
                 i++;
             }
             ry += ((i + 1) / 2) * (ch + 8);
-            if (by.isEmpty()) Ui.centered(g, "Aucune story pour l'instant", x + w / 2, top + 30, Ui.sub());
         }
-        os.popClip(g);
+        return ry;
+    }
+
+    private void mainChrome(GuiGraphics g, boolean stories, int top) {
         // En-tête
         g.fill(x, y, x + w, top, Ui.SNAP);
         Ui.circle(g, x + 16, y + TOP + 12, 8, 0xFFFFFFFF);
         Ui.centered(g, "☺", x + 16, y + TOP + 8, 0xFF000000);
         Ui.scaled(g, stories ? "Stories" : "Discussions", x + w / 2f, y + TOP + 6, 1.3f, 0xFF000000, true);
+        // Ajouter des amis (+ pastille si demandes reçues)
+        Ui.circle(g, x + w - 16, y + TOP + 12, 8, 0xFFFFFFFF);
+        Ui.centered(g, "+", x + w - 16, y + TOP + 8, 0xFF000000);
+        if (!ClientPhone.snapIn.isEmpty()) {
+            Ui.circle(g, x + w - 9, y + TOP + 5, 4, Ui.RED);
+            Ui.scaled(g, String.valueOf(ClientPhone.snapIn.size()), x + w - 9, y + TOP + 3, 0.6f, 0xFFFFFFFF, true);
+        }
+        os.hit(x + w - 26, y + TOP, 24, 24, () -> {
+            page = "add";
+            scroll = 0;
+        });
         // Barre du bas : chats, appareil photo, stories
         int by = y + h - 52;
         g.fill(x, by, x + w, y + h, 0xFF000000);
@@ -399,7 +603,7 @@ public class MineChatsApp extends App {
         }
         long life = (viewingStory ? 5 : current.getInt("s")) * 1000L;
         float left = 1 - Math.min(1, (System.currentTimeMillis() - shownAt) / (float) life);
-        String who = viewingStory ? current.getString("name") : ClientPhone.name(current.getString("f"));
+        String who = current.getString("f").equals(ClientPhone.number) ? "Moi" : ClientPhone.snapName(current.getString("f"));
         g.drawString(font, Ui.clip(font, who, w - 50), x + 8, y + TOP + 4, 0xFFFFFFFF, true);
         g.drawString(font, Ui.day(current.getLong("ts")), x + 8, y + TOP + 14, 0xFFCCCCCC, true);
         // compte à rebours
@@ -431,15 +635,16 @@ public class MineChatsApp extends App {
         int listBottom = y + h - 36;
         os.pushClip(g, x, cy, x + w, listBottom);
         int ry = cy - scroll;
-        ry = check(g, ry, "Ma story", story, () -> story = !story);
+        ry = check(g, ry, "Ma story · Privée (amis)", storyMode == 1, () -> storyMode = storyMode == 1 ? 0 : 1);
+        ry = check(g, ry, "Story publique (tout le monde)", storyMode == 2, () -> storyMode = storyMode == 2 ? 0 : 2);
         for (String f : friends()) {
             boolean on = targets.contains(f);
-            ry = check(g, ry, ClientPhone.name(f), on, () -> {
+            ry = check(g, ry, ClientPhone.snapName(f), on, () -> {
                 if (!targets.remove(f)) targets.add(f);
             });
         }
         os.popClip(g);
-        boolean ok = story || !targets.isEmpty();
+        boolean ok = storyMode > 0 || !targets.isEmpty();
         Ui.roundRect(g, x + 8, y + h - 32, w - 16, 18, 9, ok ? 0xFF0EADFF : Ui.GRAY);
         Ui.centered(g, "Envoyer ►", x + w / 2, y + h - 27, 0xFFFFFFFF);
         os.hit(x + 8, y + h - 32, w - 16, 18, () -> {
@@ -448,7 +653,8 @@ public class MineChatsApp extends App {
             t.putLong("pid", sendPid);
             t.putString("cap", caption.value);
             t.putInt("secs", secs);
-            t.putBoolean("story", story);
+            t.putBoolean("story", storyMode > 0);
+            t.putBoolean("pub", storyMode == 2);
             ListTag l = new ListTag();
             for (String f : targets) l.add(StringTag.valueOf(f));
             t.put("to", l);

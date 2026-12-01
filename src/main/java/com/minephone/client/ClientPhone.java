@@ -62,6 +62,19 @@ public final class ClientPhone {
     public static CompoundTag gramFollowers = new CompoundTag(), gramFollowingCount = new CompoundTag(),
             gramNames = new CompoundTag(), gramBios = new CompoundTag();
     public static final List<CompoundTag> gramActivity = new ArrayList<>();
+    public static String gramMe = "";
+    public static final List<CompoundTag> gramStories = new ArrayList<>();
+
+    // Compte MineChats (nom d'utilisateur + amis, indépendants des numéros)
+    public static String snapMe = "";
+    public static final List<String> snapFriends = new ArrayList<>(), snapIn = new ArrayList<>(), snapOut = new ArrayList<>();
+    public static CompoundTag snapUsers = new CompoundTag();
+
+    /** Nom d'utilisateur MineChats d'un numéro (ou son nom de contact à défaut). */
+    public static String snapName(String num) {
+        String u = snapUsers.getString(num);
+        return u.isEmpty() ? name(num) : u;
+    }
 
     /** Numéro de la conversation affichée (pas de notification pour elle). */
     public static String viewing = "";
@@ -231,6 +244,12 @@ public final class ClientPhone {
                 scores = t.getCompound("scores");
                 online = t.getCompound("online");
                 reads = t.getCompound("reads");
+                CompoundTag acc = t.getCompound("snapacc");
+                snapMe = acc.getString("me");
+                snapUsers = acc.getCompound("users");
+                fillStr(snapFriends, acc.getList("friends", Tag.TAG_STRING));
+                fillStr(snapIn, acc.getList("in", Tag.TAG_STRING));
+                fillStr(snapOut, acc.getList("out", Tag.TAG_STRING));
             }
             case "msg" -> {
                 CompoundTag m = t.getCompound("m");
@@ -260,6 +279,8 @@ public final class ClientPhone {
                     m.putLong("pid", pid);
                     Net.toServer(m);
                     mc.setScreen(PhoneScreen.openApp("messages", "conv:" + ctx.getString("to")));
+                } else if (kind.equals("gramstory")) {
+                    mc.setScreen(PhoneScreen.openApp("minegram", "story:" + pid));
                 } else if (kind.equals("gram")) {
                     mc.setScreen(PhoneScreen.openApp("minegram", "post:" + pid));
                 } else if (kind.equals("snap")) {
@@ -311,6 +332,8 @@ public final class ClientPhone {
                 gramNames = t.getCompound("names");
                 gramBios = t.getCompound("bios");
                 fill(gramActivity, t.getList("activity", Tag.TAG_COMPOUND));
+                gramMe = t.getString("me");
+                fill(gramStories, t.getList("stories", Tag.TAG_COMPOUND));
             }
             case "gram_post" -> {
                 CompoundTag post = t.getCompound("post");
@@ -334,13 +357,23 @@ public final class ClientPhone {
             case "story" -> {
                 CompoundTag s = t.getCompound("st");
                 stories.add(s);
+                if (!t.getString("user").isEmpty()) snapUsers.putString(s.getString("f"), t.getString("user"));
             }
+            case "snap_notif" -> {
+                notify("minechats", "MineChats", t.getString("text"));
+            }
+            case "gram_story" -> gramStories.add(t.getCompound("st"));
             case "toast" -> notify("settings", "iPhone", t.getString("text"));
             case "pin_changed" -> notify("settings", "Carte SIM", t.getString("res").equals("ok")
                     ? "Code PIN modifié" : "Code PIN incorrect");
             default -> {}
         }
         rev++;
+    }
+
+    private static void fillStr(List<String> list, ListTag tags) {
+        list.clear();
+        for (Tag x : tags) list.add(x.getAsString());
     }
 
     private static void fill(List<CompoundTag> list, ListTag tags) {
