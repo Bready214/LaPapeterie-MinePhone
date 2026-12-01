@@ -109,7 +109,7 @@ public final class VoiceClient {
             13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767};
     private static final int[] INDEX = {-1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8};
 
-    static byte[] encode(short[] pcm, int n) {
+    public static byte[] encode(short[] pcm, int n) {
         byte[] out = new byte[3 + (n + 1) / 2];
         int pred = pcm[0], idx = 0;
         out[0] = (byte) pred;
@@ -133,7 +133,7 @@ public final class VoiceClient {
         return out;
     }
 
-    static int decode(byte[] d, short[] out) {
+    public static int decode(byte[] d, short[] out) {
         if (d.length < 4) return 0;
         int pred = (short) ((d[0] & 0xFF) | (d[1] << 8)), idx = 0;
         int n = Math.min((d.length - 3) * 2, out.length);

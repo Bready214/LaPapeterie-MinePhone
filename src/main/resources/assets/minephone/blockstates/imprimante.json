@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "minephone:block/imprimante"
+    },
+    "facing=east": {
+      "model": "minephone:block/imprimante",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "minephone:block/imprimante",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "minephone:block/imprimante",
+      "y": 270
+    }
+  }
+}

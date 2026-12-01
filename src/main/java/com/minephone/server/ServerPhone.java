@@ -22,7 +22,7 @@ public final class ServerPhone {
     private static final Map<UUID, Integer> SPAM = new HashMap<>();
 
     public static final List<String> DEFAULT_APPS = List.of("messages", "phone", "internet", "camera", "photos",
-            "settings", "store", "calculator", "notes");
+            "settings", "store", "calculator", "notes", "mail");
 
     private ServerPhone() {}
 
@@ -55,6 +55,7 @@ public final class ServerPhone {
 
     /** Joueurs en ligne joignables sur ce numéro (téléphone avec la SIM, déverrouillé, hors mode avion). */
     public static List<ServerPlayer> owners(MinecraftServer server, String num) {
+        if (num.contains("@")) return ServerApps.online(server, num);
         List<ServerPlayer> out = new ArrayList<>();
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             if (phoneOf(p, num) != null) out.add(p);
@@ -74,7 +75,7 @@ public final class ServerPhone {
         return null;
     }
 
-    static void send(ServerPlayer p, String action, CompoundTag t) {
+    public static void send(ServerPlayer p, String action, CompoundTag t) {
         t.putString("a", action);
         Net.toPlayer(p, t);
     }
@@ -105,7 +106,7 @@ public final class ServerPhone {
         return last != null && System.currentTimeMillis() - last < DEVICE_LIFE;
     }
 
-    static String hash(UUID pid, String code) {
+    public static String hash(UUID pid, String code) {
         try {
             var md = java.security.MessageDigest.getInstance("SHA-256");
             byte[] b = md.digest((pid + "|" + code).getBytes(java.nio.charset.StandardCharsets.UTF_8));
@@ -116,6 +117,20 @@ public final class ServerPhone {
     }
 
     // ---------- Ouverture ----------
+
+    /** Clé de la galerie du téléphone ; reprend une ancienne galerie rangée par numéro de SIM. */
+    public static String galleryKey(ItemStack phone) {
+        return "p:" + phone.getTag().getUUID("pid");
+    }
+
+    static void migrateGallery(PhoneData d, ItemStack phone) {
+        String num = PhoneItem.number(phone);
+        if (num.isEmpty() || d.galleryOf(num).length == 0) return;
+        String gk = galleryKey(phone);
+        for (long pid : d.galleryOf(num)) d.addToGallery(gk, pid);
+        d.gallery.remove(num);
+        d.setDirty();
+    }
 
     public static void open(ServerPlayer p, ItemStack stack) {
         phoneId(stack);
@@ -135,6 +150,9 @@ public final class ServerPhone {
             t.putBoolean("blocked", sim != null && sim.getBoolean("blocked"));
             t.putBoolean("dead", sim == null);
         }
+        PhoneData pd = PhoneData.get(p.server);
+        migrateGallery(pd, stack);
+        t.putLongArray("gallery", pd.galleryOf(galleryKey(stack)));
         send(p, "open", t);
     }
 
@@ -144,6 +162,20 @@ public final class ServerPhone {
         String a = t.getString("a");
         MinecraftServer server = p.server;
         PhoneData data = PhoneData.get(server);
+        if (ServerApps.isAccountAction(a) || (a.equals("typing") && t.getString("app").equals("snap"))) {
+            if (a.equals("typing")) {
+                String key = ServerApps.session(p, "snap");
+                String to = t.getString("to");
+                if (key == null || to.equals(key)) return;
+                CompoundTag r = new CompoundTag();
+                r.putString("from", key);
+                r.putString("app", "snap");
+                sendToNumber(server, to, "typing", r);
+                return;
+            }
+            ServerApps.handle(p, t);
+            return;
+        }
         if (a.equals("open")) {
             ItemStack s = p.getItemInHand(InteractionHand.MAIN_HAND);
             if (!(s.getItem() instanceof PhoneItem)) s = p.getItemInHand(InteractionHand.OFF_HAND);
@@ -153,6 +185,42 @@ public final class ServerPhone {
             }
             if (s.getItem() instanceof PhoneItem) open(p, s);
             else p.displayClientMessage(net.minecraft.network.chat.Component.literal("Tu n'as pas de téléphone sur toi."), true);
+            return;
+        }
+        if (a.startsWith("vid_")) {
+            ServerVideo.handle(p, t);
+            return;
+        }
+        if (a.equals("pc_save")) {
+            var pos = net.minecraft.core.BlockPos.of(t.getLong("pos"));
+            if (p.distanceToSqr(pos.getCenter()) < 100 && p.level().getBlockEntity(pos) instanceof com.minephone.block.ComputerBlockEntity be) {
+                CompoundTag n = t.getCompound("set");
+                // Wi-Fi et photos reçues sont gérés par le serveur : on ne les écrase pas.
+                for (String k : new String[]{"wifi", "photos"}) {
+                    if (be.data.contains(k)) n.put(k, be.data.get(k).copy());
+                    else n.remove(k);
+                }
+                be.data = n;
+                be.setChanged();
+            }
+            return;
+        }
+        if (a.startsWith("wifi_") || a.startsWith("box_") || a.startsWith("pc_photo") || a.equals("print")) {
+            ServerWifi.handle(p, t);
+            return;
+        }
+        if (a.startsWith("mail_") || a.startsWith("pro_")) {
+            ServerMail.handle(p, t);
+            return;
+        }
+        if (a.startsWith("eco_")) {
+            ServerEco.handle(p, t);
+            return;
+        }
+        if (a.startsWith("pc_gram")) {
+            CompoundTag t2 = t.copy();
+            t2.putString("a", a.equals("pc_gram") ? "gram_sync" : a.substring(3));
+            ServerApps.handle(p, t2);
             return;
         }
         if (a.equals("photo_get")) {
@@ -195,6 +263,30 @@ public final class ServerPhone {
                 }
             }
             send(p, "unlock_phone", r);
+            return;
+        }
+        // Galerie : liée au téléphone (pas à la SIM), marche sans carte SIM.
+        if (a.equals("photo_up") || a.equals("photo_del")) {
+            if (!deviceOk(p, phone)) {
+                send(p, "device_locked", new CompoundTag());
+                return;
+            }
+            String gk = galleryKey(phone);
+            if (a.equals("photo_up")) {
+                if (isSpam(p, a)) return;
+                byte[] img = t.getByteArray("img");
+                if (img.length < 100 || img.length > 64000) return;
+                long pid = data.storePhoto(img);
+                if (pid < 0) return;
+                if (!t.getCompound("ctx").getBoolean("nogal")) data.addToGallery(gk, pid);
+                CompoundTag r = new CompoundTag();
+                r.putLong("pid", pid);
+                r.put("ctx", t.getCompound("ctx"));
+                send(p, "photo_saved", r);
+            } else data.removeFromGallery(gk, t.getLong("pid"));
+            CompoundTag g = new CompoundTag();
+            g.putLongArray("gallery", data.galleryOf(gk));
+            send(p, "gallery", g);
             return;
         }
         boolean exempt = a.equals("call_answer") || a.equals("call_hangup");
@@ -382,29 +474,57 @@ public final class ServerPhone {
                 data.setDirty();
                 sync(p, me);
             }
-            case "photo_up" -> {
-                byte[] img = t.getByteArray("img");
-                if (img.length < 100 || img.length > 64000) return;
-                long pid = data.storePhoto(img);
-                if (pid < 0) return;
-                if (!t.getCompound("ctx").getBoolean("nogal")) data.addToGallery(me, pid);
-                CompoundTag r = new CompoundTag();
-                r.putLong("pid", pid);
-                r.put("ctx", t.getCompound("ctx"));
-                send(p, "photo_saved", r);
-                CompoundTag g = new CompoundTag();
-                g.putLongArray("gallery", data.galleryOf(me));
-                send(p, "gallery", g);
-            }
-            case "photo_del" -> {
-                data.removeFromGallery(me, t.getLong("pid"));
-                CompoundTag g = new CompoundTag();
-                g.putLongArray("gallery", data.galleryOf(me));
-                send(p, "gallery", g);
-            }
             case "call" -> CallManager.start(p, me, t.getString("to").replaceAll("\\D", ""));
             case "call_answer" -> CallManager.answer(p, me);
             case "call_hangup" -> CallManager.hangupNumber(server, me);
+            case "typing" -> {
+                // « est en train d'écrire » : simplement relayé au correspondant.
+                String to = t.getString("to");
+                if (to.equals(me) || !data.exists(to)) return;
+                CompoundTag r = new CompoundTag();
+                r.putString("from", me);
+                r.putString("app", t.getString("app"));
+                sendToNumber(server, to, "typing", r);
+            }
+            case "msg_read" -> {
+                // Accusé de lecture iMessage : dernier message de « other » lu par moi.
+                String other = t.getString("num");
+                long max = 0, ts = 0;
+                for (Tag x : data.msgs) {
+                    CompoundTag m = (CompoundTag) x;
+                    if (m.getString("f").equals(other) && m.getString("t").equals(me) && m.getLong("id") > max) {
+                        max = m.getLong("id");
+                        ts = System.currentTimeMillis();
+                    }
+                }
+                if (max == 0) return;
+                CompoundTag reads = data.gram.getCompound("reads");
+                String key = me + "|" + other;
+                if (reads.getCompound(key).getLong("id") >= max) return;
+                CompoundTag rd = new CompoundTag();
+                rd.putLong("id", max);
+                rd.putLong("ts", ts);
+                reads.put(key, rd);
+                data.gram.put("reads", reads);
+                data.setDirty();
+                CompoundTag r = new CompoundTag();
+                r.putString("by", me);
+                r.put("rd", rd);
+                sendToNumber(server, other, "msg_read", r);
+            }
+            default -> {
+                if (!ServerSnap.handle(p, me, a, t)) ServerGram.handle(p, me, a, t);
+            }
+        }
+    }
+
+
+    /** Snaps, chats et stories MineChats ; {@code me} = clé du compte (adresse e-mail). */
+    public static void snapAction(ServerPlayer p, String me, String a, CompoundTag t) {
+        MinecraftServer server = p.server;
+        PhoneData data = PhoneData.get(server);
+        if (isSpam(p, a)) return;
+        switch (a) {
             case "snap_send" -> {
                 long pid = t.getLong("pid");
                 String cap = t.getString("cap");
@@ -442,41 +562,6 @@ public final class ServerPhone {
                 }
                 data.setDirty();
             }
-            case "typing" -> {
-                // « est en train d'écrire » : simplement relayé au correspondant.
-                String to = t.getString("to");
-                if (to.equals(me) || !data.exists(to)) return;
-                CompoundTag r = new CompoundTag();
-                r.putString("from", me);
-                r.putString("app", t.getString("app"));
-                sendToNumber(server, to, "typing", r);
-            }
-            case "msg_read" -> {
-                // Accusé de lecture iMessage : dernier message de « other » lu par moi.
-                String other = t.getString("num");
-                long max = 0, ts = 0;
-                for (Tag x : data.msgs) {
-                    CompoundTag m = (CompoundTag) x;
-                    if (m.getString("f").equals(other) && m.getString("t").equals(me) && m.getLong("id") > max) {
-                        max = m.getLong("id");
-                        ts = System.currentTimeMillis();
-                    }
-                }
-                if (max == 0) return;
-                CompoundTag reads = data.gram.getCompound("reads");
-                String key = me + "|" + other;
-                if (reads.getCompound(key).getLong("id") >= max) return;
-                CompoundTag rd = new CompoundTag();
-                rd.putLong("id", max);
-                rd.putLong("ts", ts);
-                reads.put(key, rd);
-                data.gram.put("reads", reads);
-                data.setDirty();
-                CompoundTag r = new CompoundTag();
-                r.putString("by", me);
-                r.put("rd", rd);
-                sendToNumber(server, other, "msg_read", r);
-            }
             case "snap_text" -> {
                 String to = t.getString("to");
                 String tx = t.getString("tx").trim();
@@ -510,9 +595,7 @@ public final class ServerPhone {
                     }
                 }
             }
-            default -> {
-                if (!ServerSnap.handle(p, me, a, t)) ServerGram.handle(p, me, a, t);
-            }
+            default -> {}
         }
     }
 
@@ -552,7 +635,6 @@ public final class ServerPhone {
         }
         while (calls.size() > 60) calls.remove(0);
         r.put("calls", calls);
-        r.putLongArray("gallery", data.galleryOf(me));
         ListTag snaps = new ListTag();
         long now = System.currentTimeMillis();
         for (Tag x : data.snaps) {
@@ -565,7 +647,6 @@ public final class ServerPhone {
         ListTag stories = new ListTag();
         for (Tag x : data.stories) if (ServerSnap.canSee(data, (CompoundTag) x, me)) stories.add(x.copy());
         r.put("stories", stories);
-        ServerSnap.fill(r, data, me);
         CompoundTag scores = new CompoundTag();
         for (String k : data.scores.getAllKeys()) {
             String[] ab = k.split("\\|");

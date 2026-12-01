@@ -36,26 +36,14 @@ public class MineChatsApp extends App {
 
     // ---------- Compte et amis ----------
 
+    private final AppLogin login = new AppLogin("snap");
+
     private void renderRegister(GuiGraphics g) {
         g.fill(x, y, x + w, y + h, Ui.SNAP);
-        int cx = x + w / 2, cy = y + TOP + 30;
-        Apps.drawIcon(g, "minechats", cx - 22, cy, 44);
-        cy += 54;
-        Ui.scaled(g, "Bienvenue sur MineChats", cx, cy, 1.1f, 0xFF000000, true);
-        cy += 16;
-        for (String l : Ui.wrap(font, "Choisis ton nom d'utilisateur : tes amis l'utiliseront pour t'ajouter.", w - 24)) {
-            Ui.centered(g, l, cx, cy, 0xFF333333);
-            cy += 10;
-        }
-        cy += 8;
-        userField.maxLen = 16;
-        userField.onEnter = v -> register();
-        userField.render(os, g, x + 12, cy, w - 24, 18, 0xFFFFFFFF);
-        cy += 24;
-        g.drawString(font, "3 à 16 caractères : a-z 0-9 . _", x + 14, cy, 0xFF555555, false);
-        cy += 16;
-        button(g, "Créer mon compte", x + 12, cy, w - 24, 20, 0xFF0EADFF, this::register);
-        if (!ClientPhone.online()) Ui.centered(g, "Nécessite une SIM active", cx, cy + 30, Ui.RED);
+        int cx = x + w / 2, cy = y + TOP + 14;
+        Apps.drawIcon(g, "minechats", cx - 18, cy, 36);
+        cy += 44;
+        login.render(os, g, font, x, cy, w, 0xFF0EADFF, 0xFF000000, 0xFF555555, 0xFFFFFFFF);
     }
 
     private void register() {
@@ -147,7 +135,7 @@ public class MineChatsApp extends App {
         // Suggestions : comptes MineChats du serveur pas encore amis
         boolean head = false;
         for (String n : ClientPhone.snapUsers.getAllKeys()) {
-            if (n.equals(ClientPhone.number) || ClientPhone.snapFriends.contains(n) || ClientPhone.snapOut.contains(n)
+            if (n.equals(ClientPhone.snapKey) || ClientPhone.snapFriends.contains(n) || ClientPhone.snapOut.contains(n)
                     || ClientPhone.snapIn.contains(n)) continue;
             if (!head) {
                 Ui.text(g, "Suggestions", x + 8, ry, Ui.sub());
@@ -175,6 +163,7 @@ public class MineChatsApp extends App {
         caption.maxLen = 80;
         chatInput.maxLen = 300;
         chatInput.onEnter = v -> sendText();
+        AppLogin.send("snap_sync", new CompoundTag());
         if (arg.startsWith("send:")) {
             String[] parts = arg.substring(5).split(":");
             sendPid = Long.parseLong(parts[0]);
@@ -213,7 +202,7 @@ public class MineChatsApp extends App {
     }
 
     private void takeSnap(String to) {
-        if (!ClientPhone.online()) {
+        if (!ClientPhone.internet()) {
             ClientPhone.notify("minechats", "MineChats", "Pas de connexion");
             return;
         }
@@ -228,9 +217,16 @@ public class MineChatsApp extends App {
     public void tick() {
         if (page.equals("chat") && os.focused == chatInput && !chatInput.value.isBlank()) ClientPhone.sendTyping("snap", chatWith);
         if (page.equals("view") && current != null) {
-            long life = (viewingStory ? 5 : current.getInt("s")) * 1000L;
+            long life = life(current);
             if (System.currentTimeMillis() - shownAt > life) next();
         }
+    }
+
+    /** Durée d'affichage : celle de la vidéo, sinon le minuteur du snap (5 s pour une story). */
+    private long life(CompoundTag s) {
+        long pid = s.getLong("p");
+        if (com.minephone.client.VideoCache.isVideo(pid)) return (long) (com.minephone.client.VideoCache.seconds(pid) * 1000);
+        return (viewingStory ? 5 : s.getInt("s")) * 1000L;
     }
 
     private void startView(List<CompoundTag> list, boolean stories) {
@@ -248,6 +244,7 @@ public class MineChatsApp extends App {
             return;
         }
         shownAt = System.currentTimeMillis();
+        if (com.minephone.client.VideoCache.isVideo(current.getLong("p"))) com.minephone.client.VideoCache.play(current.getLong("p"));
         if (!viewingStory) {
             CompoundTag t = ClientPhone.action("snap_open");
             t.putLong("sid", current.getLong("id"));
@@ -291,7 +288,7 @@ public class MineChatsApp extends App {
     private void sendText() {
         String tx = chatInput.value.trim();
         if (tx.isEmpty() || chatWith.isEmpty()) return;
-        if (!ClientPhone.online()) {
+        if (!ClientPhone.internet()) {
             ClientPhone.notify("minechats", "MineChats", "Pas de connexion");
             return;
         }
@@ -319,8 +316,8 @@ public class MineChatsApp extends App {
         int total = 0;
         String lastAuthor = "";
         for (CompoundTag sn : ClientPhone.snaps) {
-            boolean toMe = sn.getString("f").equals(chatWith) && sn.getString("t").equals(ClientPhone.number);
-            boolean fromMe = sn.getString("t").equals(chatWith) && sn.getString("f").equals(ClientPhone.number);
+            boolean toMe = sn.getString("f").equals(chatWith) && sn.getString("t").equals(ClientPhone.snapKey);
+            boolean fromMe = sn.getString("t").equals(chatWith) && sn.getString("f").equals(ClientPhone.snapKey);
             if (!toMe && !fromMe) continue;
             // Les chats reçus sont « vus » dès qu'on ouvre la discussion.
             if (toMe && isText(sn) && !sn.getBoolean("o")) {
@@ -337,7 +334,7 @@ public class MineChatsApp extends App {
             total += hh;
         }
         CompoundTag lastSn = items.isEmpty() ? null : items.get(items.size() - 1).s();
-        boolean showStatus = lastSn != null && lastSn.getString("f").equals(ClientPhone.number);
+        boolean showStatus = lastSn != null && lastSn.getString("f").equals(ClientPhone.snapKey);
         boolean typing = ClientPhone.isTyping("snap", chatWith);
         if (showStatus) total += 10;
         if (typing) total += 14;
@@ -347,7 +344,7 @@ public class MineChatsApp extends App {
         int cy = total + 6 <= bottom - top ? top + 4 : bottom - 4 - total + scroll;
         for (Line it : items) {
             CompoundTag sn = it.s();
-            boolean mine = sn.getString("f").equals(ClientPhone.number);
+            boolean mine = sn.getString("f").equals(ClientPhone.snapKey);
             int col = mine ? 0xFFF23C57 : 0xFF0EADFF;
             int ly = cy;
             if (it.head()) {
@@ -405,11 +402,11 @@ public class MineChatsApp extends App {
         Set<String> s = new LinkedHashSet<>();
         for (int i = ClientPhone.snaps.size() - 1; i >= 0; i--) {
             CompoundTag sn = ClientPhone.snaps.get(i);
-            String o = sn.getString("f").equals(ClientPhone.number) ? sn.getString("t") : sn.getString("f");
+            String o = sn.getString("f").equals(ClientPhone.snapKey) ? sn.getString("t") : sn.getString("f");
             if (ClientPhone.snapFriends.contains(o)) s.add(o);
         }
         s.addAll(ClientPhone.snapFriends);
-        s.remove(ClientPhone.number);
+        s.remove(ClientPhone.snapKey);
         return new ArrayList<>(s);
     }
 
@@ -425,8 +422,8 @@ public class MineChatsApp extends App {
                 int unreadText = 0;
                 CompoundTag lastSent = null, lastAny = null;
                 for (CompoundTag sn : ClientPhone.snaps) {
-                    boolean toMe = sn.getString("f").equals(f) && sn.getString("t").equals(ClientPhone.number);
-                    boolean fromMe = sn.getString("t").equals(f) && sn.getString("f").equals(ClientPhone.number);
+                    boolean toMe = sn.getString("f").equals(f) && sn.getString("t").equals(ClientPhone.snapKey);
+                    boolean fromMe = sn.getString("t").equals(f) && sn.getString("f").equals(ClientPhone.snapKey);
                     if (toMe && !sn.getBoolean("o")) {
                         if (isText(sn)) unreadText++;
                         else unread.add(sn);
@@ -483,7 +480,7 @@ public class MineChatsApp extends App {
             Map<String, List<CompoundTag>> friendsBy = new LinkedHashMap<>(), publicBy = new LinkedHashMap<>();
             for (CompoundTag s : ClientPhone.stories) {
                 String f = s.getString("f");
-                boolean friend = f.equals(ClientPhone.number) || ClientPhone.snapFriends.contains(f);
+                boolean friend = f.equals(ClientPhone.snapKey) || ClientPhone.snapFriends.contains(f);
                 if (friend) friendsBy.computeIfAbsent(f, k -> new ArrayList<>()).add(s);
                 else if (s.getBoolean("pub")) publicBy.computeIfAbsent(f, k -> new ArrayList<>()).add(s);
             }
@@ -523,7 +520,7 @@ public class MineChatsApp extends App {
                     g.blit(p.tex(), sx, sy, cw, ch, (p.w() - side) / 2f, 0, side, Math.min(p.h(), side * 3 / 2), p.w(), p.h());
                 } else Ui.roundRect(g, sx, sy, cw, ch, 8, 0xFF3A3A3C);
                 Ui.cornerMask(g, sx, sy, cw, ch, 8, Ui.dark() ? 0xFF000000 : 0xFFFFFFFF);
-                String nm = e.getKey().equals(ClientPhone.number) ? "Ma story" : ClientPhone.snapName(e.getKey());
+                String nm = e.getKey().equals(ClientPhone.snapKey) ? "Ma story" : ClientPhone.snapName(e.getKey());
                 if (last.getBoolean("pub") && !suggest) {
                     Ui.roundRect(g, sx + 3, sy + 3, 34, 11, 5, 0xC0000000);
                     Ui.scaled(g, "Public", sx + 20, sy + 5, 0.7f, 0xFFFFFFFF, true);
@@ -601,9 +598,9 @@ public class MineChatsApp extends App {
             g.fill(x, cy, x + w, cy + 14, 0x90000000);
             Ui.centered(g, Ui.clip(font, cap, w - 8), x + w / 2, cy + 3, 0xFFFFFFFF);
         }
-        long life = (viewingStory ? 5 : current.getInt("s")) * 1000L;
+        long life = life(current);
         float left = 1 - Math.min(1, (System.currentTimeMillis() - shownAt) / (float) life);
-        String who = current.getString("f").equals(ClientPhone.number) ? "Moi" : ClientPhone.snapName(current.getString("f"));
+        String who = current.getString("f").equals(ClientPhone.snapKey) ? "Moi" : ClientPhone.snapName(current.getString("f"));
         g.drawString(font, Ui.clip(font, who, w - 50), x + 8, y + TOP + 4, 0xFFFFFFFF, true);
         g.drawString(font, Ui.day(current.getLong("ts")), x + 8, y + TOP + 14, 0xFFCCCCCC, true);
         // compte à rebours

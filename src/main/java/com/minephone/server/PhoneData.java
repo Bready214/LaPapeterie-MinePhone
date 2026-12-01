@@ -32,6 +32,7 @@ public class PhoneData extends SavedData {
     public ListTag stories = new ListTag();
     public CompoundTag scores = new CompoundTag();
     public CompoundTag gram = new CompoundTag();
+    public CompoundTag eco = new CompoundTag();
     public long nextId = 1;
     private Path photoDir;
     private final Random rnd = new Random();
@@ -53,6 +54,7 @@ public class PhoneData extends SavedData {
         d.stories = t.getList("stories", Tag.TAG_COMPOUND);
         d.scores = t.getCompound("scores");
         d.gram = t.getCompound("gram");
+        d.eco = t.getCompound("eco");
         d.nextId = Math.max(1, t.getLong("nextId"));
         return d;
     }
@@ -68,6 +70,7 @@ public class PhoneData extends SavedData {
         t.put("stories", stories);
         t.put("scores", scores);
         t.put("gram", gram);
+        t.put("eco", eco);
         t.putLong("nextId", nextId);
         return t;
     }

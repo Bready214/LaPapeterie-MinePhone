@@ -137,7 +137,7 @@ public final class GramStars {
             com.removeIf(t -> ((CompoundTag) t).getBoolean("mine"));
             for (Tag x : mine.getList(String.valueOf(p.getLong("id")), Tag.TAG_STRING)) {
                 CompoundTag ct = new CompoundTag();
-                ct.putString("f", ClientPhone.number);
+                ct.putString("f", ClientPhone.gramKey);
                 ct.putString("name", net.minecraft.client.Minecraft.getInstance().getUser().getName());
                 ct.putString("tx", x.getAsString());
                 ct.putLong("ts", System.currentTimeMillis());

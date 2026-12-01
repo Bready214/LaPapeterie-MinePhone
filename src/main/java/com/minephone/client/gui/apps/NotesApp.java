@@ -72,7 +72,11 @@ public class NotesApp extends App {
     @Override
     public void render(GuiGraphics g, int mx, int my, float pt) {
         if (editing >= 0) {
-            navBar(g, "", "Notes", this::commit, "OK", this::commit);
+            navBar(g, "", "Notes", this::commit, "Imprimer", () -> {
+                String txt = text;
+                String title = txt.split("\n")[0];
+                com.minephone.client.ClientWifi.print(0, "text", title.length() > 40 ? title.substring(0, 40) : title, txt, 0);
+            });
             int ty = y + TOP + 26;
             String shown = text + ((System.currentTimeMillis() / 500) % 2 == 0 ? "_" : "");
             for (String para : shown.split("\n", -1)) {

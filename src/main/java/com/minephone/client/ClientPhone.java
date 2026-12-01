@@ -63,6 +63,8 @@ public final class ClientPhone {
             gramNames = new CompoundTag(), gramBios = new CompoundTag();
     public static final List<CompoundTag> gramActivity = new ArrayList<>();
     public static String gramMe = "";
+    /** Clés des comptes MineGram / MineChats connectés (adresse e-mail), vides si non connecté. */
+    public static String gramKey = "", snapKey = "";
     public static final List<CompoundTag> gramStories = new ArrayList<>();
 
     // Compte MineChats (nom d'utilisateur + amis, indépendants des numéros)
@@ -152,7 +154,16 @@ public final class ClientPhone {
 
     /** Accès Internet : Wi-Fi (par défaut) ou données de la SIM, sauf en mode avion. */
     public static boolean internet() {
-        return !flag("airplane") && (!flag("noWifi") || online());
+        return !flag("airplane") && (wifiConnected() || online());
+    }
+
+    /** Téléphone connecté au Wi-Fi d'une box, et à portée ? */
+    public static boolean wifiConnected() {
+        if (flag("noWifi") || flag("airplane")) return false;
+        long b = settings().getLong("wifiBox");
+        var p = Minecraft.getInstance().player;
+        if (b == 0 || p == null) return false;
+        return net.minecraft.core.BlockPos.of(b).distSqr(p.blockPosition()) <= 40 * 40;
     }
 
     public static boolean online() {
@@ -209,6 +220,7 @@ public final class ClientPhone {
                 lockLen = t.getInt("lockLen");
                 if (!same || !hasSim()) clearAccount();
                 number = hasSim() ? ph.getCompound("sim").getString("num") : "";
+                gallery = t.getLongArray("gallery");
                 if (unlocked) send("sync");
                 if (mc.screen instanceof PhoneScreen ps) ps.refresh();
                 else mc.setScreen(new PhoneScreen());
@@ -238,18 +250,8 @@ public final class ClientPhone {
                 cards = t.getCompound("cards");
                 fill(msgs, t.getList("msgs", Tag.TAG_COMPOUND));
                 fill(calls, t.getList("calls", Tag.TAG_COMPOUND));
-                gallery = t.getLongArray("gallery");
-                fill(snaps, t.getList("snaps", Tag.TAG_COMPOUND));
-                fill(stories, t.getList("stories", Tag.TAG_COMPOUND));
-                scores = t.getCompound("scores");
                 online = t.getCompound("online");
                 reads = t.getCompound("reads");
-                CompoundTag acc = t.getCompound("snapacc");
-                snapMe = acc.getString("me");
-                snapUsers = acc.getCompound("users");
-                fillStr(snapFriends, acc.getList("friends", Tag.TAG_STRING));
-                fillStr(snapIn, acc.getList("in", Tag.TAG_STRING));
-                fillStr(snapOut, acc.getList("out", Tag.TAG_STRING));
             }
             case "msg" -> {
                 CompoundTag m = t.getCompound("m");
@@ -268,6 +270,7 @@ public final class ClientPhone {
             }
             case "gallery" -> gallery = t.getLongArray("gallery");
             case "photo" -> PhotoCache.receive(t.getLong("pid"), t.getByteArray("img"));
+            case "vid" -> VideoCache.receive(t);
             case "photo_saved" -> {
                 long pid = t.getLong("pid");
                 CompoundTag ctx = t.getCompound("ctx");
@@ -307,6 +310,18 @@ public final class ClientPhone {
                 }
                 if (mc.screen instanceof PhoneScreen ps) ps.onCall();
             }
+            case "snap_sync" -> {
+                snapKey = t.getString("key");
+                fill(snaps, t.getList("snaps", Tag.TAG_COMPOUND));
+                fill(stories, t.getList("stories", Tag.TAG_COMPOUND));
+                scores = t.getCompound("scores");
+                CompoundTag acc = t.getCompound("snapacc");
+                snapMe = snapKey.isEmpty() ? "" : acc.getString("me");
+                snapUsers = acc.getCompound("users");
+                fillStr(snapFriends, acc.getList("friends", Tag.TAG_STRING));
+                fillStr(snapIn, acc.getList("in", Tag.TAG_STRING));
+                fillStr(snapOut, acc.getList("out", Tag.TAG_STRING));
+            }
             case "snap" -> {
                 CompoundTag s = t.getCompound("s");
                 if (s.getString("ty").equals("text")) typing.remove("snap:" + s.getString("f"));
@@ -314,12 +329,52 @@ public final class ClientPhone {
                 snaps.add(s);
                 boolean text = s.getString("ty").equals("text");
                 if (text) {
-                    if (s.getString("t").equals(number) && !s.getBoolean("o") && !viewing.equals("mc:" + s.getString("f")))
+                    if (s.getString("t").equals(snapKey) && !s.getBoolean("o") && !viewing.equals("mc:" + s.getString("f")))
                         notify("minechats", name(s.getString("f")), s.getString("tx"));
-                } else if (s.getString("t").equals(number) && !s.getBoolean("o") && !s.getString("f").equals(number))
+                } else if (s.getString("t").equals(snapKey) && !s.getBoolean("o") && !s.getString("f").equals(snapKey))
                     notify("minechats", "MineChats", name(s.getString("f")) + " t'a envoyé un snap !");
-                else if (s.getBoolean("o") && s.getString("f").equals(number))
+                else if (s.getBoolean("o") && s.getString("f").equals(snapKey))
                     notify("minechats", "MineChats", name(s.getString("t")) + " a ouvert ton snap");
+            }
+            case "eco" -> ClientEco.update(t);
+            case "eco_msg" -> ClientEco.message(t.getString("text"));
+            case "pro" -> ClientEco.pro(t);
+            case "mail_new" -> {
+                if (apps().contains("mail")) notify("mail", "MineMail · " + t.getString("from"), t.getString("subj"));
+            }
+            case "pc_open" -> {
+                var pc = new com.minephone.client.pc.ComputerScreen(
+                        net.minecraft.core.BlockPos.of(t.getLong("pos")), t.getCompound("set"), t.getBoolean("laptop"), t.getBoolean("tower"));
+                pc.online = t.getBoolean("online");
+                pc.ssid = t.getString("ssid");
+                mc.setScreen(pc);
+            }
+            case "wifi_list", "wifi_pcs", "box_info", "pc_photos" -> ClientWifi.receive(a, t);
+            case "printer_open" -> mc.setScreen(new PrinterScreen(net.minecraft.core.BlockPos.of(t.getLong("pos")),
+                    t.getString("ssid"), t.getBoolean("online")));
+            case "wifi_ok" -> {
+                if (t.getBoolean("printer")) {
+                    if (mc.screen instanceof PrinterScreen ps) ps.connected(t.getString("ssid"));
+                    rev++;
+                    return;
+                }
+                if (t.getBoolean("pc")) {
+                    if (mc.screen instanceof com.minephone.client.pc.ComputerScreen pc) {
+                        pc.online = true;
+                        pc.ssid = t.getString("ssid");
+                    }
+                } else {
+                    settings().putLong("wifiBox", t.getLong("box"));
+                    settings().putString("wifiSsid", t.getString("ssid"));
+                    settings().putBoolean("noWifi", false);
+                    saveSettings();
+                }
+            }
+            case "wifi_off" -> {
+                if (mc.screen instanceof com.minephone.client.pc.ComputerScreen pc) {
+                    pc.online = false;
+                    pc.ssid = "";
+                }
             }
             case "typing" -> typing.put(t.getString("app") + ":" + t.getString("from"), System.currentTimeMillis() + 3500);
             case "msg_read" -> reads.put(t.getString("by"), t.getCompound("rd"));
@@ -333,6 +388,7 @@ public final class ClientPhone {
                 gramBios = t.getCompound("bios");
                 fill(gramActivity, t.getList("activity", Tag.TAG_COMPOUND));
                 gramMe = t.getString("me");
+                gramKey = gramMe.isEmpty() ? "" : t.getString("num");
                 fill(gramStories, t.getList("stories", Tag.TAG_COMPOUND));
             }
             case "gram_post" -> {

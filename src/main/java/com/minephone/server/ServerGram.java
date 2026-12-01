@@ -201,7 +201,7 @@ public final class ServerGram {
                 CompoundTag r = new CompoundTag();
                 r.put("st", st);
                 for (ServerPlayer o : p.server.getPlayerList().getPlayers()) {
-                    String n = ServerSnap.numberOf(o);
+                    String n = ServerApps.session(o, "gram");
                     if (n != null && canSee(d, st, n)) ServerPhone.send(o, "gram_story", r.copy());
                 }
             }
@@ -307,6 +307,7 @@ public final class ServerGram {
     static void sync(ServerPlayer p, String me, PhoneData d) {
         CompoundTag r = new CompoundTag();
         r.putString("me", sub(d, "gramUsers").getString(me));
+        r.putString("num", me);
         long now = System.currentTimeMillis();
         stories(d).removeIf(x -> now - ((CompoundTag) x).getLong("ts") > PhoneData.STORY_LIFE);
         ListTag st = new ListTag();

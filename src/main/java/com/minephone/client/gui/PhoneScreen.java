@@ -383,18 +383,25 @@ public class PhoneScreen extends Screen {
         g.fill(rx - 13, ty + 2, rx - 3, ty + 7, c);
         g.fill(rx, ty + 3, rx + 1, ty + 6, c & 0x80FFFFFF);
         rx -= 18;
-        if (ClientPhone.flag("airplane")) {
-            g.drawString(font, "✈", rx - 8, ty + 1, c, false);
-        } else if (!ClientPhone.hasSim()) {
-            String s = "Pas de SIM";
-            g.drawString(font, s, rx - font.width(s), ty + 1, c, false);
-        } else if (!ClientPhone.unlocked) {
-            String s = "SIM verrouillée";
-            g.drawString(font, s, rx - font.width(s), ty + 1, c, false);
-        } else {
+        boolean wifi = ClientPhone.wifiConnected();
+        boolean cell = ClientPhone.hasSim() && ClientPhone.unlocked && !ClientPhone.flag("airplane");
+        if (wifi) {
+            Ui.wifiIcon(g, rx - 10, ty + 1, c);
+            rx -= 13;
+        } else if (cell) {
             g.drawString(font, "5G", rx - 10, ty + 1, c, false);
             rx -= 13;
+        }
+        if (ClientPhone.flag("airplane")) {
+            g.drawString(font, "✈", rx - 8, ty + 1, c, false);
+        } else if (cell) {
             for (int i = 0; i < 4; i++) g.fill(rx - 14 + i * 4, ty + 7 - i * 2, rx - 11 + i * 4, ty + 8, c);
+        } else if (wifi) {
+            // Pas de réseau mobile : barres vides
+            for (int i = 0; i < 4; i++) g.fill(rx - 14 + i * 4, ty + 7 - i * 2, rx - 11 + i * 4, ty + 8, c & 0x50FFFFFF);
+        } else {
+            String s = !ClientPhone.hasSim() ? "Pas de SIM" : "SIM verrouillée";
+            g.drawString(font, s, rx - font.width(s), ty + 1, c, false);
         }
     }
 
@@ -743,6 +750,8 @@ public class PhoneScreen extends Screen {
             editing = !editing;
             return true;
         }
+        if (app instanceof com.minephone.client.gui.apps.IntranetApp ia && mode.equals("app")
+                && (ClientPhone.callState.isEmpty() || callHidden) && ia.click(mx, my)) return true;
         if (app instanceof com.minephone.client.gui.apps.BrowserApp b && mode.equals("app")
                 && (ClientPhone.callState.isEmpty() || callHidden) && b.press(mx, my, button)) return true;
         // Notification de l'écran verrouillé : on attend de savoir si c'est un clic ou un glissement.

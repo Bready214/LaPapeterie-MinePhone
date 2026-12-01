@@ -66,6 +66,7 @@ public class SettingsApp extends App {
             case "access" -> "Accessibilité";
             case "sim" -> "Carte SIM";
             case "about" -> "Informations";
+            case "wifi" -> "Wi-Fi";
             case "lock" -> "Code";
             case "ring" -> "Sonnerie";
             case "tone" -> "Son des messages";
@@ -81,6 +82,7 @@ public class SettingsApp extends App {
             case "access" -> access(g);
             case "sim" -> sim(g);
             case "about" -> about(g);
+            case "wifi" -> wifi(g);
             case "lock" -> lock(g);
             case "ring" -> ring(g);
             case "tone" -> tone(g);
@@ -158,7 +160,11 @@ public class SettingsApp extends App {
             set("airplane", !ClientPhone.flag("airplane"));
             if (!ClientPhone.flag("airplane")) ClientPhone.send("sync");
         });
-        toggleRow(g, Ui.BLUE, "≋", "Wi-Fi", !ClientPhone.flag("noWifi"), () -> set("noWifi", !ClientPhone.flag("noWifi")));
+        row(g, Ui.BLUE, "≋", "Wi-Fi", ClientPhone.wifiConnected() ? ClientPhone.settings().getString("wifiSsid")
+                : ClientPhone.flag("noWifi") ? "Désactivé" : "Non connecté", () -> {
+            go("wifi");
+            com.minephone.client.ClientWifi.scanned = false;
+        });
         row(g, Ui.GREEN, "▲", "Réseau cellulaire", !ClientPhone.hasSim() ? "Pas de SIM" : ClientPhone.unlocked ? "MineTel 5G" : "Verrouillée",
                 () -> go("sim"));
         cy += 10;
@@ -178,6 +184,64 @@ public class SettingsApp extends App {
         });
         row(g, Ui.GREEN, "▣", "Code PIN de la SIM", null, () -> go("sim"));
         row(g, Ui.GRAY, "A", "Store", null, () -> os.launch("store", ""));
+    }
+
+    private long joining;
+    private final TextField wifiKey = new TextField("Mot de passe");
+
+    private void scan() {
+        com.minephone.client.ClientWifi.scanned = true;
+        com.minephone.client.ClientWifi.send("wifi_scan", new CompoundTag());
+    }
+
+    private void wifi(GuiGraphics g) {
+        toggleRow(g, Ui.BLUE, "≋", "Wi-Fi", !ClientPhone.flag("noWifi"), () -> set("noWifi", !ClientPhone.flag("noWifi")));
+        if (ClientPhone.flag("noWifi")) {
+            note(g, "Le Wi-Fi est désactivé. Internet passe par les données de la carte SIM.");
+            return;
+        }
+        if (ClientPhone.wifiConnected()) {
+            row(g, Ui.GREEN, "✔", "Connecté à " + ClientPhone.settings().getString("wifiSsid"), null, null);
+            row(g, Ui.RED, "✕", "Oublier ce réseau", null, () -> {
+                ClientPhone.settings().remove("wifiBox");
+                ClientPhone.settings().remove("wifiSsid");
+                ClientPhone.saveSettings();
+            });
+        }
+        header(g, "Réseaux");
+        if (!com.minephone.client.ClientWifi.scanned) scan();
+        for (var n : com.minephone.client.ClientWifi.networks) {
+            long box = n.getLong("box");
+            boolean cur = ClientPhone.wifiConnected() && ClientPhone.settings().getLong("wifiBox") == box;
+            String bars = "▂▄▆█".substring(0, Math.max(1, Math.min(4, n.getInt("signal"))));
+            row(g, Ui.BLUE, "≋", n.getString("ssid"), cur ? "✔" : bars + " ⚿", cur ? null : () -> {
+                joining = joining == box ? 0 : box;
+                wifiKey.value = "";
+                os.focused = wifiKey;
+            });
+            if (joining == box) {
+                wifiKey.secret = true;
+                wifiKey.maxLen = 40;
+                wifiKey.onEnter = v -> joinWifi(box);
+                Ui.roundRect(g, x + 6, cy, w - 12, 24, 0, Ui.card());
+                wifiKey.render(os, g, x + 10, cy + 4, w - 80, 16, Ui.dark() ? 0xFF2C2C2E : 0xFFEDEDF0);
+                button(g, "Rejoindre", x + w - 66, cy + 4, 56, 16, Ui.BLUE, () -> joinWifi(box));
+                cy += 26;
+            }
+        }
+        if (com.minephone.client.ClientWifi.networks.isEmpty()) note(g, "Aucun réseau à portée (40 blocs autour d'une box internet).");
+        cy += 4;
+        row(g, Ui.GRAY, "⟳", "Rechercher à nouveau", null, this::scan);
+        note(g, "La clé Wi-Fi est écrite sur l'étiquette de la box (clic droit sur la box).");
+    }
+
+    private void joinWifi(long box) {
+        CompoundTag t = new CompoundTag();
+        t.putLong("box", box);
+        t.putString("key", wifiKey.value);
+        com.minephone.client.ClientWifi.send("wifi_join", t);
+        joining = 0;
+        os.focused = null;
     }
 
     private void sounds(GuiGraphics g) {

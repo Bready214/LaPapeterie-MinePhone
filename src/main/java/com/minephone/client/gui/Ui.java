@@ -163,6 +163,35 @@ public final class Ui {
         return f.format(new java.util.Date(ts));
     }
 
+    /** Icône Wi-Fi (éventail, 9 x 7 px). */
+    public static void wifiIcon(GuiGraphics g, int x, int y, int c) {
+        g.fill(x + 2, y, x + 7, y + 1, c);
+        g.fill(x + 1, y + 1, x + 2, y + 2, c);
+        g.fill(x + 7, y + 1, x + 8, y + 2, c);
+        g.fill(x, y + 2, x + 1, y + 3, c);
+        g.fill(x + 8, y + 2, x + 9, y + 3, c);
+        g.fill(x + 3, y + 3, x + 6, y + 4, c);
+        g.fill(x + 2, y + 4, x + 3, y + 5, c);
+        g.fill(x + 6, y + 4, x + 7, y + 5, c);
+        g.fill(x + 4, y + 5, x + 5, y + 7, c);
+    }
+
+    /** Globe barré : pas de connexion. */
+    public static void globeOff(GuiGraphics g, int x, int y, int c, int cross) {
+        for (int a = 0; a < 32; a++) {
+            int px = x + 4 + (int) Math.round(Math.cos(a * Math.PI / 16) * 4), py = y + 4 + (int) Math.round(Math.sin(a * Math.PI / 16) * 4);
+            g.fill(px, py, px + 1, py + 1, c);
+        }
+        g.fill(x, y + 4, x + 9, y + 5, c);
+        g.fill(x + 4, y, x + 5, y + 9, c);
+        g.fill(x + 1, y + 2, x + 8, y + 3, c);
+        g.fill(x + 1, y + 6, x + 8, y + 7, c);
+        for (int i = 0; i < 5; i++) {
+            g.fill(x + 5 + i, y + 5 + i, x + 6 + i, y + 6 + i, cross);
+            g.fill(x + 9 - i, y + 5 + i, x + 10 - i, y + 6 + i, cross);
+        }
+    }
+
     public static boolean in(double mx, double my, int x, int y, int w, int h) {
         return mx >= x && mx < x + w && my >= y && my < y + h;
     }

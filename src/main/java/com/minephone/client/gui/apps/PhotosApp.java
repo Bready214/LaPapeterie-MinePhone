@@ -23,7 +23,7 @@ public class PhotosApp extends App {
     @Override
     public boolean back() {
         if (!page.equals("grid")) {
-            page = page.equals("share") ? "view" : "grid";
+            page = page.equals("share") || page.equals("topc") ? "view" : "grid";
             return true;
         }
         return false;
@@ -40,13 +40,14 @@ public class PhotosApp extends App {
         switch (page) {
             case "view" -> renderView(g);
             case "share" -> renderShare(g);
+            case "topc" -> renderToPc(g);
             default -> {
                 largeTitle(g, "Photos", y + TOP + 6);
                 Ui.text(g, ClientPhone.gallery.length + " éléments", x + 8, y + TOP + 22, Ui.sub());
                 Ui.scaled(g, "◉", x + w - 14, y + TOP + 4, 1.3f, Ui.BLUE, true);
                 os.hit(x + w - 24, y + TOP, 22, 16, () -> CameraMode.enter(new CompoundTag()));
                 if (ClientPhone.gallery.length == 0) {
-                    Ui.centered(g, ClientPhone.online() ? "Aucune photo" : "Galerie disponible avec une SIM active",
+                    Ui.centered(g, "Aucune photo",
                             x + w / 2, y + h / 2, Ui.sub());
                 }
                 grid(this, os, g, x, y + TOP + 34, w, h - TOP - 44, scroll, p -> {
@@ -72,6 +73,10 @@ public class PhotosApp extends App {
                 int side = Math.min(ph.w(), ph.h());
                 g.blit(ph.tex(), cx, cy, cell - 1, cell - 1, (ph.w() - side) / 2f, (ph.h() - side) / 2f, side, side, ph.w(), ph.h());
             } else g.fill(cx, cy, cx + cell - 1, cy + cell - 1, 0xFF3A3A3C);
+            if (com.minephone.client.VideoCache.isVideo(p)) {
+                Ui.circle(g, cx + cell / 2, cy + cell / 2, 6, 0x90000000);
+                g.drawString(Ui.font(), "▶", cx + cell / 2 - 2, cy + cell / 2 - 4, 0xFFFFFFFF, false);
+            }
             os.hit(cx, cy, cell - 1, cell - 1, () -> click.accept(p));
         }
         os.popClip(g);
@@ -91,11 +96,28 @@ public class PhotosApp extends App {
 
     private void renderView(GuiGraphics g) {
         g.fill(x, y, x + w, y + h, 0xFF000000);
+        if (com.minephone.client.VideoCache.isVideo(pid)) {
+            com.minephone.client.VideoCache.play(pid);
+        }
         fit(g, pid, x, y + TOP + 18, w, h - TOP - 58);
         Ui.text(g, "‹ Photos", x + 6, y + TOP + 4, Ui.BLUE);
         os.hit(x, y + TOP, 60, 16, () -> page = "grid");
         int by = y + h - 36;
         int bw = (w - 16) / 3;
+        // Envoi vers un ordinateur du même Wi-Fi
+        button(g, "Imprimer", x + 4 + (w - 8) / 2 + 2, by - 22, (w - 8) / 2 - 2, 18, 0xFF5E5CE6,
+                () -> com.minephone.client.ClientWifi.print(0, "photo", "Photo", "", pid));
+        button(g, "Envoyer au PC", x + 4, by - 22, (w - 8) / 2 - 2, 18, 0xFF0A84FF, () -> {
+            if (!ClientPhone.wifiConnected()) {
+                ClientPhone.notify("photos", "Photos", "Connecte-toi au Wi-Fi d'une box (Réglages › Wi-Fi)");
+                return;
+            }
+            com.minephone.client.ClientWifi.pcs.clear();
+            CompoundTag t = new CompoundTag();
+            t.putLong("box", ClientPhone.settings().getLong("wifiBox"));
+            com.minephone.client.ClientWifi.send("wifi_pcs", t);
+            page = "topc";
+        });
         button(g, "Partager", x + 4, by, bw, 18, 0xFF2C2C2E, () -> page = "share");
         button(g, "Fond d'écran", x + 8 + bw, by, bw, 18, 0xFF2C2C2E, () -> {
             ClientPhone.settings().putLong("wallPhoto", pid);
@@ -108,6 +130,34 @@ public class PhotosApp extends App {
             Net.toServer(t);
             page = "grid";
         });
+    }
+
+    private void renderToPc(GuiGraphics g) {
+        navBar(g, "Envoyer au PC", "Retour", () -> page = "view", null, null);
+        int ry = y + TOP + 26;
+        Ui.text(g, "Réseau : " + ClientPhone.settings().getString("wifiSsid"), x + 8, ry, Ui.sub());
+        ry += 14;
+        var list = com.minephone.client.ClientWifi.pcs;
+        if (list.isEmpty()) {
+            for (String l : Ui.wrap(font, "Aucun ordinateur sur ce réseau. Connecte le PC au même Wi-Fi (Paramètres › Réseau et Internet).", w - 16)) {
+                Ui.text(g, l, x + 8, ry, Ui.sub());
+                ry += 10;
+            }
+        }
+        for (CompoundTag pc : list) {
+            Ui.roundRect(g, x + 6, ry, w - 12, 22, 6, Ui.card());
+            Ui.text(g, "▭  " + pc.getString("name"), x + 12, ry + 7, Ui.fg());
+            long to = pc.getLong("pos");
+            os.hit(x + 6, ry, w - 12, 22, () -> {
+                CompoundTag t = new CompoundTag();
+                t.putLong("box", ClientPhone.settings().getLong("wifiBox"));
+                t.putLong("to", to);
+                t.putLong("pid", pid);
+                com.minephone.client.ClientWifi.send("wifi_share", t);
+                page = "view";
+            });
+            ry += 26;
+        }
     }
 
     private void renderShare(GuiGraphics g) {

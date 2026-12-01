@@ -49,6 +49,61 @@ public class MinePhone {
         }
     }
 
+    public static final DeferredRegister<net.minecraft.world.level.block.Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, MODID);
+    public static final DeferredRegister<net.minecraft.world.level.block.entity.BlockEntityType<?>> BLOCK_ENTITIES =
+            DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, MODID);
+
+    /** Ordinateur : chaque élément est un bloc à part. */
+    public static final java.util.Map<com.minephone.block.ComputerBlock.Kind, RegistryObject<net.minecraft.world.level.block.Block>> PC =
+            new java.util.EnumMap<>(com.minephone.block.ComputerBlock.Kind.class);
+    static {
+        for (var k : new com.minephone.block.ComputerBlock.Kind[]{com.minephone.block.ComputerBlock.Kind.LAPTOP}) {
+            String id = "pc_" + k.name().toLowerCase();
+            RegistryObject<net.minecraft.world.level.block.Block> b = BLOCKS.register(id, () -> new com.minephone.block.ComputerBlock(
+                    net.minecraft.world.level.block.state.BlockBehaviour.Properties.of()
+                            .mapColor(net.minecraft.world.level.material.MapColor.COLOR_GRAY).strength(1f)
+                            .sound(net.minecraft.world.level.block.SoundType.METAL).noOcclusion(), k));
+            PC.put(k, b);
+            ITEMS.register(id, () -> new net.minecraft.world.item.BlockItem(b.get(), new Item.Properties()));
+        }
+    }
+
+    @SuppressWarnings("DataFlowIssue")
+    public static final RegistryObject<net.minecraft.world.level.block.entity.BlockEntityType<com.minephone.block.ComputerBlockEntity>> COMPUTER_BE =
+            BLOCK_ENTITIES.register("computer", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
+                    com.minephone.block.ComputerBlockEntity::new,
+                    PC.get(com.minephone.block.ComputerBlock.Kind.LAPTOP).get()).build(null));
+
+    public static final RegistryObject<net.minecraft.world.level.block.Block> BOX = BLOCKS.register("box_internet",
+            () -> new com.minephone.block.BoxBlock(net.minecraft.world.level.block.state.BlockBehaviour.Properties.of()
+                    .mapColor(net.minecraft.world.level.material.MapColor.SNOW).strength(1f).noOcclusion()));
+    public static final RegistryObject<Item> BOX_ITEM = ITEMS.register("box_internet",
+            () -> new net.minecraft.world.item.BlockItem(BOX.get(), new Item.Properties()));
+    @SuppressWarnings("DataFlowIssue")
+    public static final RegistryObject<net.minecraft.world.level.block.entity.BlockEntityType<com.minephone.block.BoxBlockEntity>> BOX_BE =
+            BLOCK_ENTITIES.register("box_internet", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
+                    com.minephone.block.BoxBlockEntity::new, BOX.get()).build(null));
+
+    public static final RegistryObject<Item> ID_CARD = ITEMS.register("carte_identite",
+            () -> new com.minephone.item.IdCardItem(new Item.Properties().stacksTo(1)));
+
+    public static final RegistryObject<Item> LICENSE = ITEMS.register("permis_conduire",
+            () -> new com.minephone.item.LicenseItem(new Item.Properties().stacksTo(1)));
+
+    public static final RegistryObject<net.minecraft.world.level.block.Block> PRINTER = BLOCKS.register("imprimante",
+            () -> new com.minephone.block.PrinterBlock(net.minecraft.world.level.block.state.BlockBehaviour.Properties.of()
+                    .mapColor(net.minecraft.world.level.material.MapColor.COLOR_LIGHT_GRAY).strength(1f).noOcclusion()));
+    public static final RegistryObject<Item> PRINTER_ITEM = ITEMS.register("imprimante",
+            () -> new net.minecraft.world.item.BlockItem(PRINTER.get(), new Item.Properties()));
+    @SuppressWarnings("DataFlowIssue")
+    public static final RegistryObject<net.minecraft.world.level.block.entity.BlockEntityType<com.minephone.block.PrinterBlock.Entity>> PRINTER_BE =
+            BLOCK_ENTITIES.register("imprimante", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
+                    com.minephone.block.PrinterBlock.Entity::new, PRINTER.get()).build(null));
+    public static final RegistryObject<Item> PRINT_PAGE = ITEMS.register("feuille_imprimee",
+            () -> new com.minephone.item.PrintedItem(new Item.Properties().stacksTo(1), false));
+    public static final RegistryObject<Item> PRINT_PHOTO = ITEMS.register("photo_imprimee",
+            () -> new com.minephone.item.PrintedItem(new Item.Properties().stacksTo(1), true));
+
     public static final RegistryObject<Item> SIM = ITEMS.register("sim_card", () -> new SimCardItem(new Item.Properties().stacksTo(1)));
 
     public static final RegistryObject<CreativeModeTab> TAB = TABS.register("main", () -> CreativeModeTab.builder()
@@ -57,15 +112,25 @@ public class MinePhone {
             .displayItems((p, out) -> {
                 for (var ph : PHONES) out.accept(ph.get());
                 out.accept(SIM.get());
+                for (var b : PC.values()) out.accept(b.get());
+                out.accept(BOX_ITEM.get());
+                out.accept(PRINTER_ITEM.get());
             }).build());
 
     public MinePhone() {
         IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
+        BLOCKS.register(bus);
+        BLOCK_ENTITIES.register(bus);
         ITEMS.register(bus);
         TABS.register(bus);
         bus.addListener(this::setup);
         MinecraftForge.EVENT_BUS.addListener(this::serverTick);
         MinecraftForge.EVENT_BUS.addListener(this::logout);
+        MinecraftForge.EVENT_BUS.addListener(this::commands);
+        MinecraftForge.EVENT_BUS.addListener(this::prefecture);
+        MinecraftForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent e) -> {
+            if (e.getEntity() instanceof net.minecraft.server.level.ServerPlayer p) com.minephone.server.ServerPermit.refreshCards(p);
+        });
     }
 
     private void setup(FMLCommonSetupEvent e) {
@@ -73,11 +138,88 @@ public class MinePhone {
     }
 
     private void serverTick(TickEvent.ServerTickEvent e) {
-        if (e.phase == TickEvent.Phase.END) CallManager.tick(e.getServer());
+        if (e.phase == TickEvent.Phase.END) {
+            CallManager.tick(e.getServer());
+            com.minephone.server.ServerPermit.tick(e.getServer());
+        }
+    }
+
+    /** /creditcraft donner <joueur> <montant> : pour tester la banque en attendant le mod d'économie. */
+    private void commands(net.minecraftforge.event.RegisterCommandsEvent e) {
+        e.getDispatcher().register(net.minecraft.commands.Commands.literal("minephone")
+                .requires(src -> src.hasPermission(2))
+                .then(net.minecraft.commands.Commands.literal("mail")
+                        .then(net.minecraft.commands.Commands.argument("adresse", com.mojang.brigadier.arguments.StringArgumentType.string())
+                                .suggests((c, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
+                                        com.minephone.server.ServerMail.emails(c.getSource().getServer()).stream().map(m -> "\"" + m + "\""), b))
+                                .then(net.minecraft.commands.Commands.argument("categorie", com.mojang.brigadier.arguments.StringArgumentType.word())
+                                        .suggests((c, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(new String[]{"agent", "banquier", "particulier"}, b))
+                                        .executes(c -> {
+                                            String email = com.mojang.brigadier.arguments.StringArgumentType.getString(c, "adresse");
+                                            String cat = com.mojang.brigadier.arguments.StringArgumentType.getString(c, "categorie");
+                                            String role = cat.equals("agent") || cat.equals("banquier") ? cat : "";
+                                            boolean ok = com.minephone.server.ServerMail.setRole(c.getSource().getServer(), email, role);
+                                            c.getSource().sendSuccess(() -> Component.literal(ok ? email + " → " + (role.isEmpty() ? "particulier" : role)
+                                                    : "Adresse inconnue : " + email), true);
+                                            return ok ? 1 : 0;
+                                        }))))
+                .then(net.minecraft.commands.Commands.literal("pro")
+                        .then(net.minecraft.commands.Commands.argument("joueur", net.minecraft.commands.arguments.EntityArgument.player())
+                                .then(net.minecraft.commands.Commands.argument("role", com.mojang.brigadier.arguments.StringArgumentType.word())
+                                        .suggests((c, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(new String[]{"agent", "banquier", "aucun"}, b))
+                                        .executes(c -> {
+                                            var target = net.minecraft.commands.arguments.EntityArgument.getPlayer(c, "joueur");
+                                            String role = com.mojang.brigadier.arguments.StringArgumentType.getString(c, "role");
+                                            if (!role.equals("agent") && !role.equals("banquier")) role = "";
+                                            com.minephone.server.ServerMail.grant(c.getSource().getServer(), target.getUUID(), role);
+                                            String r = role;
+                                            c.getSource().sendSuccess(() -> Component.literal(target.getGameProfile().getName() + " : "
+                                                    + (r.isEmpty() ? "plus de compte pro" : "peut créer un compte pro « " + r + " »")), true);
+                                            return 1;
+                                        })))));
+        e.getDispatcher().register(net.minecraft.commands.Commands.literal("creditcraft")
+                .requires(src -> src.hasPermission(2))
+                .then(net.minecraft.commands.Commands.literal("donner")
+                        .then(net.minecraft.commands.Commands.argument("joueur", net.minecraft.commands.arguments.EntityArgument.player())
+                                .then(net.minecraft.commands.Commands.argument("montant", com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg())
+                                        .executes(c -> {
+                                            var target = net.minecraft.commands.arguments.EntityArgument.getPlayer(c, "joueur");
+                                            long cents = Math.round(com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(c, "montant") * 100);
+                                            com.minephone.api.Economy.deposit(c.getSource().getServer(), target.getUUID(), cents, "Dépôt administrateur");
+                                            c.getSource().sendSuccess(() -> Component.literal("Compte crédité : " + com.minephone.server.ServerEco.money(cents)), true);
+                                            return 1;
+                                        }))))
+                .then(net.minecraft.commands.Commands.literal("amende")
+                        .then(net.minecraft.commands.Commands.argument("joueur", net.minecraft.commands.arguments.EntityArgument.player())
+                                .then(net.minecraft.commands.Commands.argument("montant", com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(0))
+                                        .then(net.minecraft.commands.Commands.argument("motif", com.mojang.brigadier.arguments.StringArgumentType.greedyString())
+                                                .executes(c -> {
+                                                    var target = net.minecraft.commands.arguments.EntityArgument.getPlayer(c, "joueur");
+                                                    long cents = Math.round(com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(c, "montant") * 100);
+                                                    com.minephone.api.Economy.addFine(c.getSource().getServer(), target.getUUID(),
+                                                            com.mojang.brigadier.arguments.StringArgumentType.getString(c, "motif"), cents,
+                                                            c.getSource().getTextName());
+                                                    c.getSource().sendSuccess(() -> Component.literal("Amende ajoutée"), true);
+                                                    return 1;
+                                                }))))));
+    }
+
+    /** Borne de préfecture (carte grise) : permis valide obligatoire. */
+    private void prefecture(net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickBlock e) {
+        if (e.getLevel().isClientSide || !(e.getEntity() instanceof net.minecraft.server.level.ServerPlayer p)) return;
+        var id = ForgeRegistries.BLOCKS.getKey(e.getLevel().getBlockState(e.getPos()).getBlock());
+        if (id == null || !id.getNamespace().equals("lapapeterie_vehicules") || !id.getPath().equals("borne_prefecture")) return;
+        if (p.hasPermissions(2) || com.minephone.server.ServerPermit.valid(p.server, p.getUUID())) return;
+        e.setCanceled(true);
+        p.displayClientMessage(Component.literal("Permis de conduire valide obligatoire pour la carte grise (ants.gouv.fr)")
+                .withStyle(net.minecraft.ChatFormatting.RED), true);
     }
 
     private void logout(PlayerEvent.PlayerLoggedOutEvent e) {
         CallManager.playerLeft(e.getEntity().getUUID(), e.getEntity().getServer());
         ServerPhone.playerLeft(e.getEntity().getUUID());
+        com.minephone.server.ServerMail.playerLeft(e.getEntity().getUUID());
+        com.minephone.server.ServerApps.playerLeft(e.getEntity().getUUID());
+        com.minephone.server.ServerVideo.playerLeft(e.getEntity().getUUID());
     }
 }

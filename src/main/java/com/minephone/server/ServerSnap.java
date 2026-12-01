@@ -68,8 +68,8 @@ public final class ServerSnap {
         r.put("st", st);
         r.putString("user", user(d, st.getString("f")));
         for (ServerPlayer o : s.getPlayerList().getPlayers()) {
-            String num = numberOf(o);
-            if (num != null && canSee(d, st, num)) ServerPhone.send(o, "story", r.copy());
+            String key = ServerApps.session(o, "snap");
+            if (key != null && canSee(d, st, key)) ServerPhone.send(o, "story", r.copy());
         }
     }
 
@@ -100,7 +100,34 @@ public final class ServerSnap {
     }
 
     private static void refresh(MinecraftServer s, String num) {
-        for (ServerPlayer o : ServerPhone.owners(s, num)) ServerPhone.sync(o, num);
+        for (ServerPlayer o : ServerPhone.owners(s, num)) syncSnap(o, num);
+    }
+
+    /** Tout MineChats pour le compte {@code key} : snaps, chats, stories visibles, amis, scores. */
+    public static void syncSnap(ServerPlayer p, String key) {
+        PhoneData d = PhoneData.get(p.server);
+        d.pruneStories();
+        CompoundTag r = new CompoundTag();
+        r.putString("key", key);
+        ListTag snaps = new ListTag();
+        long now = System.currentTimeMillis();
+        for (Tag x : d.snaps) {
+            CompoundTag s = (CompoundTag) x;
+            if ((s.getString("f").equals(key) || s.getString("t").equals(key)) && now - s.getLong("ts") < 7L * 24 * 3600 * 1000) snaps.add(s);
+        }
+        while (snaps.size() > 200) snaps.remove(0);
+        r.put("snaps", snaps);
+        ListTag stories = new ListTag();
+        for (Tag x : d.stories) if (canSee(d, (CompoundTag) x, key)) stories.add(x.copy());
+        r.put("stories", stories);
+        CompoundTag scores = new CompoundTag();
+        for (String k : d.scores.getAllKeys()) {
+            String[] ab = k.split("\\|");
+            if (ab.length == 2 && (ab[0].equals(key) || ab[1].equals(key))) scores.putInt(ab[0].equals(key) ? ab[1] : ab[0], d.scores.getInt(k));
+        }
+        r.put("scores", scores);
+        fill(r, d, key);
+        ServerPhone.send(p, "snap_sync", r);
     }
 
     private static void notify(MinecraftServer s, String num, String text) {

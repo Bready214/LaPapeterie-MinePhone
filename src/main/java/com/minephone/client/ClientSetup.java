@@ -80,6 +80,17 @@ public final class ClientSetup {
         }
 
         @SubscribeEvent
+        public static void guiPre(net.minecraftforge.client.event.RenderGuiEvent.Pre e) {
+            CameraMode.guiPre();
+        }
+
+        @SubscribeEvent
+        public static void key(InputEvent.Key e) {
+            if (CameraMode.active && Minecraft.getInstance().screen == null && e.getAction() == GLFW.GLFW_PRESS && e.getKey() == GLFW.GLFW_KEY_V)
+                CameraMode.toggleMode();
+        }
+
+        @SubscribeEvent
         public static void fov(net.minecraftforge.client.event.ViewportEvent.ComputeFov e) {
             if (CameraMode.active && CameraMode.zoom > 1f) e.setFOV(e.getFOV() / CameraMode.zoom);
         }

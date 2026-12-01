@@ -17,7 +17,7 @@ public final class Apps {
     static {
         add("messages", "iMessage", "Apple", "Messages, photos et liens", "Réseaux", 0, true, MessagesApp::new);
         add("phone", "Téléphone", "Apple", "Appels et contacts", "Utilitaires", 0, true, PhoneApp::new);
-        add("internet", "Internet", "Apple", "Navigateur web", "Utilitaires", 0, true, () -> new BrowserApp("https://www.google.com", false));
+        add("internet", "Internet", "Apple", "Navigateur web", "Utilitaires", 0, true, IntranetApp::new);
         add("camera", "Appareil photo", "Apple", "Photos et selfies", "Photo", 0, true, CameraApp::new);
         add("photos", "Photos", "Apple", "Ta galerie", "Photo", 0, true, PhotosApp::new);
         add("settings", "Réglages", "Apple", "Réglages du téléphone", "Utilitaires", 0, true, SettingsApp::new);
@@ -32,6 +32,9 @@ public final class Apps {
                 "Vidéo", 238.4f, false, () -> new BrowserApp("https://www.tiktok.com/foryou", true));
         add("ytmusic", "YouTube Music", "Google", "Écoute ta musique, même téléphone rangé : la lecture continue en arrière-plan.",
                 "Musique", 118.9f, false, () -> new BrowserApp("https://music.youtube.com", true, "ytmusic"));
+        add("mail", "Mail", "MineMail", "Ta boîte MineMail : lire, écrire, et ton compte MineConnect.", "Productivité", 8.5f, false, MailApp::new);
+        add("creditcraft", "CréditCraft", "CréditCraft", "Ta banque : solde, RIB et virements entre joueurs par IBAN.",
+                "Finance", 64.2f, false, BankApp::new);
         add("youtube", "YouTube", "Google", "Regarde des vidéos du monde entier.", "Vidéo", 142.5f, false,
                 () -> new BrowserApp("https://m.youtube.com", true));
         add("serpent", "Serpent", "Pixel Studio", "Mange les pommes, grandis, et ne te mords pas la queue.", "Jeux", 12.1f, false, SnakeApp::new);
@@ -140,6 +143,22 @@ public final class Apps {
                 Ui.circle(g, x + s / 2, y + s / 2, (int) (7 * k), 0xFFFFFFFF);
                 Ui.circle(g, x + s / 2, y + s / 2, Math.max(1, (int) (6 * k)), 0xFFFF0033);
                 glyph(g, "▶", x + (int) (0.5f * k), y, s, 0xFFFFFFFF, 0.6f);
+            }
+            case "mail" -> {
+                Ui.roundRectV(g, x, y, s, s, r, 0xFF2D9CFF, 0xFF0F6CBD);
+                int m = (int) (6 * k);
+                g.fill(x + m, y + (int) (9 * k), x + s - m, y + s - (int) (9 * k), 0xFFFFFFFF);
+                for (int i = 0; i < (s - 2 * m) / 2; i++)
+                    g.fill(x + m + i, y + (int) (9 * k) + i / 2, x + s - m - i, y + (int) (9 * k) + i / 2 + 1, 0xFFD0E4FF);
+            }
+            case "ants" -> {
+                Ui.roundRect(g, x, y, s, s, r, 0xFFFFFFFF);
+                g.fill(x + 2, y + s / 3, x + s / 3, y + s * 2 / 3, 0xFF000091);
+                g.fill(x + s * 2 / 3, y + s / 3, x + s - 2, y + s * 2 / 3, 0xFFE1000F);
+            }
+            case "creditcraft", "bank" -> {
+                Ui.roundRectV(g, x, y, s, s, r, 0xFF17A35E, 0xFF0A5A34);
+                glyph(g, "€", x, y, s, 0xFFFFFFFF, 1.6f);
             }
             case "tiktok" -> {
                 Ui.roundRect(g, x, y, s, s, r, 0xFF010101);

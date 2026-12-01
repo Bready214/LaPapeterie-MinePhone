@@ -7,5 +7,12 @@
   "item.minephone.iphone_noir": "iPhone 16 Pro Titane noir",
   "item.minephone.iphone_argent": "iPhone 16 Pro Titane naturel",
   "item.minephone.iphone_bleu": "iPhone 16 Pro Bleu océan",
-  "item.minephone.iphone_rose": "iPhone 16 Pro Rose"
+  "item.minephone.iphone_rose": "iPhone 16 Pro Rose",
+  "block.minephone.pc_laptop": "Laptop",
+  "block.minephone.box_internet": "Internet box",
+  "item.minephone.carte_identite": "Identity card",
+  "item.minephone.permis_conduire": "Driving licence",
+  "block.minephone.imprimante": "Wi-Fi printer",
+  "item.minephone.feuille_imprimee": "Printed page",
+  "item.minephone.photo_imprimee": "Printed photo"
 }

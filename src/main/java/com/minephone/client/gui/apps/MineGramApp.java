@@ -35,7 +35,7 @@ public class MineGramApp extends App {
         comment.maxLen = 200;
         bio.maxLen = 120;
         comment.onEnter = v -> sendComment();
-        if (ClientPhone.online()) ClientPhone.send("gram_sync");
+        if (ClientPhone.internet()) ClientPhone.send("gram_sync");
         if (arg.startsWith("post:")) {
             composePid = Long.parseLong(arg.substring(5));
             page = "compose";
@@ -52,24 +52,13 @@ public class MineGramApp extends App {
 
     private final TextField userField = new TextField("nom_utilisateur");
 
+    private final AppLogin login = new AppLogin("gram");
+
     private void renderRegister(GuiGraphics g) {
-        int cx = x + w / 2, cy = y + TOP + 26;
-        Ui.scaled(g, "§o§lMineGram", cx, cy, 2f, Ui.fg(), true);
-        cy += 30;
-        Apps.drawIcon(g, "minegram", cx - 20, cy, 40);
-        cy += 50;
-        for (String l : Ui.wrap(font, "Crée ton compte : choisis un nom d'utilisateur. Les autres pourront te trouver et s'abonner à toi.", w - 24)) {
-            Ui.centered(g, l, cx, cy, Ui.sub());
-            cy += 10;
-        }
-        cy += 8;
-        userField.maxLen = 16;
-        userField.onEnter = v -> registerUser();
-        userField.render(os, g, x + 12, cy, w - 24, 18, Ui.dark() ? 0xFF262626 : 0xFFEFEFEF);
-        cy += 24;
-        g.drawString(font, "3 à 16 caractères : a-z 0-9 . _", x + 14, cy, Ui.sub(), false);
-        cy += 16;
-        button(g, "S'inscrire", x + 12, cy, w - 24, 20, 0xFF0095F6, this::registerUser);
+        int cx = x + w / 2, cy = y + TOP + 16;
+        Ui.scaled(g, "§o§lMineGram", cx, cy, 1.6f, Ui.fg(), true);
+        cy += 22;
+        login.render(os, g, font, x, cy, w, 0xFF0095F6, Ui.fg(), Ui.sub(), Ui.dark() ? 0xFF262626 : 0xFFEFEFEF);
     }
 
     private void registerUser() {
@@ -157,7 +146,7 @@ public class MineGramApp extends App {
         }
         String f = storyCur.getString("f");
         avatar(g, f, null, x + 6, y + TOP + 6, 14);
-        g.drawString(font, Ui.clip(font, f.equals(ClientPhone.number) ? "Ta story" : name(f), w - 90), x + 24, y + TOP + 9, 0xFFFFFFFF, true);
+        g.drawString(font, Ui.clip(font, f.equals(ClientPhone.gramKey) ? "Ta story" : name(f), w - 90), x + 24, y + TOP + 9, 0xFFFFFFFF, true);
         String info = ago(storyCur.getLong("ts")) + (storyCur.getBoolean("pub") ? " · Public" : " · Abonnés");
         Ui.scaled(g, info, x + 24, y + TOP + 19, 0.6f, 0xFFDDDDDD, false);
         String cap = storyCur.getString("cap");
@@ -172,7 +161,7 @@ public class MineGramApp extends App {
             storyQueue.clear();
             nextStory();
         });
-        if (f.equals(ClientPhone.number)) {
+        if (f.equals(ClientPhone.gramKey)) {
             long id = storyCur.getLong("id");
             button(g, "Supprimer", x + w / 2 - 34, y + h - 34, 68, 16, 0xC0303035, () -> {
                 CompoundTag t = ClientPhone.action("gram_story_del");
@@ -288,7 +277,7 @@ public class MineGramApp extends App {
 
     private static boolean liked(CompoundTag p) {
         if (p.getBoolean("star")) return GramStars.liked(p.getLong("id"));
-        for (Tag t : p.getList("likes", Tag.TAG_STRING)) if (t.getAsString().equals(ClientPhone.number)) return true;
+        for (Tag t : p.getList("likes", Tag.TAG_STRING)) if (t.getAsString().equals(ClientPhone.gramKey)) return true;
         return false;
     }
 
@@ -356,7 +345,7 @@ public class MineGramApp extends App {
     @Override
     public void render(GuiGraphics g, int mx, int my, float pt) {
         g.fill(x, y, x + w, y + h, Ui.dark() ? 0xFF000000 : 0xFFFFFFFF);
-        if (!ClientPhone.online()) {
+        if (!ClientPhone.internet() && !ClientPhone.gramMe.isEmpty()) {
             logo(g);
             Ui.centered(g, "Connexion impossible", x + w / 2, y + h / 2 - 6, Ui.sub());
             Ui.centered(g, "Insère une SIM active", x + w / 2, y + h / 2 + 6, Ui.sub());
@@ -403,10 +392,10 @@ public class MineGramApp extends App {
         for (int i = 0; i < tabs.length; i++) {
             String id = tabs[i][0];
             int cx = x + w * (2 * i + 1) / 10;
-            boolean sel = tab.equals(id) && (!id.equals("profile") || profile.equals(ClientPhone.number));
+            boolean sel = tab.equals(id) && (!id.equals("profile") || profile.equals(ClientPhone.gramKey));
             Ui.scaled(g, tabs[i][1], cx, ty + 6, 1.5f, sel ? Ui.fg() : Ui.GRAY, true);
             os.hit(cx - w / 10, ty, w / 5, 24, () -> {
-                if (id.equals("profile")) openProfile(ClientPhone.number);
+                if (id.equals("profile")) openProfile(ClientPhone.gramKey);
                 else {
                     tab = id;
                     scroll = 0;
@@ -430,7 +419,7 @@ public class MineGramApp extends App {
             Ui.text(g, an, x + 26, py + 6, Ui.fg());
             verified(g, author, x + 28 + font.width(an), py + 6);
             os.hit(x, py, w - 30, 20, () -> openProfile(author));
-            if (author.equals(ClientPhone.number)) {
+            if (author.equals(ClientPhone.gramKey)) {
                 g.drawString(font, "•••", x + w - 20, py + 6, Ui.fg(), false);
                 long id = p.getLong("id");
                 os.hit(x + w - 24, py, 24, 20, () -> {
@@ -530,10 +519,10 @@ public class MineGramApp extends App {
         // Bandeau des comptes suivis
         List<String> people = new ArrayList<>(ClientPhone.gramFollowing);
         for (var st : GramStars.STARS) if (GramStars.following(st.num())) people.add(st.num());
-        people.add(0, ClientPhone.number);
+        people.add(0, ClientPhone.gramKey);
         // Comptes suivis qui ont une story en premier
-        people.sort((a, b) -> Boolean.compare(!storiesOf(a).isEmpty() || a.equals(ClientPhone.number),
-                !storiesOf(b).isEmpty() || b.equals(ClientPhone.number)) * -1);
+        people.sort((a, b) -> Boolean.compare(!storiesOf(a).isEmpty() || a.equals(ClientPhone.gramKey),
+                !storiesOf(b).isEmpty() || b.equals(ClientPhone.gramKey)) * -1);
         for (int i = 0; i < people.size() && i < 6; i++) {
             String n = people.get(i);
             int cx = x + 8 + i * 30;
@@ -560,7 +549,7 @@ public class MineGramApp extends App {
         List<CompoundTag> feed = new ArrayList<>();
         for (CompoundTag p : ClientPhone.gramPosts) {
             String f = p.getString("f");
-            if (f.equals(ClientPhone.number) || ClientPhone.gramFollowing.contains(f)) feed.add(p);
+            if (f.equals(ClientPhone.gramKey) || ClientPhone.gramFollowing.contains(f)) feed.add(p);
         }
         for (CompoundTag p : GramStars.posts()) if (GramStars.following(p.getString("f"))) feed.add(p);
         feed.sort((a, b) -> Long.compare(b.getLong("ts"), a.getLong("ts")));
@@ -605,7 +594,7 @@ public class MineGramApp extends App {
             nums.addAll(ClientPhone.gramNames.getAllKeys());
             for (String num : nums) {
                 String n = name(num);
-                if (!n.toLowerCase().contains(q) || num.equals(ClientPhone.number)) continue;
+                if (!n.toLowerCase().contains(q) || num.equals(ClientPhone.gramKey)) continue;
                 avatar(g, num, n, x + 8, py + 3, 20);
                 String cn = Ui.clip(font, n, w - 110);
                 Ui.text(g, cn, x + 34, py + 4, Ui.fg());
@@ -847,7 +836,7 @@ public class MineGramApp extends App {
         java.util.Map<String, List<CompoundTag>> pub = new java.util.LinkedHashMap<>();
         for (CompoundTag s : ClientPhone.gramStories) {
             String f = s.getString("f");
-            if (s.getBoolean("pub") && !f.equals(ClientPhone.number) && !ClientPhone.gramFollowing.contains(f))
+            if (s.getBoolean("pub") && !f.equals(ClientPhone.gramKey) && !ClientPhone.gramFollowing.contains(f))
                 pub.computeIfAbsent(f, k -> new ArrayList<>()).add(s);
         }
         if (!pub.isEmpty()) {
@@ -880,7 +869,7 @@ public class MineGramApp extends App {
         // Joueurs du serveur que tu ne suis pas encore
         boolean header = false;
         for (String num : ClientPhone.gramNames.getAllKeys()) {
-            if (num.equals(ClientPhone.number) || ClientPhone.gramFollowing.contains(num)) continue;
+            if (num.equals(ClientPhone.gramKey) || ClientPhone.gramFollowing.contains(num)) continue;
             if (!header) {
                 py += 4;
                 Ui.text(g, "Joueurs du serveur", x + 8, py, Ui.sub());
@@ -946,8 +935,8 @@ public class MineGramApp extends App {
     }
 
     private void renderProfile(GuiGraphics g) {
-        String num = profile.isEmpty() ? ClientPhone.number : profile;
-        boolean me = num.equals(ClientPhone.number);
+        String num = profile.isEmpty() ? ClientPhone.gramKey : profile;
+        boolean me = num.equals(ClientPhone.gramKey);
         int top = y + TOP + 18;
         boolean star = GramStars.isStar(num);
         var st = star ? GramStars.star(num) : null;
@@ -986,7 +975,7 @@ public class MineGramApp extends App {
             Ui.roundRect(g, x + 8, py, w - 16, 14, 4, Ui.dark() ? 0xFF363636 : 0xFFEFEFEF);
             Ui.centered(g, "Modifier le profil", x + w / 2, py + 3, Ui.fg());
             os.hit(x + 8, py, w - 16, 14, () -> {
-                bio.value = ClientPhone.gramBios.getString(ClientPhone.number);
+                bio.value = ClientPhone.gramBios.getString(ClientPhone.gramKey);
                 page = "bio";
                 os.focused = bio;
             });
