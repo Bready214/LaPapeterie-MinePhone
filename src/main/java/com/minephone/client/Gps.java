@@ -65,6 +65,20 @@ public final class Gps {
     private static boolean roadsHere;
     private static final String PATH = "minecraft:dirt_path";
 
+    /**
+     * Hauteur du sol : la carte WORLD_SURFACE (la seule tenue à jour côté client), puis on descend sous
+     * les herbes, fleurs, torches… qui n'arrêtent pas une voiture.
+     */
+    private static int ground(Level lv, int x, int z) {
+        BlockPos.MutableBlockPos mp = new BlockPos.MutableBlockPos(x, lv.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1, z);
+        for (int i = 0; i < 4 && mp.getY() > lv.getMinBuildHeight(); i++) {
+            BlockState st = lv.getBlockState(mp);
+            if (!st.getCollisionShape(lv, mp).isEmpty() || !st.getFluidState().isEmpty()) break;
+            mp.move(0, -1, 0);
+        }
+        return mp.getY();
+    }
+
     private static String id(BlockState s) {
         return net.minecraftforge.registries.ForgeRegistries.BLOCKS.getKey(s.getBlock()).toString();
     }
@@ -89,7 +103,7 @@ public final class Gps {
 
     private static boolean drivable(Level lv, int x, int z) {
         if (!lv.hasChunk(x >> 4, z >> 4)) return false;
-        String id = id(lv.getBlockState(new BlockPos(x, lv.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1, z)));
+        String id = id(lv.getBlockState(new BlockPos(x, ground(lv, x, z), z)));
         return carRoad(id) || id.equals(PATH);
     }
 
@@ -105,7 +119,7 @@ public final class Gps {
     /** Coût d'une case (x, z) et sa hauteur. */
     private static int[] cell(Level lv, int x, int z) {
         if (!lv.hasChunk(x >> 4, z >> 4)) return new int[]{car ? OFF : 6, Integer.MIN_VALUE};
-        int y = lv.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
+        int y = ground(lv, x, z);
         BlockState s = lv.getBlockState(new BlockPos(x, y, z));
         if (!car) {
             // À pied : le plus court, quel que soit le bloc (l'eau ralentit).
@@ -118,7 +132,7 @@ public final class Gps {
         for (int dx = 0; dx < STEP; dx++)
             for (int dz = 0; dz < STEP; dz++) {
                 int bx = x + dx, bz = z + dz;
-                mp.set(bx, lv.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, bx, bz) - 1, bz);
+                mp.set(bx, ground(lv, bx, bz), bz);
                 String id = id(lv.getBlockState(mp));
                 if (carRoad(id)) return new int[]{1, mp.getY()};
                 if (id.equals(PATH)) best = 2;
@@ -132,7 +146,7 @@ public final class Gps {
         for (int x = x0; x <= x1; x += 3)
             for (int z = z0; z <= z1; z += 3) {
                 if (!lv.hasChunk(x >> 4, z >> 4)) continue;
-                mp.set(x, lv.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1, z);
+                mp.set(x, ground(lv, x, z), z);
                 if (id(lv.getBlockState(mp)).equals(CAR_ROAD)) return true;
             }
         return false;
