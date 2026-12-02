@@ -376,7 +376,7 @@ public class GpsApp extends App {
             Ui.scaled(g, Ui.clip(font, txt, (int) ((w - 80) / 0.75f)), x + 38, top + 26, 0.75f, 0xFFD8F5E6, false);
         }
         // Carte du bas : durée, distance, arrivée
-        int ch = 62, cy = y + h - ch - 6;
+        int ch = 62, cy = y + h - ch - 16;
         Ui.roundRect(g, x + 6, cy, w - 12, ch, 12, Ui.dark() ? 0xF02C2C2E : 0xF8FFFFFF);
         int rem = Gps.remaining();
         int fg = Ui.dark() ? 0xFFFFFFFF : 0xFF111111;

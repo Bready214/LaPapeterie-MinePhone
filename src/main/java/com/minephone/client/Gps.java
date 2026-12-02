@@ -79,6 +79,29 @@ public final class Gps {
     /** Distance (en cases) autour du départ et de l'arrivée où la voiture peut quitter la route. */
     private static final int REACH = 16;
 
+    /** Blocs FlenixRoads de chaussée (route, marquages, rues) — pas les trottoirs. */
+    private static boolean carRoad(String id) {
+        if (!id.startsWith("flenixroads:")) return false;
+        String n = id.substring(12);
+        return n.startsWith("road_block") || n.startsWith("street_block") || n.startsWith("line_block")
+                || n.startsWith("double_line_block") || n.startsWith("icon_");
+    }
+
+    private static boolean drivable(Level lv, int x, int z) {
+        if (!lv.hasChunk(x >> 4, z >> 4)) return false;
+        String id = id(lv.getBlockState(new BlockPos(x, lv.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1, z)));
+        return carRoad(id) || id.equals(PATH);
+    }
+
+    /** Petite coupure dans un chemin (fleur, lanterne, bloc manquant) : une route ou un chemin à 2 blocs. */
+    private static boolean gap(Level lv, int x, int z) {
+        int n = 0;
+        for (int dx = -2; dx <= 2; dx++)
+            for (int dz = -2; dz <= 2; dz++)
+                if ((dx != 0 || dz != 0) && drivable(lv, x + dx, z + dz) && ++n >= 2) return true;
+        return false;
+    }
+
     /** Coût d'une case (x, z) et sa hauteur. */
     private static int[] cell(Level lv, int x, int z) {
         if (!lv.hasChunk(x >> 4, z >> 4)) return new int[]{car ? OFF : 6, Integer.MIN_VALUE};
@@ -97,7 +120,7 @@ public final class Gps {
                 int bx = x + dx, bz = z + dz;
                 mp.set(bx, lv.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, bx, bz) - 1, bz);
                 String id = id(lv.getBlockState(mp));
-                if (id.startsWith("flenixroads:road")) return new int[]{1, mp.getY()};
+                if (carRoad(id)) return new int[]{1, mp.getY()};
                 if (id.equals(PATH)) best = 2;
             }
         return new int[]{best, y};
@@ -178,8 +201,9 @@ public final class Gps {
                     int sxc = start % gw, szc = start / gw;
                     boolean near = Math.max(Math.abs(nx - sxc), Math.abs(nz - szc)) <= REACH
                             || Math.max(Math.abs(nx - gx), Math.abs(nz - gz)) <= REACH;
-                    if (!near) continue;
-                    c = 40;
+                    if (near) c = 40;
+                    else if (gap(lv, minX + nx * STEP, minZ + nz * STEP)) c = 25;
+                    else continue;
                 }
                 float step = (d[0] != 0 && d[1] != 0 ? 1.414f : 1f) * c;
                 if (curH != Integer.MIN_VALUE && nh != Integer.MIN_VALUE) {
@@ -196,6 +220,8 @@ public final class Gps {
             }
         }
         int end = found >= 0 ? found : best;
+        com.minephone.MinePhone.LOGGER.info("GPS {} : {} cases explorées, arrivée {}", car ? "voiture" : "à pied", expanded,
+                found >= 0 ? "trouvée" : "NON trouvée (repli au plus près)");
         LinkedList<int[]> pts = new LinkedList<>();
         for (int c = end; c != -1; c = from[c]) pts.addFirst(new int[]{minX + (c % gw) * STEP, minZ + (c / gw) * STEP});
         if (found < 0) straightRest += (int) Math.hypot(tx - pts.getLast()[0], tz - pts.getLast()[1]);
