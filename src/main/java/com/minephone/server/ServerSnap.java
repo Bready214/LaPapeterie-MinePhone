@@ -124,7 +124,7 @@ public final class ServerSnap {
         long now = System.currentTimeMillis();
         for (Tag x : d.snaps) {
             CompoundTag s = (CompoundTag) x;
-            if ((s.getString("f").equals(key) || s.getString("t").equals(key)) && now - s.getLong("ts") < 7L * 24 * 3600 * 1000) snaps.add(s);
+            if ((s.getString("f").equals(key) || s.getString("t").equals(key) || ServerGroups.member(d, "snap", s.getString("t"), key)) && now - s.getLong("ts") < 7L * 24 * 3600 * 1000) snaps.add(s);
         }
         while (snaps.size() > 200) snaps.remove(0);
         r.put("snaps", snaps);
@@ -139,6 +139,7 @@ public final class ServerSnap {
         r.put("scores", scores);
         fill(r, d, key);
         ServerPhone.send(p, "snap_sync", r);
+        ServerGroups.sendList(p.server, "snap", key);
     }
 
     private static void notify(MinecraftServer s, String num, String text) {

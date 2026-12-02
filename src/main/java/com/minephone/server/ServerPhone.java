@@ -426,6 +426,11 @@ public final class ServerPhone {
             send(p, "locked", new CompoundTag());
             return;
         }
+        if (a.startsWith("grp_")) {
+            String app = t.getString("app");
+            ServerGroups.handle(p, app.equals("msg") ? me : ServerApps.session(p, app), t);
+            return;
+        }
         if (pt.getCompound("set").getBoolean("airplane") && !a.equals("sync") && !a.startsWith("contact")
                 && !a.equals("change_pin") && !a.equals("photo_del")) {
             toast(p, "Mode avion activé");
@@ -459,6 +464,18 @@ public final class ServerPhone {
                 sync(p, me);
             }
             case "send_msg" -> {
+                if (ServerGroups.isGroup(t.getString("to"))) {
+                    String gid = t.getString("to");
+                    if (!ServerGroups.member(data, "msg", gid, me)) return;
+                    String type = t.getString("type");
+                    if (!type.equals("text") && !type.equals("photo") && !type.equals("link")) return;
+                    String text = t.getString("text");
+                    if (text.length() > 512) text = text.substring(0, 512);
+                    CompoundTag r = new CompoundTag();
+                    r.put("m", data.addMsg(me, gid, type, text, t.getLong("pid")));
+                    ServerGroups.broadcast(server, data, "msg", gid, "msg", r);
+                    return;
+                }
                 String to = t.getString("to").replaceAll("\\D", "");
                 if (!data.exists(to)) {
                     toast(p, "Numéro inconnu sur le réseau");
@@ -577,7 +594,9 @@ public final class ServerPhone {
             case "snap_text" -> {
                 String to = t.getString("to");
                 String tx = t.getString("tx").trim();
-                if (!ServerSnap.exists(data, to) || tx.isEmpty() || !ServerSnap.friends(data, me, to)) return;
+                boolean grp = ServerGroups.isGroup(to);
+                if (grp ? !ServerGroups.member(data, "snap", to, me) || tx.isEmpty()
+                        : !ServerSnap.exists(data, to) || tx.isEmpty() || !ServerSnap.friends(data, me, to)) return;
                 if (tx.length() > 300) tx = tx.substring(0, 300);
                 CompoundTag s = new CompoundTag();
                 s.putLong("id", data.id());
@@ -590,6 +609,10 @@ public final class ServerPhone {
                 data.setDirty();
                 CompoundTag r = new CompoundTag();
                 r.put("s", s);
+                if (grp) {
+                    ServerGroups.broadcast(server, data, "snap", to, "snap", r);
+                    return;
+                }
                 ServerSnap.sendToKey(server, to, "snap", r);
                 ServerSnap.sendToKey(server, me, "snap", r.copy());
             }
@@ -636,7 +659,7 @@ public final class ServerPhone {
         ListTag msgs = new ListTag();
         for (Tag x : data.msgs) {
             CompoundTag m = (CompoundTag) x;
-            if (m.getString("f").equals(me) || m.getString("t").equals(me)) msgs.add(m);
+            if (m.getString("f").equals(me) || m.getString("t").equals(me) || ServerGroups.member(data, "msg", m.getString("t"), me)) msgs.add(m);
         }
         while (msgs.size() > 600) msgs.remove(0);
         r.put("msgs", msgs);
@@ -685,6 +708,7 @@ public final class ServerPhone {
             if (data.sims.getCompound(n).getBoolean("virt")) names.putString(n, data.sims.getCompound(n).getString("name"));
         r.put("online", names);
         send(p, "sync", r);
+        ServerGroups.sendList(p.server, "msg", me);
     }
 
     @SuppressWarnings("unused")

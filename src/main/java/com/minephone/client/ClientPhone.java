@@ -76,6 +76,7 @@ public final class ClientPhone {
 
     /** Nom d'utilisateur MineChats d'un numéro (ou son nom de contact à défaut). */
     public static String snapName(String num) {
+        if (Groups.is(num)) return Groups.name("snap", num);
         String u = snapUsers.getString(num);
         return u.isEmpty() ? name(num) : u;
     }
@@ -174,6 +175,7 @@ public final class ClientPhone {
 
     public static String name(String num) {
         if (num == null || num.isEmpty()) return "";
+        if (Groups.is(num)) return Groups.name("msg", num);
         if (contacts.contains(num)) return contacts.getString(num);
         return SimCardItem.format(num);
     }
@@ -260,14 +262,15 @@ public final class ClientPhone {
                 typing.remove("msg:" + m.getString("f"));
                 msgs.add(m);
                 String from = m.getString("f");
-                if (!from.equals(number) && !from.equals(viewing)) {
+                boolean grpMsg = Groups.is(m.getString("t"));
+                if (!from.equals(number) && !(grpMsg ? m.getString("t") : from).equals(viewing)) {
                     String body = switch (m.getString("ty")) {
                         case "photo" -> "Photo";
                         case "items" -> com.minephone.client.gui.ItemList.preview();
                         case "link" -> "Lien : " + m.getString("tx");
                         default -> m.getString("tx");
                     };
-                    notify("messages", name(from), body);
+                    notify("messages", grpMsg ? name(m.getString("t")) : name(from), grpMsg ? name(from) + " : " + body : body);
                 }
             }
             case "gallery" -> gallery = t.getLongArray("gallery");
@@ -333,6 +336,8 @@ public final class ClientPhone {
                 if (text) {
                     if (s.getString("t").equals(snapKey) && !s.getBoolean("o") && !viewing.equals("mc:" + s.getString("f")))
                         notify("minechats", name(s.getString("f")), s.getString("tx"));
+                    else if (Groups.is(s.getString("t")) && !s.getString("f").equals(snapKey) && !viewing.equals("mc:" + s.getString("t")))
+                        notify("minechats", snapName(s.getString("t")), snapName(s.getString("f")) + " : " + s.getString("tx"));
                 } else if (s.getString("t").equals(snapKey) && !s.getBoolean("o") && !s.getString("f").equals(snapKey))
                     notify("minechats", "MineChats", name(s.getString("f")) + " t'a envoyé un snap !");
                 else if (s.getBoolean("o") && s.getString("f").equals(snapKey))
@@ -340,6 +345,7 @@ public final class ClientPhone {
             }
             case "eco" -> ClientEco.update(t);
             case "wx_zones" -> ClientWeather.receive(t);
+            case "grp", "grp_open" -> Groups.handle(a, t);
             case "gps_places" -> {
                 Gps.PLACES.clear();
                 for (Tag x : t.getList("places", Tag.TAG_COMPOUND)) Gps.PLACES.add((CompoundTag) x);
@@ -426,6 +432,8 @@ public final class ClientPhone {
                 if (!t.getString("name").isEmpty()) gramNames.putString(m.getString("f"), t.getString("name"));
                 if (m.getString("t").equals(gramKey) && !viewing.equals("mg:" + m.getString("f")))
                     notify("minegram", t.getString("name"), m.getString("tx"));
+                else if (Groups.is(m.getString("t")) && !m.getString("f").equals(gramKey) && !viewing.equals("mg:" + m.getString("t")))
+                    notify("minegram", Groups.name("gram", m.getString("t")), t.getString("name") + " : " + m.getString("tx"));
             }
             case "story" -> {
                 CompoundTag s = t.getCompound("st");

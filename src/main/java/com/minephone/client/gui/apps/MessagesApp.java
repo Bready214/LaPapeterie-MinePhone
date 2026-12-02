@@ -34,9 +34,12 @@ public class MessagesApp extends App {
         };
     }
 
+    private final com.minephone.client.Groups.Picker picker = new com.minephone.client.Groups.Picker();
+
     @Override
     public void open(String arg) {
         if (arg.startsWith("conv:")) openConv(arg.substring(5));
+        if (com.minephone.client.Groups.is(arg)) openConv(arg);
     }
 
     private void openConv(String num) {
@@ -87,6 +90,11 @@ public class MessagesApp extends App {
 
     @Override
     public boolean back() {
+        if (page.equals("group")) {
+            page = "new";
+            os.focused = null;
+            return true;
+        }
         if (page.equals("photo") || page.equals("pick")) {
             page = "conv";
             return true;
@@ -120,6 +128,11 @@ public class MessagesApp extends App {
         switch (page) {
             case "conv" -> renderConv(g);
             case "new" -> renderNew(g);
+            case "group" -> {
+                navBar(g, "Nouveau groupe", "Retour", () -> page = "new", null, null);
+                picker.render(os, g, "msg", x, y + TOP + 20, w, h - TOP - 20, new ArrayList<>(ClientPhone.contacts.getAllKeys()),
+                        ClientPhone::name, Ui.BLUE, () -> page = "list");
+            }
             case "pick" -> renderPick(g);
             case "photo" -> renderPhoto(g);
             default -> renderList(g);
@@ -131,7 +144,9 @@ public class MessagesApp extends App {
     private void renderList(GuiGraphics g) {
         Map<String, CompoundTag> last = new LinkedHashMap<>();
         for (CompoundTag m : ClientPhone.msgs) {
-            String other = m.getString("f").equals(ClientPhone.number) ? m.getString("t") : m.getString("f");
+            String other = com.minephone.client.Groups.is(m.getString("t")) ? m.getString("t")
+                    : m.getString("f").equals(ClientPhone.number) ? m.getString("t") : m.getString("f");
+            last.remove(other);
             last.put(other, m);
         }
         List<Map.Entry<String, CompoundTag>> convs = new ArrayList<>(last.entrySet());
@@ -195,7 +210,14 @@ public class MessagesApp extends App {
         int fy = y + TOP + 24;
         Ui.text(g, "À :", x + 6, fy + 4, Ui.sub());
         to.render(os, g, x + 24, fy, w - 30, 16, Ui.card());
-        int ry = fy + 24;
+        int ry = fy + 22;
+        Ui.text(g, "👥 Nouveau groupe", x + 10, ry + 4, Ui.BLUE);
+        os.hit(x, ry, w, 16, () -> {
+            picker.reset();
+            page = "group";
+            os.focused = picker.name;
+        });
+        ry += 20;
         String q = to.value.toLowerCase();
         for (String k : ClientPhone.contacts.getAllKeys()) {
             String n = ClientPhone.contacts.getString(k);
@@ -222,8 +244,10 @@ public class MessagesApp extends App {
         List<Item> items = new ArrayList<>();
         int total = 0;
         for (CompoundTag m : ClientPhone.msgs) {
+            boolean grpConv = com.minephone.client.Groups.is(conv);
             boolean mine = m.getString("f").equals(ClientPhone.number) && m.getString("t").equals(conv);
-            boolean theirs = m.getString("f").equals(conv) && m.getString("t").equals(ClientPhone.number);
+            boolean theirs = grpConv ? m.getString("t").equals(conv) && !mine
+                    : m.getString("f").equals(conv) && m.getString("t").equals(ClientPhone.number);
             if (!mine && !theirs) continue;
             if (m.getString("ty").equals("photo")) {
                 var p = PhotoCache.get(m.getLong("p"));
@@ -238,6 +262,7 @@ public class MessagesApp extends App {
                 total += bh + 4;
             } else {
                 List<String> lines = new ArrayList<>(Ui.wrap(font, m.getString("tx"), maxW - 12));
+                if (theirs && grpConv) lines.add(0, "§l" + Ui.clip(font, ClientPhone.name(m.getString("f")), maxW - 12));
                 if (com.minephone.client.GpsShare.parse(m.getString("tx")) != null) lines.add("§n▶ Y aller avec le GPS");
                 int bw = 0;
                 for (String l : lines) bw = Math.max(bw, font.width(l));

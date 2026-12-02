@@ -29,9 +29,12 @@ public class MineGramApp extends App {
     private final TextField search = new TextField("Rechercher un joueur");
     private final TextField bio = new TextField("Ta bio");
 
+    private final com.minephone.client.Groups.Picker picker = new com.minephone.client.Groups.Picker();
+
     @Override
     public void open(String arg) {
         if (!com.minephone.client.GpsShare.pending.isEmpty()) openInbox();
+        if (com.minephone.client.Groups.is(arg)) openDm(arg);
         caption.maxLen = 300;
         comment.maxLen = 200;
         bio.maxLen = 120;
@@ -214,7 +217,7 @@ public class MineGramApp extends App {
             page = "post";
             return true;
         }
-        if (page.equals("dm")) {
+        if (page.equals("dm") || page.equals("group")) {
             ClientPhone.viewing = "";
             page = "inbox";
             return true;
@@ -243,6 +246,7 @@ public class MineGramApp extends App {
     }
 
     private static String name(String num) {
+        if (com.minephone.client.Groups.is(num)) return com.minephone.client.Groups.name("gram", num);
         if (GramStars.isStar(num)) {
             var s = GramStars.star(num);
             return s == null ? "?" : s.name();
@@ -373,6 +377,12 @@ public class MineGramApp extends App {
             case "comments" -> renderComments(g);
             case "bio" -> renderBio(g);
             case "inbox" -> renderInbox(g);
+            case "group" -> {
+                g.fill(x, y, x + w, y + h, Ui.dark() ? 0xFF000000 : 0xFFFFFFFF);
+                navBar(g, "Nouveau groupe", "‹", this::back, null, null);
+                picker.render(os, g, "gram", x, y + TOP + 20, w, h - TOP - 20, new ArrayList<>(ClientPhone.gramFollowing),
+                        MineGramApp::name, 0xFF0095F6, () -> page = "inbox");
+            }
             case "dm" -> renderDm(g);
             default -> {
                 switch (tab) {
@@ -1062,7 +1072,7 @@ public class MineGramApp extends App {
         java.util.LinkedHashMap<String, CompoundTag> last = new java.util.LinkedHashMap<>();
         String me = ClientPhone.gramKey;
         for (CompoundTag m : ClientPhone.gramDms) {
-            String o = m.getString("f").equals(me) ? m.getString("t") : m.getString("f");
+            String o = com.minephone.client.Groups.is(m.getString("t")) || m.getString("f").equals(me) ? m.getString("t") : m.getString("f");
             last.remove(o);
             last.put(o, m);
         }
@@ -1083,6 +1093,13 @@ public class MineGramApp extends App {
         os.pushClip(g, x, top, x + w, y + h);
         int py = top + 4 - scroll;
         Ui.text(g, "§lMessages", x + 8, py, Ui.fg());
+        String ng = "👥 Nouveau groupe";
+        Ui.scaled(g, ng, x + w - 8 - font.width(ng) * 0.75f, py + 1, 0.75f, 0xFF0095F6, false);
+        os.hit(x + w / 2, py - 2, w / 2, 12, () -> {
+            picker.reset();
+            page = "group";
+            os.focused = picker.name;
+        });
         py += 14;
         // Raccourcis : comptes suivis pour démarrer une conversation
         List<String> people = new ArrayList<>(ClientPhone.gramFollowing);
@@ -1097,7 +1114,7 @@ public class MineGramApp extends App {
         String me = ClientPhone.gramKey;
         List<CompoundTag> th = threads();
         for (CompoundTag m : th) {
-            String o = m.getString("f").equals(me) ? m.getString("t") : m.getString("f");
+            String o = com.minephone.client.Groups.is(m.getString("t")) || m.getString("f").equals(me) ? m.getString("t") : m.getString("f");
             boolean unread = m.getString("t").equals(me) && !m.getBoolean("r");
             avatar(g, o, null, x + 8, py + 2, 26);
             Ui.text(g, (unread ? "§l" : "") + Ui.clip(font, name(o), w - 70), x + 40, py + 4, Ui.fg());
@@ -1132,7 +1149,8 @@ public class MineGramApp extends App {
         g.fill(x, top - 1, x + w, top, Ui.sep());
         List<CompoundTag> conv = new ArrayList<>();
         for (CompoundTag m : ClientPhone.gramDms)
-            if ((m.getString("f").equals(me) && m.getString("t").equals(dmWith)) || (m.getString("f").equals(dmWith) && m.getString("t").equals(me)))
+            if ((m.getString("f").equals(me) && m.getString("t").equals(dmWith)) || (m.getString("f").equals(dmWith) && m.getString("t").equals(me))
+                    || (com.minephone.client.Groups.is(dmWith) && m.getString("t").equals(dmWith)))
                 conv.add(m);
         // On empile depuis le bas.
         os.pushClip(g, x, top, x + w, bot);
@@ -1141,10 +1159,11 @@ public class MineGramApp extends App {
         for (int i = conv.size() - 1; i >= 0; i--) {
             CompoundTag m = conv.get(i);
             boolean mine = m.getString("f").equals(me);
-            if (!mine && !m.getBoolean("r")) markRead = true;
+            if (!mine && !m.getBoolean("r") && !com.minephone.client.Groups.is(dmWith)) markRead = true;
             String mtx = m.getString("tx");
             List<String> lines = new ArrayList<>(Ui.wrap(font, mtx, w * 2 / 3));
             boolean gpsMsg = com.minephone.client.GpsShare.parse(mtx) != null;
+            if (!mine && com.minephone.client.Groups.is(dmWith)) lines.add(0, "§l" + Ui.clip(font, name(m.getString("f")), w * 2 / 3));
             if (gpsMsg) lines.add("§n▶ Y aller avec le GPS");
             int bw = 0;
             for (String l : lines) bw = Math.max(bw, font.width(l));

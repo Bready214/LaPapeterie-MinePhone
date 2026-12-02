@@ -294,7 +294,8 @@ public final class ServerGram {
             case "gram_dm" -> {
                 String to = t.getString("to");
                 String tx = t.getString("tx").trim();
-                if (to.equals(me) || tx.isEmpty() || !exists(d, to)) return true;
+                boolean grp = ServerGroups.isGroup(to);
+                if (grp ? !ServerGroups.member(d, "gram", to, me) || tx.isEmpty() : to.equals(me) || tx.isEmpty() || !exists(d, to)) return true;
                 if (tx.length() > 300) tx = tx.substring(0, 300);
                 CompoundTag m = new CompoundTag();
                 m.putLong("id", d.id());
@@ -308,6 +309,10 @@ public final class ServerGram {
                 CompoundTag r = new CompoundTag();
                 r.put("m", m);
                 r.putString("name", display(d, me, p));
+                if (grp) {
+                    ServerGroups.broadcast(p.server, d, "gram", to, "gram_dm", r);
+                    return true;
+                }
                 sendToKey(p.server, to, "gram_dm", r);
                 sendToKey(p.server, me, "gram_dm", r);
             }
@@ -386,12 +391,13 @@ public final class ServerGram {
         ListTag dm = new ListTag();
         for (Tag x : dms(d)) {
             CompoundTag m = (CompoundTag) x;
-            if (m.getString("f").equals(me) || m.getString("t").equals(me)) dm.add(m.copy());
+            if (m.getString("f").equals(me) || m.getString("t").equals(me) || ServerGroups.member(d, "gram", m.getString("t"), me)) dm.add(m.copy());
         }
         while (dm.size() > 400) dm.remove(0);
         r.put("dms", dm);
         r.put("activity", act.contains(me) ? act.getList(me, Tag.TAG_COMPOUND).copy() : new ListTag());
         ServerPhone.send(p, "gram", r);
+        ServerGroups.sendList(p.server, "gram", me);
     }
 
 }

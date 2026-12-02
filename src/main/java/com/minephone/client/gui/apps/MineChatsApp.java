@@ -158,8 +158,21 @@ public class MineChatsApp extends App {
         }, null, null);
     }
 
+    private final com.minephone.client.Groups.Picker picker = new com.minephone.client.Groups.Picker();
+
+    /** Le chat {@code sn} appartient à la discussion {@code f} (ami ou groupe) ; [reçu, envoyé]. */
+    private static boolean[] side(CompoundTag sn, String f) {
+        String me = ClientPhone.snapKey;
+        if (com.minephone.client.Groups.is(f)) {
+            boolean in = sn.getString("t").equals(f);
+            return new boolean[]{in && !sn.getString("f").equals(me), in && sn.getString("f").equals(me)};
+        }
+        return new boolean[]{sn.getString("f").equals(f) && sn.getString("t").equals(me), sn.getString("t").equals(f) && sn.getString("f").equals(me)};
+    }
+
     @Override
     public void open(String arg) {
+        if (com.minephone.client.Groups.is(arg)) openChat(arg);
         caption.maxLen = 80;
         chatInput.maxLen = 300;
         chatInput.onEnter = v -> sendText();
@@ -181,7 +194,7 @@ public class MineChatsApp extends App {
             endView();
             return true;
         }
-        if (page.equals("send") || page.equals("chat") || page.equals("add")) {
+        if (page.equals("send") || page.equals("chat") || page.equals("add") || page.equals("group")) {
             page = "chats";
             chatWith = "";
             ClientPhone.viewing = "";
@@ -269,6 +282,12 @@ public class MineChatsApp extends App {
             case "view" -> renderView(g);
             case "send" -> renderSend(g);
             case "chat" -> renderChat(g);
+            case "group" -> {
+                g.fill(x, y, x + w, y + h, Ui.dark() ? 0xFF000000 : 0xFFFFFFFF);
+                navBar(g, "Nouveau groupe", "Retour", this::back, null, null);
+                picker.render(os, g, "snap", x, y + TOP + 20, w, h - TOP - 20, new ArrayList<>(ClientPhone.snapFriends),
+                        ClientPhone::snapName, 0xFF0EADFF, () -> page = "chats");
+            }
             default -> renderMain(g);
         }
     }
@@ -317,8 +336,8 @@ public class MineChatsApp extends App {
         int total = 0;
         String lastAuthor = "";
         for (CompoundTag sn : ClientPhone.snaps) {
-            boolean toMe = sn.getString("f").equals(chatWith) && sn.getString("t").equals(ClientPhone.snapKey);
-            boolean fromMe = sn.getString("t").equals(chatWith) && sn.getString("f").equals(ClientPhone.snapKey);
+            boolean[] sd = side(sn, chatWith);
+            boolean toMe = sd[0], fromMe = sd[1];
             if (!toMe && !fromMe) continue;
             // Les chats reçus sont « vus » dès qu'on ouvre la discussion.
             if (toMe && isText(sn) && !sn.getBoolean("o")) {
@@ -350,7 +369,7 @@ public class MineChatsApp extends App {
             int col = mine ? 0xFFF23C57 : 0xFF0EADFF;
             int ly = cy;
             if (it.head()) {
-                Ui.scaled(g, mine ? "MOI" : fname.toUpperCase(), x + 8, ly + 2, 0.75f, col, false);
+                Ui.scaled(g, mine ? "MOI" : ClientPhone.snapName(sn.getString("f")).toUpperCase(), x + 8, ly + 2, 0.75f, col, false);
                 ly += 12;
             }
             g.fill(x + 6, ly, x + 7, cy + it.hgt() - 3, col);
@@ -391,13 +410,21 @@ public class MineChatsApp extends App {
         os.hit(x, y + TOP, 18, 20, this::back);
         MessagesApp.avatar(g, fname, x + 18, y + TOP + 3, 14);
         Ui.text(g, Ui.clip(font, fname, w - 80), x + 36, y + TOP + 6, Ui.fg());
-        Ui.scaled(g, "◉", x + w - 14, y + TOP + 4, 1.3f, Ui.fg(), true);
-        os.hit(x + w - 24, y + TOP, 22, 20, () -> takeSnap(chatWith));
+        if (com.minephone.client.Groups.is(chatWith)) {
+            Ui.scaled(g, "Quitter", x + w - 20, y + TOP + 6, 0.7f, Ui.RED, true);
+            os.hit(x + w - 34, y + TOP, 32, 20, () -> {
+                com.minephone.client.Groups.leave("snap", chatWith);
+                back();
+            });
+        } else {
+            Ui.scaled(g, "◉", x + w - 14, y + TOP + 4, 1.3f, Ui.fg(), true);
+            os.hit(x + w - 24, y + TOP, 22, 20, () -> takeSnap(chatWith));
+        }
         // Saisie
         g.fill(x, bottom, x + w, y + h, bg);
         Ui.circle(g, x + 13, bottom + 12, 9, Ui.dark() ? 0xFF2C2C2E : 0xFFEDEDF0);
         Ui.centered(g, "◉", x + 13, bottom + 8, Ui.fg());
-        os.hit(x + 4, bottom + 3, 18, 18, () -> takeSnap(chatWith));
+        if (!com.minephone.client.Groups.is(chatWith)) os.hit(x + 4, bottom + 3, 18, 18, () -> takeSnap(chatWith));
         chatInput.render(os, g, x + 26, bottom + 4, w - 32, 16, Ui.dark() ? 0xFF2C2C2E : 0xFFEDEDF0);
     }
 
@@ -407,8 +434,10 @@ public class MineChatsApp extends App {
         for (int i = ClientPhone.snaps.size() - 1; i >= 0; i--) {
             CompoundTag sn = ClientPhone.snaps.get(i);
             String o = sn.getString("f").equals(ClientPhone.snapKey) ? sn.getString("t") : sn.getString("f");
-            if (ClientPhone.snapFriends.contains(o)) s.add(o);
+            if (com.minephone.client.Groups.is(sn.getString("t")) && com.minephone.client.Groups.get("snap", sn.getString("t")) != null) s.add(sn.getString("t"));
+            else if (ClientPhone.snapFriends.contains(o)) s.add(o);
         }
+        for (CompoundTag gr : com.minephone.client.Groups.of("snap")) s.add(gr.getString("id"));
         s.addAll(ClientPhone.snapFriends);
         s.remove(ClientPhone.snapKey);
         return new ArrayList<>(s);
@@ -421,13 +450,20 @@ public class MineChatsApp extends App {
         os.pushClip(g, x, top, x + w, y + h - 52);
         int ry = top + 2 - scroll;
         if (!stories) {
+            Ui.text(g, "👥 Nouveau groupe", x + 10, ry + 2, 0xFF0EADFF);
+            os.hit(x, ry - 2, w, 14, () -> {
+                picker.reset();
+                page = "group";
+                os.focused = picker.name;
+            });
+            ry += 16;
             for (String f : friends()) {
                 List<CompoundTag> unread = new ArrayList<>();
                 int unreadText = 0;
                 CompoundTag lastSent = null, lastAny = null;
                 for (CompoundTag sn : ClientPhone.snaps) {
-                    boolean toMe = sn.getString("f").equals(f) && sn.getString("t").equals(ClientPhone.snapKey);
-                    boolean fromMe = sn.getString("t").equals(f) && sn.getString("f").equals(ClientPhone.snapKey);
+                    boolean[] sd = side(sn, f);
+                    boolean toMe = sd[0], fromMe = sd[1];
                     if (toMe && !sn.getBoolean("o")) {
                         if (isText(sn)) unreadText++;
                         else unread.add(sn);
@@ -464,8 +500,10 @@ public class MineChatsApp extends App {
                     g.drawString(font, sco, x + w - 26 - font.width(sco), ry + 9, 0xFFFF9500, false);
                 }
                 // Raccourci appareil photo pour snapper directement cet ami
-                Ui.scaled(g, "◉", x + w - 12, ry + 8, 1.2f, Ui.sub(), true);
-                os.hit(x + w - 22, ry, 22, 28, () -> takeSnap(f));
+                if (!com.minephone.client.Groups.is(f)) {
+                    Ui.scaled(g, "◉", x + w - 12, ry + 8, 1.2f, Ui.sub(), true);
+                    os.hit(x + w - 22, ry, 22, 28, () -> takeSnap(f));
+                }
                 g.fill(x + 36, ry + 28, x + w, ry + 29, Ui.sep());
                 os.hit(x, ry, w - 22, 28, () -> {
                     if (!unread.isEmpty()) {
