@@ -78,16 +78,15 @@ public final class Gps {
         if (!lv.hasChunk(x >> 4, z >> 4)) return new int[]{6, Integer.MIN_VALUE};
         int y = lv.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
         BlockState s = lv.getBlockState(new BlockPos(x, y, z));
-        if (!s.getFluidState().isEmpty()) return new int[]{car ? 60 : 15, y};
+        if (!s.getFluidState().isEmpty()) return new int[]{car ? 300 : 15, y};
         String id = id(s);
         int c;
         if (car) {
-            // Voiture : la route FlenixRoads d'abord ; s'il n'y en a aucune, l'herbe et la terre.
-            // Les chemins de terre (pelle sur l'herbe) sont privilégiés pour rejoindre la route.
+            // Voiture : uniquement la route FlenixRoads et les chemins de terre. Le reste n'est franchi
+            // qu'en dernier recours (pour quitter le point de départ ou atteindre l'arrivée).
             if (id.equals(CAR_ROAD)) c = 1;
-            else if (id.equals(PATH)) c = roadsHere ? 3 : 1;
-            else if (grassOrDirt(id)) c = roadsHere ? 12 : 3;
-            else c = roadsHere ? 20 : 8;
+            else if (id.equals(PATH)) c = 2;
+            else c = 200;
         } else {
             // À pied : blocs FlenixRoads et chemins d'abord, puis l'herbe et la terre.
             c = id.startsWith("flenixroads:") || id.equals(PATH) ? 1 : grassOrDirt(id) ? 3 : 8;
