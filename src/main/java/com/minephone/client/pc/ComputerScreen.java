@@ -521,7 +521,6 @@ public class ComputerScreen extends Screen {
             Pc.text(g, user, mxs + 34, mys + mh - 17, fg());
             Pc.text(g, "⏻", mxs + mw - 22, mys + mh - 17, fg());
             hit(mxs + mw - 28, mys + mh - 24, 22, 22, this::onClose);
-            hit(mxs, mys, mw, mh, () -> {});
         }
         // Luminosité et éclairage nocturne
         int bright = setting("bright", 100);
