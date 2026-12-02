@@ -67,6 +67,7 @@ public class SettingsApp extends App {
             case "sim" -> "Carte SIM";
             case "about" -> "Informations";
             case "wifi" -> "Wi-Fi";
+            case "bt" -> "Bluetooth";
             case "lock" -> "Code";
             case "ring" -> "Sonnerie";
             case "tone" -> "Son des messages";
@@ -83,6 +84,7 @@ public class SettingsApp extends App {
             case "sim" -> sim(g);
             case "about" -> about(g);
             case "wifi" -> wifi(g);
+            case "bt" -> bluetooth(g);
             case "lock" -> lock(g);
             case "ring" -> ring(g);
             case "tone" -> tone(g);
@@ -165,6 +167,10 @@ public class SettingsApp extends App {
             go("wifi");
             com.minephone.client.ClientWifi.scanned = false;
         });
+        row(g, Ui.BLUE, "B", "Bluetooth", com.minephone.client.ClientBt.connected != null ? "Enceinte" : "Non connecté", () -> {
+            go("bt");
+            com.minephone.client.ClientBt.scan();
+        });
         row(g, Ui.GREEN, "▲", "Réseau cellulaire", !ClientPhone.hasSim() ? "Pas de SIM" : ClientPhone.unlocked ? "MineTel 5G" : "Verrouillée",
                 () -> go("sim"));
         cy += 10;
@@ -192,6 +198,27 @@ public class SettingsApp extends App {
     private void scan() {
         com.minephone.client.ClientWifi.scanned = true;
         com.minephone.client.ClientWifi.send("wifi_scan", new CompoundTag());
+    }
+
+    private void bluetooth(GuiGraphics g) {
+        if (com.minephone.client.ClientBt.connected != null) {
+            int[] c = com.minephone.client.ClientBt.connected;
+            row(g, Ui.GREEN, "♫", "Enceinte Bluetooth", c[0] + " " + c[1] + " " + c[2], null);
+            note(g, "La musique du téléphone (YouTube Music, vidéos…) sort sur l'enceinte : tous les joueurs proches l'entendent.");
+            row(g, Ui.RED, "✕", "Se déconnecter", null, com.minephone.client.ClientBt::disconnect);
+        }
+        header(g, "Appareils à proximité (50 blocs)");
+        if (com.minephone.client.ClientBt.scanning) row(g, Ui.GRAY, "…", "Recherche en cours", null, null);
+        for (var sp : com.minephone.client.ClientBt.FOUND) {
+            boolean cur = com.minephone.client.ClientBt.isConnected(sp);
+            String busy = sp.getString("busy");
+            String v = cur ? "Connecté" : !busy.isEmpty() ? "Utilisée par " + busy : sp.getInt("d") + " m";
+            row(g, cur ? Ui.GREEN : Ui.BLUE, "♫", "Enceinte Bluetooth", v, cur || !busy.isEmpty() ? null : () -> com.minephone.client.ClientBt.connect(sp));
+        }
+        if (!com.minephone.client.ClientBt.scanning && com.minephone.client.ClientBt.FOUND.isEmpty())
+            note(g, "Aucune enceinte trouvée. Allume une enceinte (clic droit dessus) et approche-toi à moins de 50 blocs.");
+        cy += 6;
+        row(g, Ui.BLUE, "⟳", "Rechercher des appareils", null, com.minephone.client.ClientBt::scan);
     }
 
     private void wifi(GuiGraphics g) {

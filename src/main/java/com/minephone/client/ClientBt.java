@@ -1,0 +1,224 @@
+package com.minephone.client;
+
+import com.cinemamod.mcef.MCEF;
+import com.cinemamod.mcef.MCEFBrowser;
+import com.minephone.network.Net;
+import net.minecraft.client.Minecraft;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import org.cef.browser.CefBrowser;
+import org.cef.handler.CefDisplayHandlerAdapter;
+
+import java.util.*;
+
+/**
+ * Bluetooth du téléphone : recherche des enceintes à 50 blocs, connexion, et diffusion de la musique du téléphone.
+ * Chaque joueur proche d'une enceinte qui diffuse rejoue la même page dans un navigateur caché, synchronisé,
+ * avec un volume qui baisse avec la distance.
+ */
+public final class ClientBt {
+    /** Distance maximale d'écoute d'une enceinte. */
+    public static final double HEAR = 40;
+
+    public static final List<CompoundTag> FOUND = new ArrayList<>();
+    public static boolean scanning;
+    private static long scanAt;
+    /** Enceinte connectée (x, y, z) ou null. */
+    public static int[] connected;
+
+    private static final class Listener {
+        MCEFBrowser browser;
+        String url = "";
+        double pos;
+        boolean paused;
+        long at;
+        int x, y, z;
+    }
+
+    private static final Map<String, Listener> LISTEN = new HashMap<>();
+    private static boolean hooked;
+    private static String lastUrl = "";
+    private static boolean lastPaused = true;
+    private static long lastSent;
+    private static int ticks;
+
+    private ClientBt() {}
+
+    private static String key(CompoundTag t) {
+        return t.getString("dim") + "|" + t.getInt("x") + "|" + t.getInt("y") + "|" + t.getInt("z");
+    }
+
+    // ------------------------------------------------------------ actions
+
+    public static void scan() {
+        FOUND.clear();
+        scanning = true;
+        scanAt = System.currentTimeMillis();
+        Net.toServer(ClientPhone.action("bt_scan"));
+    }
+
+    public static void connect(CompoundTag sp) {
+        CompoundTag t = ClientPhone.action("bt_connect");
+        t.putInt("x", sp.getInt("x"));
+        t.putInt("y", sp.getInt("y"));
+        t.putInt("z", sp.getInt("z"));
+        Net.toServer(t);
+    }
+
+    public static void disconnect() {
+        Net.toServer(ClientPhone.action("bt_disconnect"));
+    }
+
+    public static boolean isConnected(CompoundTag sp) {
+        return connected != null && connected[0] == sp.getInt("x") && connected[1] == sp.getInt("y") && connected[2] == sp.getInt("z");
+    }
+
+    /** Facteur de volume de la musique du propriétaire (il l'entend depuis l'enceinte). */
+    public static float hostFactor() {
+        if (connected == null) return 1f;
+        var p = Minecraft.getInstance().player;
+        if (p == null) return 1f;
+        double d = Math.sqrt(p.distanceToSqr(connected[0] + 0.5, connected[1] + 0.5, connected[2] + 0.5));
+        return (float) Math.max(0, 1 - d / HEAR);
+    }
+
+    // ------------------------------------------------------------ paquets
+
+    public static void handle(String a, CompoundTag t) {
+        switch (a) {
+            case "bt_list" -> {
+                FOUND.clear();
+                for (Tag x : t.getList("l", Tag.TAG_COMPOUND)) FOUND.add((CompoundTag) x);
+                FOUND.sort(Comparator.comparingInt(c -> c.getInt("d")));
+                scanning = false;
+            }
+            case "bt_state" -> {
+                boolean was = connected != null;
+                connected = t.getBoolean("on") ? new int[]{t.getInt("x"), t.getInt("y"), t.getInt("z")} : null;
+                lastUrl = "";
+                lastSent = 0;
+                if (connected != null) ClientPhone.notify("settings", "Bluetooth", "Connecté à l'enceinte");
+                else if (was) ClientPhone.notify("settings", "Bluetooth", "Enceinte déconnectée");
+                BackgroundMedia.applyVolumeAll();
+            }
+            case "bt_play" -> {
+                var mc = Minecraft.getInstance();
+                if (mc.player != null && t.getString("ownerId").equals(mc.player.getUUID().toString())) return;
+                String k = key(t);
+                Listener l = LISTEN.computeIfAbsent(k, kk -> new Listener());
+                l.x = t.getInt("x");
+                l.y = t.getInt("y");
+                l.z = t.getInt("z");
+                l.pos = t.getDouble("pos");
+                l.paused = t.getBoolean("paused");
+                l.at = System.currentTimeMillis();
+                String url = t.getString("url");
+                if (!url.equals(l.url)) {
+                    l.url = url;
+                    close(l);
+                }
+            }
+            case "bt_stop" -> {
+                Listener l = LISTEN.remove(key(t));
+                if (l != null) close(l);
+            }
+            default -> {}
+        }
+    }
+
+    private static void close(Listener l) {
+        if (l.browser != null) {
+            try {
+                l.browser.close();
+            } catch (Throwable ignored) {}
+            l.browser = null;
+        }
+    }
+
+    public static void reset() {
+        for (Listener l : LISTEN.values()) close(l);
+        LISTEN.clear();
+        connected = null;
+        FOUND.clear();
+    }
+
+    // ------------------------------------------------------------ boucle
+
+    private static void hook() {
+        if (hooked || !MCEF.isInitialized()) return;
+        hooked = true;
+        MCEF.getClient().addDisplayHandler(new CefDisplayHandlerAdapter() {
+            @Override
+            public boolean onConsoleMessage(CefBrowser b, org.cef.CefSettings.LogSeverity level, String msg, String src, int line) {
+                if (msg != null && msg.startsWith("MPBT|")) {
+                    String[] p = msg.split("\\|", 4);
+                    if (p.length == 4) Minecraft.getInstance().execute(() -> report(p[3], Double.parseDouble(p[1]), p[2].equals("1")));
+                    return true;
+                }
+                return false;
+            }
+        });
+    }
+
+    /** Ce que joue le téléphone du propriétaire : envoyé au serveur s'il y a du changement (ou toutes les 8 s). */
+    private static void report(String url, double pos, boolean paused) {
+        if (connected == null) return;
+        long now = System.currentTimeMillis();
+        if (url.equals(lastUrl) && paused == lastPaused && now - lastSent < 8000) return;
+        lastUrl = url;
+        lastPaused = paused;
+        lastSent = now;
+        CompoundTag t = ClientPhone.action("bt_media");
+        t.putString("url", url);
+        t.putDouble("pos", pos);
+        t.putBoolean("paused", paused);
+        Net.toServer(t);
+    }
+
+    private static final String PROBE = "(function(){var m=document.querySelector('video,audio');"
+            + "if(!m)return;console.log('MPBT|'+m.currentTime+'|'+(m.paused?1:0)+'|'+location.href);})();";
+
+    /** Appelé à chaque tick client. */
+    public static void tick() {
+        if (++ticks % 20 != 0) return;
+        if (scanning && System.currentTimeMillis() - scanAt > 4000) scanning = false;
+        var mc = Minecraft.getInstance();
+        if (mc.player == null) return;
+        hook();
+        // Propriétaire : on sonde le navigateur qui joue la musique.
+        if (connected != null) {
+            MCEFBrowser src = null;
+            for (var e : BackgroundMedia.all().values()) if (!e.paused) src = e.browser;
+            if (src == null) src = com.minephone.client.gui.apps.BrowserApp.currentBrowser();
+            if (src != null) src.executeJavaScript(PROBE, "", 0);
+            BackgroundMedia.applyVolumeAll();
+        }
+        // Auditeurs : un navigateur caché par enceinte proche.
+        String dim = mc.level == null ? "" : mc.level.dimension().location().toString();
+        float base = ClientPhone.setting("mediaVol", 80) / 100f;
+        for (var it = LISTEN.entrySet().iterator(); it.hasNext(); ) {
+            var e = it.next();
+            Listener l = e.getValue();
+            double d = Math.sqrt(mc.player.distanceToSqr(l.x + 0.5, l.y + 0.5, l.z + 0.5));
+            boolean here = e.getKey().startsWith(dim + "|");
+            if (!here || d > HEAR + 8 || l.url.isEmpty()) {
+                close(l);
+                if (!here) it.remove();
+                continue;
+            }
+            if (l.browser == null) {
+                if (!MCEF.isInitialized()) continue;
+                try {
+                    l.browser = MCEF.createBrowser(l.url, false, 64, 64);
+                } catch (Throwable t) {
+                    continue;
+                }
+            }
+            double target = l.paused ? l.pos : l.pos + (System.currentTimeMillis() - l.at) / 1000.0;
+            float vol = (float) (base * Math.max(0, 1 - d / HEAR));
+            l.browser.executeJavaScript("(function(){var m=document.querySelectorAll('video,audio');for(var i=0;i<m.length;i++){var v=m[i];"
+                    + "v.volume=" + vol + ";if(Math.abs(v.currentTime-" + target + ")>3)v.currentTime=" + target + ";"
+                    + (l.paused ? "v.pause();" : "if(v.paused)v.play();") + "}})();", "", 0);
+        }
+    }
+}

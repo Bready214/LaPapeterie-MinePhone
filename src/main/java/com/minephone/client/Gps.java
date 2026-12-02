@@ -28,7 +28,8 @@ public final class Gps {
     private static String spokenKey = "";
     private static int straightRest; // distance à vol d'oiseau au-delà de la zone calculée
 
-    private static final int STEP = 2, MAX_SPAN = 600, MAX_NODES = 90000;
+    private static int STEP = 2;
+    private static final int MAX_SPAN = 600, MAX_NODES = 250000;
 
     private Gps() {}
 
@@ -76,7 +77,7 @@ public final class Gps {
     /** Case non carrossable (voiture) : interdite, sauf tout près du départ ou de l'arrivée. */
     private static final int OFF = -1;
     /** Distance (en cases) autour du départ et de l'arrivée où la voiture peut quitter la route. */
-    private static final int REACH = 12;
+    private static final int REACH = 16;
 
     /** Coût d'une case (x, z) et sa hauteur. */
     private static int[] cell(Level lv, int x, int z) {
@@ -96,7 +97,7 @@ public final class Gps {
                 int bx = x + dx, bz = z + dz;
                 mp.set(bx, lv.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, bx, bz) - 1, bz);
                 String id = id(lv.getBlockState(mp));
-                if (id.equals(CAR_ROAD)) return new int[]{1, mp.getY()};
+                if (id.startsWith("flenixroads:road")) return new int[]{1, mp.getY()};
                 if (id.equals(PATH)) best = 2;
             }
         return new int[]{best, y};
@@ -118,6 +119,8 @@ public final class Gps {
         var mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return;
         lastPlan = System.currentTimeMillis();
+        // Voiture : grille au bloc près, pour suivre les chemins d'un seul bloc de large.
+        STEP = car ? 1 : 2;
         Level lv = mc.level;
         int sx = mc.player.getBlockX(), sz = mc.player.getBlockZ();
         // Cible intermédiaire si la destination est très loin : on calcule jusqu'au bord de la fenêtre.
@@ -220,7 +223,7 @@ public final class Gps {
     /** Repère les virages : changement de cap de plus de 35° mesuré sur ~10 blocs. */
     private static void buildTurns() {
         TURNS.clear();
-        int look = 5;
+        int look = 10 / STEP;
         int lastTurn = -100;
         for (int i = look; i < ROUTE.size() - look; i++) {
             double a1 = heading(ROUTE.get(i - look), ROUTE.get(i)), a2 = heading(ROUTE.get(i), ROUTE.get(i + look));

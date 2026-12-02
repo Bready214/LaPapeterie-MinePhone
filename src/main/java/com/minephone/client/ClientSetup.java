@@ -53,6 +53,7 @@ public final class ClientSetup {
             Scheduler.tick();
             if (++volTick % 40 == 0) BackgroundMedia.applyVolumeAll();
             if (volTick % 5 == 0) Gps.tick();
+            ClientBt.tick();
             var mc = Minecraft.getInstance();
             if (mc.player == null) return;
             while (OPEN.consumeClick()) {
@@ -126,6 +127,7 @@ public final class ClientSetup {
         public static void logout(ClientPlayerNetworkEvent.LoggingOut e) {
             VoiceClient.stop();
             BackgroundMedia.stopAll();
+            ClientBt.reset();
             CameraMode.active = false;
             ClientPhone.callState = "";
             ClientPhone.id = null;

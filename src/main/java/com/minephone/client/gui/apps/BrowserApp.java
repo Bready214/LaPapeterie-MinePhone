@@ -31,6 +31,10 @@ public class BrowserApp extends App {
     private static BrowserApp current;
 
     /** Volume appliqué tout de suite au navigateur ouvert (boutons de volume). */
+    public static com.cinemamod.mcef.MCEFBrowser currentBrowser() {
+        return current == null ? null : current.browser;
+    }
+
     public static void applyVolumeCurrent() {
         if (current != null && current.browser != null) com.minephone.client.BackgroundMedia.applyVolume(current.browser);
     }

@@ -166,6 +166,10 @@ public final class ServerPhone {
             ServerGps.handle(p, t);
             return;
         }
+        if (a.startsWith("bt_")) {
+            ServerSpeaker.handle(p, t);
+            return;
+        }
         if (a.startsWith("wx_")) {
             ServerWeather.handle(p, t);
             return;

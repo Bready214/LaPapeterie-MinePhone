@@ -346,6 +346,7 @@ public final class ClientPhone {
             case "eco" -> ClientEco.update(t);
             case "wx_zones" -> ClientWeather.receive(t);
             case "grp", "grp_open" -> Groups.handle(a, t);
+            case "bt_list", "bt_state", "bt_play", "bt_stop" -> ClientBt.handle(a, t);
             case "gps_places" -> {
                 Gps.PLACES.clear();
                 for (Tag x : t.getList("places", Tag.TAG_COMPOUND)) Gps.PLACES.add((CompoundTag) x);

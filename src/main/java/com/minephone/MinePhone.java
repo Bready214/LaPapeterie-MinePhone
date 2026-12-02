@@ -107,6 +107,11 @@ public class MinePhone {
     public static final RegistryObject<Item> ZONE_TOOL = ITEMS.register("zone_meteo",
             () -> new com.minephone.item.ZoneToolItem(new Item.Properties().stacksTo(1)));
 
+    public static final RegistryObject<net.minecraft.world.level.block.Block> SPEAKER = BLOCKS.register("enceinte_bluetooth",
+            () -> new com.minephone.block.SpeakerBlock(net.minecraft.world.level.block.state.BlockBehaviour.Properties.of()
+                    .mapColor(net.minecraft.world.level.material.MapColor.COLOR_BLACK).strength(1f).noOcclusion()));
+    public static final RegistryObject<Item> SPEAKER_ITEM = ITEMS.register("enceinte_bluetooth",
+            () -> new net.minecraft.world.item.BlockItem(SPEAKER.get(), new Item.Properties()));
     public static final RegistryObject<Item> SIM = ITEMS.register("sim_card", () -> new SimCardItem(new Item.Properties().stacksTo(1)));
 
     public static final RegistryObject<CreativeModeTab> TAB = TABS.register("main", () -> CreativeModeTab.builder()
@@ -119,6 +124,7 @@ public class MinePhone {
                 out.accept(BOX_ITEM.get());
                 out.accept(PRINTER_ITEM.get());
                 out.accept(ZONE_TOOL.get());
+                out.accept(SPEAKER_ITEM.get());
             }).build());
 
     public MinePhone() {
@@ -150,6 +156,7 @@ public class MinePhone {
         if (e.phase == TickEvent.Phase.END) {
             CallManager.tick(e.getServer());
             com.minephone.server.ServerPermit.tick(e.getServer());
+            com.minephone.server.ServerSpeaker.tick(e.getServer());
         }
     }
 
