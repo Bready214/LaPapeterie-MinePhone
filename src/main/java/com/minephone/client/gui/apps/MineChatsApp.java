@@ -283,6 +283,7 @@ public class MineChatsApp extends App {
         page = "chat";
         scroll = 0;
         os.focused = chatInput;
+        if (!com.minephone.client.GpsShare.pending.isEmpty()) chatInput.value = com.minephone.client.GpsShare.take();
     }
 
     private void sendText() {
@@ -328,7 +329,8 @@ public class MineChatsApp extends App {
             }
             boolean head = !sn.getString("f").equals(lastAuthor);
             lastAuthor = sn.getString("f");
-            List<String> lines = isText(sn) ? Ui.wrap(font, sn.getString("tx"), w - 22) : List.of();
+            List<String> lines = isText(sn) ? new ArrayList<>(Ui.wrap(font, sn.getString("tx"), w - 22)) : List.of();
+            if (isText(sn) && com.minephone.client.GpsShare.parse(sn.getString("tx")) != null) lines.add("§n▶ Y aller avec le GPS");
             int hh = (head ? 12 : 0) + (isText(sn) ? lines.size() * 10 : 14) + 3;
             items.add(new Line(sn, head, lines, hh));
             total += hh;
@@ -353,6 +355,8 @@ public class MineChatsApp extends App {
             }
             g.fill(x + 6, ly, x + 7, cy + it.hgt() - 3, col);
             if (isText(sn)) {
+                String stx = sn.getString("tx");
+                if (com.minephone.client.GpsShare.parse(stx) != null) os.hit(x + 6, ly, w - 12, it.lines().size() * 10, () -> com.minephone.client.GpsShare.go(os, stx));
                 for (String l : it.lines()) {
                     g.drawString(font, l, x + 11, ly, Ui.fg(), false);
                     ly += 10;

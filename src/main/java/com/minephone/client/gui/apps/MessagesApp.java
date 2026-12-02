@@ -46,6 +46,7 @@ public class MessagesApp extends App {
         menu = false;
         ClientPhone.viewing = num;
         os.focused = input;
+        if (!com.minephone.client.GpsShare.pending.isEmpty()) input.value = com.minephone.client.GpsShare.take();
         PhoneScreen.MessagesUnread.markSeen(num);
     }
 
@@ -236,7 +237,8 @@ public class MessagesApp extends App {
                 items.add(new Item(m, bh + 4, null, bw, bh, groups));
                 total += bh + 4;
             } else {
-                List<String> lines = Ui.wrap(font, m.getString("tx"), maxW - 12);
+                List<String> lines = new ArrayList<>(Ui.wrap(font, m.getString("tx"), maxW - 12));
+                if (com.minephone.client.GpsShare.parse(m.getString("tx")) != null) lines.add("§n▶ Y aller avec le GPS");
                 int bw = 0;
                 for (String l : lines) bw = Math.max(bw, font.width(l));
                 int bh = lines.size() * 10 + 8;
@@ -290,7 +292,9 @@ public class MessagesApp extends App {
                 }
                 String txt = m.getString("tx");
                 long mid = m.getLong("id");
-                if (ty.equals("link")) {
+                if (com.minephone.client.GpsShare.parse(txt) != null) {
+                    os.hit(bx, cy, it.bw(), it.bh(), () -> com.minephone.client.GpsShare.go(os, txt));
+                } else if (ty.equals("link")) {
                     os.hit(bx, cy, it.bw(), it.bh(), () -> os.launch("internet", txt));
                 } else {
                     // Toucher une bulle : bouton « Copier » (presse-papiers).

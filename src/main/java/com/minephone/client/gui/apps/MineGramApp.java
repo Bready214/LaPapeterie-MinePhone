@@ -31,6 +31,7 @@ public class MineGramApp extends App {
 
     @Override
     public void open(String arg) {
+        if (!com.minephone.client.GpsShare.pending.isEmpty()) openInbox();
         caption.maxLen = 300;
         comment.maxLen = 200;
         bio.maxLen = 120;
@@ -1040,6 +1041,7 @@ public class MineGramApp extends App {
         dmInput.maxLen = 300;
         dmInput.onEnter = v -> sendDm();
         os.focused = dmInput;
+        if (!com.minephone.client.GpsShare.pending.isEmpty()) dmInput.value = com.minephone.client.GpsShare.take();
         CompoundTag t = ClientPhone.action("gram_dm_read");
         t.putString("with", who);
         Net.toServer(t);
@@ -1140,7 +1142,10 @@ public class MineGramApp extends App {
             CompoundTag m = conv.get(i);
             boolean mine = m.getString("f").equals(me);
             if (!mine && !m.getBoolean("r")) markRead = true;
-            List<String> lines = Ui.wrap(font, m.getString("tx"), w * 2 / 3);
+            String mtx = m.getString("tx");
+            List<String> lines = new ArrayList<>(Ui.wrap(font, mtx, w * 2 / 3));
+            boolean gpsMsg = com.minephone.client.GpsShare.parse(mtx) != null;
+            if (gpsMsg) lines.add("§n▶ Y aller avec le GPS");
             int bw = 0;
             for (String l : lines) bw = Math.max(bw, font.width(l));
             bw += 12;
@@ -1151,6 +1156,7 @@ public class MineGramApp extends App {
             if (mine) Ui.roundRectV(g, bx, py, bw, bh, 8, 0xFF7B4DFF, 0xFF3797F0);
             else Ui.roundRect(g, bx, py, bw, bh, 8, Ui.dark() ? 0xFF262626 : 0xFFEFEFEF);
             int ly = py + 3;
+            if (gpsMsg) os.hit(bx, py, bw, bh, () -> com.minephone.client.GpsShare.go(os, mtx));
             for (String l : lines) {
                 g.drawString(font, l, bx + 6, ly + 1, mine ? 0xFFFFFFFF : Ui.fg(), false);
                 ly += 10;

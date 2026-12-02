@@ -386,6 +386,9 @@ public class GpsApp extends App {
                 x + 14, cy + 32, 0.6f, 0xFF8E8E93, false);
         // Boutons : voix, modifier, arrêter
         int bx = x + w - 74;
+        Ui.circle(g, bx - 14, cy + 22, 9, Ui.dark() ? 0xFF3A3A3C : 0xFFE5E5EA);
+        Ui.centered(g, "⇪", bx - 14, cy + 18, fg);
+        os.hit(bx - 23, cy + 13, 18, 18, () -> share = true);
         Ui.circle(g, bx + 8, cy + 22, 9, Ui.dark() ? 0xFF3A3A3C : 0xFFE5E5EA);
         Ui.centered(g, Gps.voice ? "♪" : "✕", bx + 8, cy + 18, fg);
         os.hit(bx - 1, cy + 13, 18, 18, () -> Gps.voice = !Gps.voice);
@@ -398,6 +401,34 @@ public class GpsApp extends App {
             Gps.stop();
             search = true;
         });
+        if (share) renderShare(g);
+    }
+
+    private boolean share;
+
+    /** Feuille de partage : envoie la destination dans une messagerie (texte prérempli). */
+    private void renderShare(GuiGraphics g) {
+        g.fill(x, y, x + w, y + h, 0x88000000);
+        os.hit(x, y, w, h, () -> share = false);
+        int sh = 104, sy = y + h - sh - 6;
+        int fg = Ui.dark() ? 0xFFFFFFFF : 0xFF111111;
+        Ui.roundRect(g, x + 6, sy, w - 12, sh, 12, Ui.dark() ? 0xFF2C2C2E : 0xFFFFFFFF);
+        Ui.text(g, "§lPartager la destination", x + 14, sy + 8, fg);
+        Ui.scaled(g, Ui.clip(font, Gps.destName + " · " + Gps.destX + " " + Gps.destY + " " + Gps.destZ, (int) ((w - 30) / 0.7f)),
+                x + 14, sy + 20, 0.7f, 0xFF8E8E93, false);
+        String[][] apps = {{"messages", "Messages", "FF34C759"}, {"minechats", "MineChats", "FFFFC400"}, {"minegram", "MineGram", "FFE1306C"}};
+        for (int i = 0; i < 3; i++) {
+            int ry = sy + 32 + i * 22;
+            Ui.roundRect(g, x + 12, ry, w - 24, 19, 8, Ui.dark() ? 0xFF3A3A3C : 0xFFF2F2F7);
+            Ui.circle(g, x + 22, ry + 9, 5, (int) Long.parseLong(apps[i][2], 16));
+            g.drawString(font, apps[i][1], x + 32, ry + 5, fg, false);
+            String id = apps[i][0];
+            os.hit(x + 12, ry, w - 24, 19, () -> {
+                share = false;
+                com.minephone.client.GpsShare.pending = com.minephone.client.GpsShare.text(Gps.destName, Gps.destX, Gps.destY, Gps.destZ);
+                os.launch(id, "");
+            });
+        }
     }
 
     @Override
