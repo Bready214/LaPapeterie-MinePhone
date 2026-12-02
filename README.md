@@ -2,12 +2,12 @@
 
 # 📱 La Papeterie — MinePhone
 
-**Un téléphone complet dans Minecraft : carte SIM, appels, messages, photos, MineChats, applications, banque et même un ordinateur avec imprimante.**
+**Un téléphone complet dans Minecraft : carte SIM, appels, messages, groupes, photos, MineChats, MineGram, GPS, Bluetooth, banque et même un ordinateur avec imprimante.**
 
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.20.1-62B47A)
 ![Forge](https://img.shields.io/badge/Forge-47.x-E04E14)
 ![Java](https://img.shields.io/badge/Java-17-007396)
-![Version](https://img.shields.io/badge/version-2.0.1-6C5CE7)
+![Version](https://img.shields.io/badge/version-2.6.3-6C5CE7)
 ![Licence](https://img.shields.io/badge/licence-All%20Rights%20Reserved-lightgrey)
 
 </div>
@@ -32,6 +32,9 @@
 - Téléphones avec **carte SIM**, numéro, code PIN et code PUK.
 - Contacts, appels vocaux, SMS, historique et notifications.
 - Photos, galerie, envoi de photos, snaps et stories MineChats/MineGram.
+- **Groupes de discussion** dans iMessage, MineChats et MineGram (« 👥 Nouveau groupe » : nom + membres).
+- Connexion MineChats / MineGram par **nom d'utilisateur + mot de passe** (l'adresse mail ne sert qu'à l'inscription).
+- Messages privés MineGram directement dans l'appli, notifications classées par application.
 - Ouvrez le téléphone au clic droit ou avec la touche **Y** (modifiable dans les contrôles Minecraft).
 
 ### 💻 Nouveautés 2.0 : un vrai petit réseau informatique
@@ -45,6 +48,26 @@
 - Services CréditCraft : comptes, IBAN, virements et historique, selon les fonctionnalités disponibles.
 - Cartes d’identité, permis, amendes et applications complémentaires.
 - API `Economy`, `Identity` et `BusinessApi` pour les intégrations avec d’autres mods.
+
+### 🧭 GPS
+- Appli **GPS** : destination par **adresse**, **balise Xaero's Minimap** ou coordonnées **X Y Z**.
+- Itinéraire avec **durée, distance et heure d'arrivée**, guidage **vocal** activable, mini-carte en bas à gauche quand le téléphone est rangé.
+- **Voiture** : uniquement sur les routes [FlenixRoads](https://github.com/Bready214/LaPapeterie-FlenixRoads) et les chemins de terre (pelle sur l'herbe), qui servent à rejoindre la route. **À pied** : le trajet le plus court.
+- Destination ajoutée en point de passage temporaire sur Xaero's Minimap si le mod est installé.
+- **Partage** d'une destination (bouton ⇪) par iMessage, MineChats ou MineGram : le destinataire touche le message pour lancer le GPS.
+- Appli PC **Gestion GPS** (admins) : adresses nommées partagées avec tous les joueurs.
+
+### 🔊 Enceinte Bluetooth
+- Bloc **Enceinte Bluetooth** : clic droit pour l'allumer ou l'éteindre.
+- *Réglages → Bluetooth* : recherche des enceintes allumées à **50 blocs** et connexion.
+- La musique du téléphone (YouTube Music, vidéos…) sort sur l'enceinte : **tous les joueurs proches l'entendent**, plus faible avec la distance.
+
+### 🌦️ Météo par zones
+- Outil **Zone météo** (admins) : sélection A/B façon WorldEdit, nommée « ville, pays ». L'appli Météo affiche la ville, le pays et la température de la zone où l'on se trouve.
+
+### 🏠 Écran d'accueil
+- Icônes **déplaçables** (appui long) et **plusieurs pages** avec balayage gauche/droite.
+- Navigateur et sites intranet adaptés au mobile ; CréditCraft redessiné (logo, bénéficiaires enregistrés).
 
 ### 🏢 MineBusiness (entreprises)
 - Un joueur fait une **demande de création** (nom, activité) depuis l’appli MineBusiness (à installer depuis le Store). Il peut avoir plusieurs entreprises : chacune passe par une demande.
@@ -64,9 +87,11 @@ Le catalogue et les fonctions disponibles dépendent des applications installée
 | [MCEF](https://www.curseforge.com/minecraft/mc-mods/mcef) | **Oui côté client** | Version compatible Minecraft 1.20.1; utilisé pour le contenu Chromium. |
 | La Papeterie - Économie | Non | Intégration facultative si le mod est installé. |
 | La Papeterie - Véhicules | Non | Intégration facultative pour les fonctions liées aux permis/amendes. |
+| La Papeterie - FlenixRoads | Non | Routes reconnues par le GPS en mode voiture. |
+| Xaero's Minimap | Non | Balises utilisables comme destinations GPS, destination affichée sur la minimap. |
 
 1. Installez Minecraft 1.20.1 avec Forge 47.x.
-2. Téléchargez [`minephone-2.0.1.jar`](../../releases/latest) depuis les [Releases](../../releases).
+2. Téléchargez [`lapapeterie_minephone-2.6.3.jar`](../../releases/latest) depuis les [Releases](../../releases).
 3. Installez MinePhone sur le serveur et les clients du serveur moddé.
 4. Installez **MCEF sur les clients** : MinePhone le déclare comme dépendance client obligatoire.
 5. Installez les mods facultatifs de la suite si vous souhaitez utiliser leurs intégrations.
@@ -110,6 +135,8 @@ Ces mods ne sont **pas** requis pour installer ou utiliser le téléphone et les
 | `/creditcraft donner <joueur> <montant>` | 2 | Crédite le compte CréditCraft du joueur. |
 | `/creditcraft amende <joueur> <montant> <motif>` | 2 | Ajoute une amende au joueur. |
 | `/minebusiness mairie ajouter <joueur>` / `retirer <joueur>` | 2 | Donne ou retire le rôle mairie (valide les demandes d’entreprise). |
+
+Les adresses GPS partagées se gèrent dans l'appli PC **Gestion GPS**, et les zones météo avec l'objet **Zone météo** (réservés aux admins).
 
 Certaines fonctions et intégrations téléphoniques sont accessibles par les applications plutôt que par une commande.
 
