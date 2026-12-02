@@ -204,7 +204,7 @@ public class BankApp extends App {
         cy += 42;
         // Opérations récentes
         Ui.text(g, "§lOpérations récentes", x + 10, cy, Ui.fg());
-        Ui.scaled(g, "Tout voir", x + w - 10 - (int) (font.width("Tout voir") * 0.7f), cy + 1, 0.7f, TEAL, false);
+        Ui.text(g, "Tout voir", x + w - 10 - font.width("Tout voir"), cy, TEAL);
         os.hit(x + w - 50, cy - 2, 44, 12, () -> {
             page = "history";
             scroll = 0;
@@ -221,7 +221,7 @@ public class BankApp extends App {
         var hist = ClientEco.history();
         if (hist.isEmpty()) {
             Ui.roundRect(g, x + 8, cy, w - 16, 30, 10, card());
-            Ui.centered(g, "Aucune opération pour le moment", x + w / 2, cy + 11, Ui.sub());
+            Ui.scaled(g, Ui.clip(font, "Aucune opération pour le moment", (int) ((w - 28) / 0.75f)), x + w / 2f, cy + 12, 0.75f, Ui.sub(), true);
             return cy + 36;
         }
         SimpleDateFormat day = new SimpleDateFormat("EEEE d MMMM", java.util.Locale.FRENCH);
@@ -269,7 +269,6 @@ public class BankApp extends App {
 
     private void transfer(GuiGraphics g) {
         int top = header(g, "Virement", false);
-        Ui.scaled(g, "§lVirement", x + w - 10 - (int) (font.width("§lVirement") * 0.9f), y + TOP + 9, 0.9f, 0xFFFFFFFF, false);
         int cy = top + 10;
         int fb = card();
         Ui.roundRect(g, x + 8, cy, w - 16, 36, 10, fb);
@@ -280,8 +279,48 @@ public class BankApp extends App {
         cy += 44;
         Ui.scaled(g, "Bénéficiaire", x + 10, cy, 0.65f, Ui.sub(), false);
         cy += 9;
+        // Bénéficiaires enregistrés : un clic remplit l'IBAN
+        var bens = benefs();
+        int bx = x + 8;
+        for (int i = 0; i < bens.size(); i++) {
+            var bt = bens.getCompound(i);
+            String nm = bt.getString("n");
+            boolean sel = iban.value.replace(" ", "").equalsIgnoreCase(bt.getString("i").replace(" ", ""));
+            int bw = font.width(nm) + 22;
+            if (bx + bw > x + w - 8) {
+                bx = x + 8;
+                cy += 16;
+            }
+            Ui.roundRect(g, bx, cy, bw, 13, 6, sel ? TEAL : (Ui.dark() ? 0xFF1E2833 : 0xFFE6F6F1));
+            g.drawString(font, nm, bx + 5, cy + 3, sel ? 0xFFFFFFFF : TEAL, false);
+            g.drawString(font, "×", bx + bw - 10, cy + 3, sel ? 0xFFFFFFFF : Ui.sub(), false);
+            int k = i;
+            os.hit(bx, cy, bw - 12, 13, () -> {
+                iban.value = bt.getString("i");
+                os.focused = amount;
+            });
+            os.hit(bx + bw - 12, cy, 12, 13, () -> {
+                var l = benefs();
+                l.remove(k);
+                com.minephone.client.ClientPhone.settings().put("ccBenef", l);
+                com.minephone.client.ClientPhone.saveSettings();
+            });
+            bx += bw + 4;
+        }
+        if (!bens.isEmpty()) cy += 17;
         iban.render(os, g, x + 8, cy, w - 16, 18, fb);
-        cy += 24;
+        cy += 22;
+        boolean known = false;
+        for (int i = 0; i < bens.size(); i++)
+            if (bens.getCompound(i).getString("i").replace(" ", "").equalsIgnoreCase(iban.value.replace(" ", ""))) known = true;
+        if (!known && iban.value.replace(" ", "").length() >= 15) {
+            benName.render(os, g, x + 8, cy, w - 70, 16, fb);
+            Ui.roundRect(g, x + w - 58, cy, 50, 16, 8, TEAL);
+            Ui.centered(g, "+ Ajouter", x + w - 33, cy + 4, 0xFFFFFFFF);
+            os.hit(x + w - 58, cy, 50, 16, this::addBenef);
+            cy += 20;
+        }
+        cy += 2;
         Ui.scaled(g, "Montant", x + 10, cy, 0.65f, Ui.sub(), false);
         cy += 9;
         amount.render(os, g, x + 8, cy, w - 16, 18, fb);
@@ -305,6 +344,31 @@ public class BankApp extends App {
             Ui.scaled(g, l, x + 10, cy, 0.7f, Ui.sub(), false);
             cy += 8;
         }
+    }
+
+    private final TextField benName = new TextField("Nom du bénéficiaire");
+
+    private static net.minecraft.nbt.ListTag benefs() {
+        return com.minephone.client.ClientPhone.settings().getList("ccBenef", net.minecraft.nbt.Tag.TAG_COMPOUND);
+    }
+
+    private void addBenef() {
+        String n = benName.value.trim();
+        if (n.isEmpty()) {
+            error = "Donne un nom au bénéficiaire";
+            os.focused = benName;
+            return;
+        }
+        var l = benefs();
+        CompoundTag t = new CompoundTag();
+        t.putString("n", n.length() > 20 ? n.substring(0, 20) : n);
+        t.putString("i", iban.value.trim());
+        l.add(t);
+        com.minephone.client.ClientPhone.settings().put("ccBenef", l);
+        com.minephone.client.ClientPhone.saveSettings();
+        benName.value = "";
+        error = "";
+        os.focused = amount;
     }
 
     private void send() {
