@@ -73,25 +73,33 @@ public final class Gps {
                 || id.equals("minecraft:rooted_dirt") || id.equals("minecraft:dirt_path") || id.equals("minecraft:podzol");
     }
 
+    /** Case non carrossable (voiture) : interdite, sauf tout près du départ ou de l'arrivée. */
+    private static final int OFF = -1;
+    /** Distance (en cases) autour du départ et de l'arrivée où la voiture peut quitter la route. */
+    private static final int REACH = 12;
+
     /** Coût d'une case (x, z) et sa hauteur. */
     private static int[] cell(Level lv, int x, int z) {
-        if (!lv.hasChunk(x >> 4, z >> 4)) return new int[]{6, Integer.MIN_VALUE};
+        if (!lv.hasChunk(x >> 4, z >> 4)) return new int[]{car ? OFF : 6, Integer.MIN_VALUE};
         int y = lv.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
         BlockState s = lv.getBlockState(new BlockPos(x, y, z));
-        if (!s.getFluidState().isEmpty()) return new int[]{car ? 300 : 15, y};
-        String id = id(s);
-        int c;
-        if (car) {
-            // Voiture : uniquement la route FlenixRoads et les chemins de terre. Le reste n'est franchi
-            // qu'en dernier recours (pour quitter le point de départ ou atteindre l'arrivée).
-            if (id.equals(CAR_ROAD)) c = 1;
-            else if (id.equals(PATH)) c = 2;
-            else c = 200;
-        } else {
-            // À pied : blocs FlenixRoads et chemins d'abord, puis l'herbe et la terre.
-            c = id.startsWith("flenixroads:") || id.equals(PATH) ? 1 : grassOrDirt(id) ? 3 : 8;
+        if (!car) {
+            // À pied : le plus court, quel que soit le bloc (l'eau ralentit).
+            return new int[]{s.getFluidState().isEmpty() ? 1 : 4, y};
         }
-        return new int[]{c, y};
+        // Voiture : uniquement la route FlenixRoads et les chemins de terre. La case couvre 2×2 blocs,
+        // pour ne pas rater un chemin d'un seul bloc de large.
+        int best = OFF;
+        BlockPos.MutableBlockPos mp = new BlockPos.MutableBlockPos();
+        for (int dx = 0; dx < STEP; dx++)
+            for (int dz = 0; dz < STEP; dz++) {
+                int bx = x + dx, bz = z + dz;
+                mp.set(bx, lv.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, bx, bz) - 1, bz);
+                String id = id(lv.getBlockState(mp));
+                if (id.equals(CAR_ROAD)) return new int[]{1, mp.getY()};
+                if (id.equals(PATH)) best = 2;
+            }
+        return new int[]{best, y};
     }
 
     /** Cherche s'il y a au moins un bloc de route dans le rectangle (échantillonné tous les 3 blocs). */
@@ -123,7 +131,7 @@ public final class Gps {
         }
         int minX = Math.min(sx, tx) - 64, minZ = Math.min(sz, tz) - 64;
         int gw = (Math.abs(tx - sx) + 128) / STEP + 1, gh = (Math.abs(tz - sz) + 128) / STEP + 1;
-        roadsHere = car && anyRoad(lv, minX, minZ, minX + gw * STEP, minZ + gh * STEP);
+        roadsHere = false;
         int start = idx((sx - minX) / STEP, (sz - minZ) / STEP, gw), goal = idx((tx - minX) / STEP, (tz - minZ) / STEP, gw);
         int n = gw * gh;
         float[] g = new float[n];
@@ -161,7 +169,16 @@ public final class Gps {
                 int ni = idx(nx, nz, gw);
                 if (closed[ni]) continue;
                 int nh = height(lv, ni, gw, minX, minZ, known, cost, hgt);
-                float step = (d[0] != 0 && d[1] != 0 ? 1.414f : 1f) * cost[ni];
+                int c = cost[ni];
+                if (c == OFF) {
+                    // Hors route : seulement pour rejoindre la route depuis le départ ou atteindre l'arrivée.
+                    int sxc = start % gw, szc = start / gw;
+                    boolean near = Math.max(Math.abs(nx - sxc), Math.abs(nz - szc)) <= REACH
+                            || Math.max(Math.abs(nx - gx), Math.abs(nz - gz)) <= REACH;
+                    if (!near) continue;
+                    c = 40;
+                }
+                float step = (d[0] != 0 && d[1] != 0 ? 1.414f : 1f) * c;
                 if (curH != Integer.MIN_VALUE && nh != Integer.MIN_VALUE) {
                     int dy = Math.abs(nh - curH);
                     if (dy > STEP + 1) step += car ? 60 : 15 * dy; // falaise / mur

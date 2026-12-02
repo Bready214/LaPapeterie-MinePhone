@@ -376,7 +376,7 @@ public class GpsApp extends App {
             Ui.scaled(g, Ui.clip(font, txt, (int) ((w - 80) / 0.75f)), x + 38, top + 26, 0.75f, 0xFFD8F5E6, false);
         }
         // Carte du bas : durée, distance, arrivée
-        int ch = 44, cy = y + h - ch - 6;
+        int ch = 62, cy = y + h - ch - 6;
         Ui.roundRect(g, x + 6, cy, w - 12, ch, 12, Ui.dark() ? 0xF02C2C2E : 0xF8FFFFFF);
         int rem = Gps.remaining();
         int fg = Ui.dark() ? 0xFFFFFFFF : 0xFF111111;
@@ -385,19 +385,19 @@ public class GpsApp extends App {
         Ui.scaled(g, (Gps.car ? "Voiture" : "À pied") + (com.minephone.client.XaeroBridge.present() ? " · point ajouté sur Xaero" : ""),
                 x + 14, cy + 32, 0.6f, 0xFF8E8E93, false);
         // Boutons : voix, modifier, arrêter
-        int bx = x + w - 74;
-        Ui.circle(g, bx - 14, cy + 22, 9, Ui.dark() ? 0xFF3A3A3C : 0xFFE5E5EA);
-        Ui.centered(g, "⇪", bx - 14, cy + 18, fg);
-        os.hit(bx - 23, cy + 13, 18, 18, () -> share = true);
-        Ui.circle(g, bx + 8, cy + 22, 9, Ui.dark() ? 0xFF3A3A3C : 0xFFE5E5EA);
-        Ui.centered(g, Gps.voice ? "♪" : "✕", bx + 8, cy + 18, fg);
-        os.hit(bx - 1, cy + 13, 18, 18, () -> Gps.voice = !Gps.voice);
-        Ui.circle(g, bx + 30, cy + 22, 9, Ui.dark() ? 0xFF3A3A3C : 0xFFE5E5EA);
-        Ui.centered(g, "⌕", bx + 30, cy + 18, fg);
-        os.hit(bx + 21, cy + 13, 18, 18, () -> search = true);
-        Ui.roundRect(g, bx + 42, cy + 14, 26, 16, 8, 0xFFEA4335);
-        Ui.centered(g, "Fin", bx + 55, cy + 18, 0xFFFFFFFF);
-        os.hit(bx + 42, cy + 14, 26, 16, () -> {
+        int bx = x + w - 74, by = cy + 28;
+        Ui.circle(g, bx - 14, by + 22, 9, Ui.dark() ? 0xFF3A3A3C : 0xFFE5E5EA);
+        Ui.centered(g, "⇪", bx - 14, by + 18, fg);
+        os.hit(bx - 23, by + 13, 18, 18, () -> share = true);
+        Ui.circle(g, bx + 8, by + 22, 9, Ui.dark() ? 0xFF3A3A3C : 0xFFE5E5EA);
+        Ui.centered(g, Gps.voice ? "♪" : "✕", bx + 8, by + 18, fg);
+        os.hit(bx - 1, by + 13, 18, 18, () -> Gps.voice = !Gps.voice);
+        Ui.circle(g, bx + 30, by + 22, 9, Ui.dark() ? 0xFF3A3A3C : 0xFFE5E5EA);
+        Ui.centered(g, "⌕", bx + 30, by + 18, fg);
+        os.hit(bx + 21, by + 13, 18, 18, () -> search = true);
+        Ui.roundRect(g, bx + 42, by + 14, 26, 16, 8, 0xFFEA4335);
+        Ui.centered(g, "Fin", bx + 55, by + 18, 0xFFFFFFFF);
+        os.hit(bx + 42, by + 14, 26, 16, () -> {
             Gps.stop();
             search = true;
         });
