@@ -13,3 +13,6 @@ eclipse/
 run/
 *.log
 libs/
+
+testmods/
+testmods_off/

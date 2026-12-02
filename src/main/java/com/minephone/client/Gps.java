@@ -49,22 +49,50 @@ public final class Gps {
 
     // ------------------------------------------------------------ calcul
 
-    private static boolean road(BlockState s) {
-        String id = net.minecraftforge.registries.ForgeRegistries.BLOCKS.getKey(s.getBlock()).toString();
-        return id.contains("road") || id.contains("asphalt") || id.contains("concrete") || id.contains("path")
-                || id.contains("gravel") || id.contains("andesite") || id.contains("stone_brick") || id.contains("tarmac")
-                || id.contains("flenix") || id.contains("slab") && id.contains("stone");
+    /** Route pour les voitures : la chaussée FlenixRoads. */
+    private static final String CAR_ROAD = "flenixroads:road_block_fine";
+    /** Vrai si au moins une route existe dans la zone du calcul (sinon on se rabat sur l'herbe et la terre). */
+    private static boolean roadsHere;
+
+    private static String id(BlockState s) {
+        return net.minecraftforge.registries.ForgeRegistries.BLOCKS.getKey(s.getBlock()).toString();
     }
 
-    /** Coût d'une case (x, z) et sa hauteur ; coût < 0 = infranchissable. */
+    private static boolean grassOrDirt(String id) {
+        return id.equals("minecraft:grass_block") || id.equals("minecraft:dirt") || id.equals("minecraft:coarse_dirt")
+                || id.equals("minecraft:rooted_dirt") || id.equals("minecraft:dirt_path") || id.equals("minecraft:podzol");
+    }
+
+    /** Coût d'une case (x, z) et sa hauteur. */
     private static int[] cell(Level lv, int x, int z) {
-        if (!lv.hasChunk(x >> 4, z >> 4)) return new int[]{car ? 3 : 3, Integer.MIN_VALUE};
+        if (!lv.hasChunk(x >> 4, z >> 4)) return new int[]{6, Integer.MIN_VALUE};
         int y = lv.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
-        BlockPos p = new BlockPos(x, y, z);
-        BlockState s = lv.getBlockState(p);
-        if (!s.getFluidState().isEmpty()) return new int[]{car ? 40 : 12, y};
-        if (road(s)) return new int[]{1, y};
-        return new int[]{car ? 5 : 2, y};
+        BlockState s = lv.getBlockState(new BlockPos(x, y, z));
+        if (!s.getFluidState().isEmpty()) return new int[]{car ? 60 : 15, y};
+        String id = id(s);
+        int c;
+        if (car) {
+            // Voiture : la route FlenixRoads d'abord ; s'il n'y en a aucune, l'herbe et la terre.
+            if (id.equals(CAR_ROAD)) c = 1;
+            else if (grassOrDirt(id)) c = roadsHere ? 12 : 1;
+            else c = roadsHere ? 20 : 6;
+        } else {
+            // À pied : tous les blocs FlenixRoads (trottoirs, passages…), l'herbe et la terre.
+            c = id.startsWith("flenixroads:") || grassOrDirt(id) ? 1 : 4;
+        }
+        return new int[]{c, y};
+    }
+
+    /** Cherche s'il y a au moins un bloc de route dans le rectangle (échantillonné tous les 3 blocs). */
+    private static boolean anyRoad(Level lv, int x0, int z0, int x1, int z1) {
+        BlockPos.MutableBlockPos mp = new BlockPos.MutableBlockPos();
+        for (int x = x0; x <= x1; x += 3)
+            for (int z = z0; z <= z1; z += 3) {
+                if (!lv.hasChunk(x >> 4, z >> 4)) continue;
+                mp.set(x, lv.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1, z);
+                if (id(lv.getBlockState(mp)).equals(CAR_ROAD)) return true;
+            }
+        return false;
     }
 
     public static void plan() {
@@ -84,6 +112,7 @@ public final class Gps {
         }
         int minX = Math.min(sx, tx) - 64, minZ = Math.min(sz, tz) - 64;
         int gw = (Math.abs(tx - sx) + 128) / STEP + 1, gh = (Math.abs(tz - sz) + 128) / STEP + 1;
+        roadsHere = car && anyRoad(lv, minX, minZ, minX + gw * STEP, minZ + gh * STEP);
         int start = idx((sx - minX) / STEP, (sz - minZ) / STEP, gw), goal = idx((tx - minX) / STEP, (tz - minZ) / STEP, gw);
         int n = gw * gh;
         float[] g = new float[n];

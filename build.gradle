@@ -115,7 +115,7 @@ sourceSets.main.resources { srcDir 'src/generated/resources' }
 
 repositories {
     // Jars locaux de test (Économie, Véhicules, Immersive Vehicles) : jamais inclus dans le jar.
-    flatDir { dirs 'libs' }
+    flatDir { dirs 'libs', 'testmods' }
     maven {
         name = 'Modrinth'
         url = 'https://api.modrinth.com/maven'
@@ -132,6 +132,12 @@ dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
     // MCEF (navigateur Chromium) - Forge 1.20.1, version 2.1.6
     implementation fg.deobf("maven.modrinth:mcef:x91l6OKB")
+    // Instance de test complète : tous les mods du modpack client copiés dans testmods/ (jamais publiés).
+    if (file('testmods').exists()) {
+        fileTree('testmods').matching { include '*-0.jar' }.each { f ->
+            runtimeOnly fg.deobf("testmods:${f.name - '-0.jar'}:0")
+        }
+    }
     // Pour tester avec les mods de La Papeterie (si les jars sont dans libs/) : à l'exécution seulement.
     if (file("libs/persomanager-1.1.0.jar").exists()) runtimeOnly fg.deobf("local:persomanager:1.1.0")
     if (file("libs/lapapeterie_economie-1.0.0.jar").exists()) runtimeOnly fg.deobf("local:lapapeterie_economie:1.0.0")
