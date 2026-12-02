@@ -67,6 +67,8 @@ public final class Banners {
                 g.drawString(font, l1, 30, 34, 0xFFFFFFFF, false);
                 g.drawString(font, l2, 30, 45, 0xFFD8F5E6, false);
             }
+            int ms = Math.min(110, h / 3);
+            com.minephone.client.gui.apps.GpsApp.renderMini(g, 8, h - ms - 8, ms);
         }
         Banner b = QUEUE.peekFirst();
         if (b == null) return;

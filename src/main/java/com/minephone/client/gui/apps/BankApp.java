@@ -204,8 +204,8 @@ public class BankApp extends App {
         cy += 42;
         // Opérations récentes
         Ui.text(g, "§lOpérations récentes", x + 10, cy, Ui.fg());
-        Ui.text(g, "Tout voir", x + w - 10 - font.width("Tout voir"), cy, TEAL);
-        os.hit(x + w - 50, cy - 2, 44, 12, () -> {
+        Ui.text(g, "›", x + w - 14, cy, TEAL);
+        os.hit(x + 8, cy - 2, w - 16, 12, () -> {
             page = "history";
             scroll = 0;
         });

@@ -184,9 +184,15 @@ public class GpsApp extends App {
         fname.render(os, g, cx + 8, cy + 48, cw - 16, 16, field);
         // Mode et voix
         int by = cy + 70;
-        pill(g, "Voiture", cx + 8, by, Gps.car, () -> Gps.car = true);
-        pill(g, "À pied", cx + 56, by, !Gps.car, () -> Gps.car = false);
-        pill(g, Gps.voice ? "♪ Voix" : "✕ Muet", cx + cw - 52, by, Gps.voice, () -> Gps.voice = !Gps.voice);
+        int px = cx + 8;
+        px = pill(g, "Voiture", px, by, Gps.car, () -> Gps.car = true) + 4;
+        px = pill(g, "À pied", px, by, !Gps.car, () -> Gps.car = false) + 4;
+        String vl = Gps.voice ? "♪ Voix" : "✕ Muet";
+        if (px + font.width(vl) + 10 > cx + cw - 6) {
+            px = cx + 8;
+            by += 16;
+        }
+        pill(g, vl, px, by, Gps.voice, () -> Gps.voice = !Gps.voice);
         if (!error.isEmpty()) Ui.scaled(g, error, cx + 8, by + 18, 0.7f, Ui.RED, false);
         Ui.roundRect(g, cx + 8, cy + ch - 22, cw - 16, 16, 8, 0xFF1A73E8);
         Ui.centered(g, "§lItinéraire", cx + cw / 2, cy + ch - 18, 0xFFFFFFFF);
@@ -197,11 +203,43 @@ public class GpsApp extends App {
         }
     }
 
-    private void pill(GuiGraphics g, String label, int px, int py, boolean on, Runnable r) {
+    private int pill(GuiGraphics g, String label, int px, int py, boolean on, Runnable r) {
         int pw = font.width(label) + 10;
         Ui.roundRect(g, px, py, pw, 13, 6, on ? 0xFF1A73E8 : (Ui.dark() ? 0xFF3A3A3C : 0xFFE5E5EA));
         g.drawString(font, label, px + 5, py + 3, on ? 0xFFFFFFFF : (Ui.dark() ? 0xFFFFFFFF : 0xFF111111), false);
         os.hit(px, py, pw, 13, r);
+        return px + pw;
+    }
+
+    /** Mini-carte du trajet en bas à gauche de l'écran de jeu (téléphone rangé). */
+    public static void renderMini(GuiGraphics g, int x, int y, int s) {
+        var mc = Minecraft.getInstance();
+        if (mc.player == null) return;
+        updateMap();
+        if (texId == null) return;
+        Ui.roundRect(g, x - 3, y - 3, s + 6, s + 6, 8, 0xE0101012);
+        g.enableScissor(x, y, x + s, y + s);
+        double px = mc.player.getX(), pz = mc.player.getZ();
+        float u0 = (float) (px - centerX + SIZE / 2.0 - s / 2.0), v0 = (float) (pz - centerZ + SIZE / 2.0 - s / 2.0);
+        g.blit(texId, x, y, s, s, u0, v0, s, s, SIZE, SIZE);
+        int cx = x + s / 2, cy = y + s / 2;
+        for (int i = Math.max(0, Gps.nearest); i < Gps.ROUTE.size(); i++) {
+            int[] p = Gps.ROUTE.get(i);
+            int sx = cx + (int) (p[0] + 0.5 - px), sy = cy + (int) (p[1] + 0.5 - pz);
+            if (sx < x - 2 || sx > x + s + 2 || sy < y - 2 || sy > y + s + 2) continue;
+            g.fill(sx - 1, sy - 1, sx + 2, sy + 2, 0xFF1A73E8);
+        }
+        int dx = Math.max(x + 4, Math.min(x + s - 4, cx + (int) (Gps.destX - px))), dz = Math.max(y + 4, Math.min(y + s - 4, cy + (int) (Gps.destZ - pz)));
+        Ui.circle(g, dx, dz, 3, 0xFFEA4335);
+        g.pose().pushPose();
+        g.pose().translate(cx, cy, 0);
+        g.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees(mc.player.getYRot() + 180));
+        Ui.circle(g, 0, 0, 4, 0xFFFFFFFF);
+        Ui.circle(g, 0, 0, 3, 0xFF1A73E8);
+        g.fill(-1, -7, 1, -3, 0xFF1A73E8);
+        g.pose().popPose();
+        g.disableScissor();
+        g.drawString(mc.font, "N", x + s - 8, y + 2, 0xFFEA4335, true);
     }
 
     private void go() {
