@@ -14,13 +14,16 @@ import java.util.*;
  */
 public final class Gps {
     public static boolean active, voice = true, car = true;
-    public static int destX, destZ;
+    public static int destX, destY = 64, destZ;
     public static String destName = "";
     /** Points de l'itinéraire (x, z), du départ vers la destination. */
     public static final List<int[]> ROUTE = new ArrayList<>();
     /** Manœuvres : index dans ROUTE, type (-1 gauche, 1 droite, 0 tout droit, 2 arrivée). */
     public static final List<int[]> TURNS = new ArrayList<>();
     public static int nearest;
+    /** Adresses partagées (configurées sur l'ordinateur, appli Gestion GPS). */
+    public static final List<net.minecraft.nbt.CompoundTag> PLACES = new ArrayList<>();
+    public static boolean admin;
     private static long lastPlan, lastSpoken;
     private static String spokenKey = "";
     private static int straightRest; // distance à vol d'oiseau au-delà de la zone calculée
@@ -30,13 +33,19 @@ public final class Gps {
     private Gps() {}
 
     public static void start(int x, int z, String name) {
+        var p = Minecraft.getInstance().player;
+        start(x, p == null ? 64 : p.getBlockY(), z, name);
+    }
+
+    public static void start(int x, int y, int z, String name) {
+        destY = y;
         destX = x;
         destZ = z;
         destName = name == null || name.isBlank() ? x + ", " + z : name;
         active = true;
         spokenKey = "";
         plan();
-        XaeroBridge.setDestination(destX, destZ, destName);
+        XaeroBridge.setDestination(destX, destY, destZ, destName);
         say("Itinéraire calculé. " + distanceText(remaining()) + ", environ " + durationText(remaining()) + ".");
     }
 

@@ -188,6 +188,7 @@ public class ComputerScreen extends Screen {
             case "bank" -> open(new BrowserWin("creditcraft.fr"));
             case "gov" -> open(new BrowserWin("info.gouv.fr"));
             case "photos" -> open(new PhotosWin());
+            case "gps" -> open(new GpsAdminWin());
             case "network" -> {
                 SettingsWin s = new SettingsWin();
                 s.page = "network";
@@ -505,9 +506,9 @@ public class ComputerScreen extends Screen {
             Pc.outline(g, mxs, mys, mw, mh, sep());
             Pc.text(g, "Épinglé", mxs + 14, mys + 12, fg());
             String[][] apps = {{"browser", "Navigateur"}, {"settings", "Paramètres"}, {"notepad", "Bloc-notes"},
-                    {"photos", "Photos"}, {"bank", "CréditCraft"}};
+                    {"photos", "Photos"}, {"bank", "CréditCraft"}, {"gps", "Gestion GPS"}};
             for (int i = 0; i < apps.length; i++) {
-                int ax = mxs + 14 + (i % 5) * ((mw - 28) / 5), ay = mys + 28;
+                int ax = mxs + 14 + (i % 5) * ((mw - 28) / 5), ay = mys + 28 + (i / 5) * 40;
                 Pc.icon(g, apps[i][0], ax + 10, ay, 18);
                 Pc.scaled(g, Pc.clip(apps[i][1], 60), ax + 2, ay + 22, 0.7f, fg());
                 String id = apps[i][0];

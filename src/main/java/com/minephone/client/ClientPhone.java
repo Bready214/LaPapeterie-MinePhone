@@ -340,6 +340,11 @@ public final class ClientPhone {
             }
             case "eco" -> ClientEco.update(t);
             case "wx_zones" -> ClientWeather.receive(t);
+            case "gps_places" -> {
+                Gps.PLACES.clear();
+                for (Tag x : t.getList("places", Tag.TAG_COMPOUND)) Gps.PLACES.add((CompoundTag) x);
+                Gps.admin = t.getBoolean("admin");
+            }
             case "eco_msg" -> ClientEco.message(t.getString("app").isEmpty() ? "bank" : t.getString("app"), t.getString("text"));
             case "biz" -> ClientBiz.update(t);
             case "biz_msg" -> ClientBiz.message(t.getString("text"));

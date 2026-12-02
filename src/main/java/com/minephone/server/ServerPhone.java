@@ -162,6 +162,10 @@ public final class ServerPhone {
         String a = t.getString("a");
         MinecraftServer server = p.server;
         PhoneData data = PhoneData.get(server);
+        if (a.startsWith("gps_")) {
+            ServerGps.handle(p, t);
+            return;
+        }
         if (a.startsWith("wx_")) {
             ServerWeather.handle(p, t);
             return;

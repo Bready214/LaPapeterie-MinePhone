@@ -22,13 +22,11 @@ public final class XaeroBridge {
         return world.getClass().getMethod("getCurrentWaypointSet").invoke(world);
     }
 
-    public static void setDestination(int x, int z, String name) {
+    public static void setDestination(int x, int y, int z, String name) {
         clear();
         try {
             Object s = currentSet();
             if (s == null) return;
-            var mc = net.minecraft.client.Minecraft.getInstance();
-            int y = mc.player == null ? 64 : mc.player.getBlockY();
             Class<?> wp = Class.forName("xaero.common.minimap.waypoints.Waypoint");
             Object w = wp.getConstructor(int.class, int.class, int.class, String.class, String.class, int.class)
                     .newInstance(x, y, z, "GPS : " + name, "G", 9);
@@ -52,6 +50,23 @@ public final class XaeroBridge {
         } catch (Throwable ignored) {}
         waypoint = null;
         set = null;
+    }
+
+    /** Balises du monde actuel dans Xaero's Minimap : {nom, x, y, z}. Vide sans Xaero. */
+    public static java.util.List<Object[]> waypoints() {
+        java.util.List<Object[]> out = new java.util.ArrayList<>();
+        try {
+            Object s = currentSet();
+            if (s == null) return out;
+            for (Object w : (Iterable<?>) s.getClass().getMethod("getWaypoints").invoke(s)) {
+                if (w == waypoint) continue;
+                Class<?> c = w.getClass();
+                if ((boolean) c.getMethod("isTemporary").invoke(w) && String.valueOf(c.getMethod("getName").invoke(w)).startsWith("GPS : ")) continue;
+                out.add(new Object[]{String.valueOf(c.getMethod("getLocalizedName").invoke(w)), c.getMethod("getX").invoke(w),
+                        c.getMethod("getY").invoke(w), c.getMethod("getZ").invoke(w), c.getMethod("getColor").invoke(w)});
+            }
+        } catch (Throwable ignored) {}
+        return out;
     }
 
     public static boolean present() {

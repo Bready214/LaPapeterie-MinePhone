@@ -136,6 +136,7 @@ public class MinePhone {
             if (e.getEntity() instanceof net.minecraft.server.level.ServerPlayer p) {
                 com.minephone.server.ServerPermit.refreshCards(p);
                 com.minephone.server.ServerWeather.send(p);
+                com.minephone.server.ServerGps.send(p);
                 com.minephone.compat.Names.of(p); // mémorise le nom RP pour l'affichage hors ligne
             }
         });
