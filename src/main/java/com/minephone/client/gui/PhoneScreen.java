@@ -490,7 +490,6 @@ public class PhoneScreen extends Screen {
         List<LockNotif> out = new ArrayList<>();
         CompoundTag dis = ClientPhone.settings().getCompound("ndis");
         String me = ClientPhone.number;
-        if (me.isEmpty()) return out;
         long seenFallback = ClientPhone.settings().getLong("seenMsgs");
         for (CompoundTag m : ClientPhone.msgs) {
             String f = m.getString("f");
@@ -506,8 +505,9 @@ public class PhoneScreen extends Screen {
             };
             out.add(new LockNotif(key, "messages", "conv:" + f, ClientPhone.name(f), txt, m.getLong("ts")));
         }
+        String sk = ClientPhone.snapKey;
         for (CompoundTag s : ClientPhone.snaps) {
-            if (!s.getString("t").equals(me) || s.getString("f").equals(me) || s.getBoolean("o")) continue;
+            if (sk.isEmpty() || !s.getString("t").equals(sk) || s.getString("f").equals(sk) || s.getBoolean("o")) continue;
             String key = "s" + s.getLong("id");
             if (dis.getBoolean(key)) continue;
             boolean text = s.getString("ty").equals("text");
@@ -627,63 +627,129 @@ public class PhoneScreen extends Screen {
         }
     }
 
+    // ---------- Écran d'accueil : pages, glisser-déposer ----------
+
+    private int homePage, homeSlide;
+    private boolean homePressed, homeMoved;
+    private double hpX, hpY, dragMx, dragMy;
+    private long hpAt, edgeAt;
+    private String pressApp, dragApp;
+    private int homeDockY, homeGridTop0, homeGridTopN, homeRowH, homeRows0, homeRowsN;
+    private final List<int[]> homeIconRects = new ArrayList<>();
+    private final List<String> homeIconIds = new ArrayList<>();
+
+    /** Disposition des icônes (cases vides = ""), dans les réglages du téléphone. */
+    private static List<String> homeLayout() {
+        List<String> valid = new ArrayList<>(ClientPhone.apps());
+        valid.removeAll(DOCK);
+        List<String> lay = new ArrayList<>();
+        for (net.minecraft.nbt.Tag t : ClientPhone.settings().getList("homeLayout", net.minecraft.nbt.Tag.TAG_STRING)) {
+            String id = t.getAsString();
+            lay.add(valid.contains(id) && !lay.contains(id) ? id : "");
+        }
+        for (String id : valid) {
+            if (lay.contains(id)) continue;
+            int free = -1;
+            // première case vide après la dernière icône placée par l'ordre d'installation
+            for (int i = 0; i < lay.size(); i++) if (lay.get(i).isEmpty()) {
+                free = i;
+                break;
+            }
+            if (free >= 0) lay.set(free, id);
+            else lay.add(id);
+        }
+        while (!lay.isEmpty() && lay.get(lay.size() - 1).isEmpty()) lay.remove(lay.size() - 1);
+        return lay;
+    }
+
+    private static void saveLayout(List<String> lay) {
+        net.minecraft.nbt.ListTag l = new net.minecraft.nbt.ListTag();
+        for (String id : lay) l.add(net.minecraft.nbt.StringTag.valueOf(id));
+        ClientPhone.settings().put("homeLayout", l);
+        ClientPhone.saveSettings();
+    }
+
+    private int pageCap(int p) {
+        return (p == 0 ? homeRows0 : homeRowsN) * 4;
+    }
+
+    private int pageBase(int p) {
+        return p == 0 ? 0 : pageCap(0) + (p - 1) * pageCap(1);
+    }
+
+    private int pageCount(List<String> lay) {
+        int last = -1;
+        for (int i = 0; i < lay.size(); i++) if (!lay.get(i).isEmpty()) last = i;
+        int pages = 1;
+        while (pageBase(pages) <= last) pages++;
+        return editing ? pages + 1 : pages;
+    }
+
     private void renderHome(GuiGraphics g) {
         Ui.wallpaper(g, sx, sy, sw, sh);
         int icon = Math.max(18, sw * 16 / 100);
         int cellW = sw / 4;
-        // Widget météo / horloge
         int wy = sy + App.TOP + 6, wh = icon + 18;
-        Ui.roundRect(g, sx + 8, wy, sw - 16, wh, 12, 0x80202025);
-        var mc = minecraft;
-        String biome = "";
-        String weather = "Ensoleillé";
-        int temp = 18;
-        if (mc.level != null && mc.player != null) {
-            var b = mc.level.getBiome(mc.player.blockPosition());
-            biome = b.unwrapKey().map(k -> k.location().getPath().replace('_', ' ')).orElse("");
-            float t = b.value().getBaseTemperature();
-            temp = Math.round(t * 20 - 2);
-            weather = mc.level.isThundering() ? "Orageux" : mc.level.isRaining() ? (t < 0.15f ? "Neige" : "Pluie") : (mc.level.isNight() ? "Nuit claire" : "Ensoleillé");
+        int dh = icon + 14, dy = sy + sh - dh - 10;
+        boolean media = com.minephone.client.BackgroundMedia.playing();
+        int gridBottom = dy - (media ? 34 : 4) - 10;
+        homeRowH = icon + 16;
+        homeGridTop0 = wy + wh + 10;
+        homeGridTopN = sy + App.TOP + 8;
+        homeRows0 = Math.max(1, (gridBottom - homeGridTop0) / homeRowH);
+        homeRowsN = Math.max(1, (gridBottom - homeGridTopN) / homeRowH);
+        homeDockY = dy;
+        List<String> lay = homeLayout();
+        int pages = pageCount(lay);
+        homePage = Math.max(0, Math.min(homePage, pages - 1));
+        long now = System.currentTimeMillis();
+        // Appui long : mode édition (et on attrape l'icône sous le doigt)
+        if (homePressed && !homeMoved && now - hpAt > 550) {
+            editing = true;
+            homeMoved = true;
+            if (pressApp != null && !Apps.ALL.get(pressApp).system()) {
+                dragApp = pressApp;
+                dragMx = hpX;
+                dragMy = hpY;
+            }
+            playClick();
         }
-        Ui.scaled(g, temp + "°", sx + 16, wy + 6, 2f, 0xFFFFFFFF, false);
-        g.drawString(font, Ui.clip(font, weather, sw / 2 - 20), sx + 16, wy + 26, 0xFFFFFFFF, false);
-        g.drawString(font, Ui.clip(font, biome.isEmpty() ? "" : Character.toUpperCase(biome.charAt(0)) + biome.substring(1), sw / 2 - 20),
-                sx + 16, wy + 36, 0xFFC8C8D0, false);
-        String day = "Jour " + (mc.level == null ? 1 : mc.level.getDayTime() / 24000 + 1);
-        g.drawString(font, day, sx + sw - 16 - font.width(day), wy + 8, 0xFFFFFFFF, false);
-        String gt = Ui.gameTime();
-        g.drawString(font, "⌚ " + gt, sx + sw - 16 - font.width("⌚ " + gt), wy + 20, 0xFFC8C8D0, false);
-        hit(sx + 8, wy, sw - 16, wh, () -> {
-            if (ClientPhone.apps().contains("meteo")) launch("meteo", "");
-        });
-
-        // Grille d'applications
-        List<String> apps = new ArrayList<>(ClientPhone.apps());
-        apps.removeAll(DOCK);
-        int gy = wy + wh + 10;
-        int rowH = icon + 16;
-        for (int i = 0; i < apps.size(); i++) {
-            String id = apps.get(i);
-            int cx = sx + (i % 4) * cellW + (cellW - icon) / 2;
-            int cy = gy + (i / 4) * rowH;
-            if (cy + icon > sy + sh - icon - 20) break;
-            int jig = editing && !Apps.ALL.get(id).system() ? (int) (Math.sin(ticks * 1.3 + i) * 1.2) : 0;
-            Apps.drawIcon(g, id, cx + jig, cy, icon);
-            String label = Apps.name(id);
-            Ui.scaled(g, Ui.clip(font, label, (int) (cellW / 0.7f) - 2), cx + icon / 2f, cy + icon + 3, 0.7f, 0xFFFFFFFF, true);
-            badge(g, id, cx + icon, cy);
-            if (editing && !Apps.ALL.get(id).system()) {
-                Ui.circle(g, cx + 2, cy + 2, 5, 0xFF8E8E93);
-                g.drawString(font, "-", cx, cy - 2, 0xFFFFFFFF, false);
-                hit(cx - 4, cy - 4, 12, 12, () -> {
-                    List<String> l = new ArrayList<>(ClientPhone.apps());
-                    l.remove(id);
-                    ClientPhone.setApps(l);
-                });
-            } else hit(cx, cy, icon, icon, () -> {
-                if (editing) editing = false;
-                else launch(id, "");
-            });
+        // Icône tenue contre un bord : on change de page
+        if (dragApp != null) {
+            boolean left = dragMx < sx + 10 && homePage > 0, right = dragMx > sx + sw - 10 && homePage < pages - 1;
+            if (left || right) {
+                if (edgeAt == 0) edgeAt = now;
+                else if (now - edgeAt > 650) {
+                    homePage += left ? -1 : 1;
+                    edgeAt = 0;
+                }
+            } else edgeAt = 0;
+        }
+        homeIconRects.clear();
+        homeIconIds.clear();
+        pushClip(g, sx, sy, sx + sw, sy + sh);
+        for (int p = homePage - 1; p <= homePage + 1; p++) {
+            if (p < 0 || p >= pages) continue;
+            int ox = (p - homePage) * sw + homeSlide;
+            if (Math.abs(ox) >= sw) continue;
+            g.pose().pushPose();
+            g.pose().translate(ox, 0, 0);
+            renderHomePage(g, p, lay, icon, cellW, wy, wh, p == homePage && homeSlide == 0);
+            g.pose().popPose();
+        }
+        popClip(g);
+        // Points de pagination
+        if (pages > 1) {
+            int py = gridBottom + 6, tot = pages * 8;
+            for (int i = 0; i < pages; i++)
+                Ui.circle(g, sx + sw / 2 - tot / 2 + i * 8 + 4, py, 2, i == homePage ? 0xFFFFFFFF : 0x70FFFFFF);
+        }
+        // Icône en cours de déplacement
+        if (dragApp != null) {
+            g.pose().pushPose();
+            g.pose().translate(0, 0, 50);
+            Apps.drawIcon(g, dragApp, (int) dragMx - icon / 2 - 2, (int) dragMy - icon / 2 - 2, icon + 4);
+            g.pose().popPose();
         }
         if (editing) {
             Ui.roundRect(g, sx + sw - 46, sy + App.TOP + 1, 40, 12, 6, 0xC0FFFFFF);
@@ -691,7 +757,6 @@ public class PhoneScreen extends Screen {
             hit(sx + sw - 46, sy + App.TOP, 40, 14, () -> editing = false);
         }
         // Dock
-        int dh = icon + 14, dy = sy + sh - dh - 10;
         // Lecteur « En cours de lecture » (musique en arrière-plan)
         if (com.minephone.client.BackgroundMedia.playing()) {
             var entry = com.minephone.client.BackgroundMedia.all().entrySet().iterator().next();
@@ -719,6 +784,94 @@ public class PhoneScreen extends Screen {
             badge(g, id, cx + icon, dy + 7);
             hit(cx, dy + 7, icon, icon, () -> launch(id, ""));
         }
+    }
+
+    private void renderHomePage(GuiGraphics g, int p, List<String> lay, int icon, int cellW, int wy, int wh, boolean active) {
+        if (p == 0) {
+            Ui.roundRect(g, sx + 8, wy, sw - 16, wh, 12, 0x80202025);
+            var mc = minecraft;
+            com.minephone.client.ClientWeather.Info wi = com.minephone.client.ClientWeather.current();
+            Ui.scaled(g, wi.temp() + "°", sx + 16, wy + 6, 2f, 0xFFFFFFFF, false);
+            g.drawString(font, Ui.clip(font, wi.sky(), sw / 2 - 20), sx + 16, wy + 26, 0xFFFFFFFF, false);
+            g.drawString(font, Ui.clip(font, wi.place(), sw / 2 - 20), sx + 16, wy + 36, 0xFFC8C8D0, false);
+            String day = "Jour " + (mc.level == null ? 1 : mc.level.getDayTime() / 24000 + 1);
+            g.drawString(font, day, sx + sw - 16 - font.width(day), wy + 8, 0xFFFFFFFF, false);
+            String gt = Ui.gameTime();
+            g.drawString(font, "⌚ " + gt, sx + sw - 16 - font.width("⌚ " + gt), wy + 20, 0xFFC8C8D0, false);
+            if (active && !editing) hit(sx + 8, wy, sw - 16, wh, () -> {
+                if (ClientPhone.apps().contains("meteo")) launch("meteo", "");
+            });
+        }
+        int gy = p == 0 ? homeGridTop0 : homeGridTopN;
+        int base = pageBase(p), cap = pageCap(p);
+        for (int k = 0; k < cap; k++) {
+            int i = base + k;
+            if (i >= lay.size()) break;
+            String id = lay.get(i);
+            if (id.isEmpty() || id.equals(dragApp)) continue;
+            int cx = sx + (k % 4) * cellW + (cellW - icon) / 2;
+            int cy = gy + (k / 4) * homeRowH;
+            boolean sys = Apps.ALL.get(id).system();
+            int jig = editing && !sys ? (int) (Math.sin(ticks * 1.3 + i) * 1.2) : 0;
+            Apps.drawIcon(g, id, cx + jig, cy, icon);
+            Ui.scaled(g, Ui.clip(font, Apps.name(id), (int) (cellW / 0.7f) - 2), cx + icon / 2f, cy + icon + 3, 0.7f, 0xFFFFFFFF, true);
+            badge(g, id, cx + icon, cy);
+            if (!active) continue;
+            homeIconRects.add(new int[]{cx, cy, icon, icon});
+            homeIconIds.add(id);
+            if (editing && !sys) {
+                Ui.circle(g, cx + 2, cy + 2, 5, 0xFF8E8E93);
+                g.drawString(font, "-", cx, cy - 2, 0xFFFFFFFF, false);
+                hit(cx - 4, cy - 4, 12, 12, () -> {
+                    List<String> l = new ArrayList<>(ClientPhone.apps());
+                    l.remove(id);
+                    ClientPhone.setApps(l);
+                });
+            } else hit(cx, cy, icon, icon, () -> {
+                if (editing) editing = false;
+                else launch(id, "");
+            });
+        }
+    }
+
+    /** Lâcher l'icône déplacée sur la case visée de la page courante. */
+    private void dropApp() {
+        String id = dragApp;
+        dragApp = null;
+        edgeAt = 0;
+        List<String> lay = homeLayout();
+        int cellW = sw / 4;
+        int gy = homePage == 0 ? homeGridTop0 : homeGridTopN;
+        int col = Math.max(0, Math.min(3, (int) ((dragMx - sx) / cellW)));
+        int row = Math.max(0, Math.min((homePage == 0 ? homeRows0 : homeRowsN) - 1, (int) ((dragMy - gy) / homeRowH)));
+        int target = pageBase(homePage) + row * 4 + col;
+        int from = lay.indexOf(id);
+        if (from < 0 || from == target) return;
+        lay.set(from, "");
+        while (lay.size() <= target) lay.add("");
+        if (lay.get(target).isEmpty()) lay.set(target, id);
+        else {
+            // On décale les icônes suivantes jusqu'à la première case libre.
+            lay.add(target, id);
+            for (int i = target + 1; i < lay.size(); i++)
+                if (lay.get(i).isEmpty()) {
+                    lay.remove(i);
+                    break;
+                }
+        }
+        saveLayout(lay);
+    }
+
+    private boolean runHits(double mx, double my) {
+        for (int i = hits.size() - 1; i >= 0; i--) {
+            Hit h = hits.get(i);
+            if (Ui.in(mx, my, h.x(), h.y(), h.w(), h.h())) {
+                focused = null;
+                h.r().run();
+                return true;
+            }
+        }
+        return false;
     }
 
     private void badge(GuiGraphics g, String id, int rx, int ty) {
@@ -766,6 +919,21 @@ public class PhoneScreen extends Screen {
                 }
             }
         }
+        // Écran d'accueil : clic, appui long (édition), glissement de page ou d'icône
+        if (mode.equals("home") && button == 0 && (ClientPhone.callState.isEmpty() || callHidden)
+                && Ui.in(mx, my, sx, sy, sw, sh) && my < homeDockY - 34) {
+            homePressed = true;
+            homeMoved = false;
+            hpX = mx;
+            hpY = my;
+            hpAt = System.currentTimeMillis();
+            pressApp = null;
+            for (int i = 0; i < homeIconRects.size(); i++) {
+                int[] r = homeIconRects.get(i);
+                if (Ui.in(mx, my, r[0], r[1], r[2], r[3])) pressApp = homeIconIds.get(i);
+            }
+            return true;
+        }
         for (DragHit d : dragHits) {
             if (Ui.in(mx, my, d.x(), d.y(), d.w(), d.h())) {
                 dragging = d;
@@ -791,6 +959,17 @@ public class PhoneScreen extends Screen {
             int off = (int) Math.max(-60, Math.min(0, swipeBase + mx - swipeStartX));
             if (Math.abs(mx - swipeStartX) > 3) swipeMoved = true;
             swipe.put(swipeKey, off);
+            return true;
+        }
+        if (homePressed) {
+            if (!homeMoved && (Math.abs(mx - hpX) > 5 || Math.abs(my - hpY) > 5)) {
+                homeMoved = true;
+                if (editing && pressApp != null && !Apps.ALL.get(pressApp).system()) dragApp = pressApp;
+            }
+            if (dragApp != null) {
+                dragMx = mx;
+                dragMy = my;
+            } else if (homeMoved) homeSlide = (int) (mx - hpX);
             return true;
         }
         if (dragging != null) {
@@ -832,6 +1011,16 @@ public class PhoneScreen extends Screen {
             } else {
                 swipe.put(key, off < -20 ? -40 : 0);
             }
+            return true;
+        }
+        if (homePressed) {
+            homePressed = false;
+            if (dragApp != null) dropApp();
+            else if (homeMoved) {
+                if (homeSlide < -sw / 5) homePage++;
+                else if (homeSlide > sw / 5) homePage = Math.max(0, homePage - 1);
+            } else runHits(mx, my);
+            homeSlide = 0;
             return true;
         }
         dragging = null;

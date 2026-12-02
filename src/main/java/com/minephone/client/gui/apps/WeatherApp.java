@@ -17,21 +17,21 @@ public class WeatherApp extends App {
         int bot = storm ? 0xFF12161C : rain ? 0xFF283240 : night ? 0xFF02060F : 0xFF8CC8F5;
         g.fillGradient(x, y, x + w, y + h, top, bot);
         if (level == null || mc.player == null) return;
-        var pos = mc.player.blockPosition();
-        var biome = level.getBiome(pos);
-        String name = biome.unwrapKey().map(k -> k.location().getPath().replace('_', ' ')).orElse("?");
-        name = Character.toUpperCase(name.charAt(0)) + name.substring(1);
-        float t = biome.value().getBaseTemperature();
-        int temp = Math.round(t * 20 - 2 - (night ? 5 : 0) - (rain ? 3 : 0) - Math.max(0, pos.getY() - 90) / 10f);
-        boolean snow = rain && biome.value().coldEnoughToSnow(pos);
+        var wi = com.minephone.client.ClientWeather.current();
+        boolean snow = wi.snow();
+        int temp = wi.temp();
         String cond = storm ? "Orages" : snow ? "Neige" : rain ? "Pluie" : night ? "Dégagé" : "Ensoleillé";
-        Ui.centered(g, "Ma position", x + w / 2, y + TOP + 10, 0xFFFFFFFF);
-        Ui.centered(g, name, x + w / 2, y + TOP + 22, 0xFFE0E8F0);
-        Ui.scaled(g, temp + "°", x + w / 2f + 4, y + TOP + 36, 4f, 0xFFFFFFFF, true);
-        Ui.centered(g, cond, x + w / 2, y + TOP + 76, 0xFFFFFFFF);
-        Ui.centered(g, "H:" + (temp + 4) + "°  B:" + (temp - 6) + "°", x + w / 2, y + TOP + 88, 0xFFE0E8F0);
+        Ui.centered(g, wi.zone() ? "➤ Ma position" : "Ma position", x + w / 2, y + TOP + 6, 0xC0FFFFFF);
+        Ui.scaled(g, Ui.clip(font, wi.place(), (int) ((w - 16) / 1.4f)), x + w / 2f, y + TOP + 16, 1.4f, 0xFFFFFFFF, true);
+        Ui.centered(g, wi.country(), x + w / 2, y + TOP + 30, 0xFFE0E8F0);
+        Ui.scaled(g, temp + "°", x + w / 2f + 4, y + TOP + 42, 3.6f, 0xFFFFFFFF, true);
+        Ui.centered(g, cond, x + w / 2, y + TOP + 78, 0xFFFFFFFF);
+        var zt = wi.zone() ? com.minephone.client.ClientWeather.zoneAt(level.dimension().location().toString(),
+                mc.player.getBlockX(), mc.player.getBlockZ()) : null;
+        int base = zt != null ? zt.getInt("base") : temp;
+        Ui.centered(g, "H:" + (base + 5 - (rain ? 3 : 0)) + "°  B:" + (base - 5 - (rain ? 3 : 0)) + "°", x + w / 2, y + TOP + 90, 0xFFE0E8F0);
         // Prévisions heure par heure (heures du jeu)
-        int cy = y + TOP + 106;
+        int cy = y + TOP + 104;
         Ui.roundRect(g, x + 8, cy, w - 16, 62, 10, 0x40FFFFFF);
         g.drawString(font, "PRÉVISIONS (HEURE DU JEU)", x + 14, cy + 5, 0xC0FFFFFF, false);
         long dt = (level.getDayTime() + 6000) % 24000;
@@ -42,7 +42,9 @@ public class WeatherApp extends App {
             boolean n = hour < 6 || hour >= 19;
             String icon = rain ? (storm ? "⚡" : snow ? "❄" : "☂") : n ? "☾" : "☀";
             Ui.scaled(g, icon, cx, cy + 30, 1.3f, rain ? 0xFFFFFFFF : n ? 0xFFE0E0FF : 0xFFFFD60A, true);
-            Ui.centered(g, (temp - (n ? 4 : 0) + (i % 2)) + "°", cx, cy + 46, 0xFFFFFFFF);
+            int ht = com.minephone.client.ClientWeather.tempAt(base, level.getDayTime() + i * 1000L, rain);
+            if (!wi.zone()) ht = temp + (ht - com.minephone.client.ClientWeather.tempAt(base, level.getDayTime(), rain));
+            Ui.centered(g, ht + "°", cx, cy + 46, 0xFFFFFFFF);
         }
         cy += 70;
         Ui.roundRect(g, x + 8, cy, (w - 24) / 2, 44, 10, 0x40FFFFFF);

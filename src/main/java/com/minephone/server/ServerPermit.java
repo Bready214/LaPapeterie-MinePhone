@@ -45,15 +45,15 @@ public final class ServerPermit {
         PhoneData d = PhoneData.get(p.server);
         CompoundTag id = ServerEco.identity(d, p.getUUID());
         if (id.getString("nom").isEmpty()) {
-            ServerMail.msg(p, "Il faut d'abord une carte d'identité (Info.gouv)");
+            ServerMail.msg(p, "ants", "Il faut d'abord une carte d'identité (Info.gouv)");
             return;
         }
         if (valid(p.server, p.getUUID())) {
-            ServerMail.msg(p, "Tu as déjà un permis valide");
+            ServerMail.msg(p, "ants", "Tu as déjà un permis valide");
             return;
         }
         if (ServerEco.balance(d, p.getUUID()) < PRICE) {
-            ServerMail.msg(p, "Solde insuffisant : le permis coûte " + ServerEco.money(PRICE));
+            ServerMail.msg(p, "ants", "Solde insuffisant : le permis coûte " + ServerEco.money(PRICE));
             return;
         }
         ServerEco.credit(d, p.getUUID(), -PRICE, "ANTS · Permis de conduire");
@@ -75,7 +75,7 @@ public final class ServerPermit {
         giveCard(p, pm);
         ServerMail.toPlayer(p.server, p.getUUID(), "permis@ants.gouv.fr", "Votre permis de conduire",
                 "Votre permis de conduire n° " + pm.getString("numero") + " est délivré avec 12 points.\nBonne route !");
-        ServerMail.msg(p, "Permis délivré (12 points) : la carte t'a été remise");
+        ServerMail.msg(p, "ants", "Permis délivré (12 points) : la carte t'a été remise");
         ServerEco.sync(p);
     }
 

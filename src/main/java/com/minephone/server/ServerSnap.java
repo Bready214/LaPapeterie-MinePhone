@@ -99,8 +99,19 @@ public final class ServerSnap {
         r.put("snapacc", acc);
     }
 
-    private static void refresh(MinecraftServer s, String num) {
-        for (ServerPlayer o : ServerPhone.owners(s, num)) syncSnap(o, num);
+    private static void refresh(MinecraftServer s, String key) {
+        for (ServerPlayer o : ServerApps.online(s, key)) if (key.equals(ServerApps.session(o, "snap"))) syncSnap(o, key);
+    }
+
+    /** Un compte MineChats existe pour cette clé (adresse e-mail). */
+    public static boolean exists(PhoneData d, String key) {
+        return sub(d, "snapUsers").contains(key);
+    }
+
+    /** Envoie une action à tous les joueurs connectés au compte MineChats {@code key}. */
+    public static void sendToKey(MinecraftServer s, String key, String action, CompoundTag t) {
+        for (ServerPlayer o : s.getPlayerList().getPlayers())
+            if (key.equals(ServerApps.session(o, "snap"))) ServerPhone.send(o, action, t.copy());
     }
 
     /** Tout MineChats pour le compte {@code key} : snaps, chats, stories visibles, amis, scores. */
@@ -133,7 +144,7 @@ public final class ServerSnap {
     private static void notify(MinecraftServer s, String num, String text) {
         CompoundTag t = new CompoundTag();
         t.putString("text", text);
-        ServerPhone.sendToNumber(s, num, "snap_notif", t);
+        sendToKey(s, num, "snap_notif", t);
     }
 
     public static boolean handle(ServerPlayer p, String me, String a, CompoundTag t) {
@@ -153,7 +164,7 @@ public final class ServerSnap {
                 }
                 sub(d, "snapUsers").putString(me, u);
                 d.setDirty();
-                ServerPhone.sync(p, me);
+                syncSnap(p, me);
             }
             case "snap_add" -> {
                 String target = byUser(d, t.getString("user").trim());

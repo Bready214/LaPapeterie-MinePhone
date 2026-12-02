@@ -26,6 +26,7 @@ public final class ServerWifi {
     static void msg(ServerPlayer p, String text) {
         CompoundTag t = new CompoundTag();
         t.putString("text", text);
+        t.putString("app", "settings");
         send(p, "eco_msg", t);
     }
 

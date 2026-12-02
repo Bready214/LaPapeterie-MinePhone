@@ -80,7 +80,13 @@ public final class ClientEco {
     static void message(String app, String text) {
         lastMsg = text;
         lastMsgAt = System.currentTimeMillis();
-        Banners.push(app, app.equals("ants") ? "ANTS" : "CréditCraft", text);
+        Banners.push(app, switch (app) {
+            case "ants" -> "ANTS";
+            case "bank", "creditcraft" -> "CréditCraft";
+            case "mail" -> "MineMail";
+            case "settings" -> "Réglages";
+            default -> com.minephone.client.gui.Apps.name(app);
+        }, text);
     }
 
     public static long balance() {

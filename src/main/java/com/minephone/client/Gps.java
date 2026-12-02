@@ -1,0 +1,296 @@
+package com.minephone.client;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+
+import java.util.*;
+
+/**
+ * GPS : calcule un itinéraire (A* sur la surface, routes privilégiées en voiture), suit le joueur,
+ * annonce les manœuvres (voix de synthèse du système, désactivable) et continue téléphone rangé.
+ */
+public final class Gps {
+    public static boolean active, voice = true, car = true;
+    public static int destX, destZ;
+    public static String destName = "";
+    /** Points de l'itinéraire (x, z), du départ vers la destination. */
+    public static final List<int[]> ROUTE = new ArrayList<>();
+    /** Manœuvres : index dans ROUTE, type (-1 gauche, 1 droite, 0 tout droit, 2 arrivée). */
+    public static final List<int[]> TURNS = new ArrayList<>();
+    public static int nearest;
+    private static long lastPlan, lastSpoken;
+    private static String spokenKey = "";
+    private static int straightRest; // distance à vol d'oiseau au-delà de la zone calculée
+
+    private static final int STEP = 2, MAX_SPAN = 600, MAX_NODES = 90000;
+
+    private Gps() {}
+
+    public static void start(int x, int z, String name) {
+        destX = x;
+        destZ = z;
+        destName = name == null || name.isBlank() ? x + ", " + z : name;
+        active = true;
+        spokenKey = "";
+        plan();
+        XaeroBridge.setDestination(destX, destZ, destName);
+        say("Itinéraire calculé. " + distanceText(remaining()) + ", environ " + durationText(remaining()) + ".");
+    }
+
+    public static void stop() {
+        active = false;
+        ROUTE.clear();
+        TURNS.clear();
+        XaeroBridge.clear();
+    }
+
+    // ------------------------------------------------------------ calcul
+
+    private static boolean road(BlockState s) {
+        String id = net.minecraftforge.registries.ForgeRegistries.BLOCKS.getKey(s.getBlock()).toString();
+        return id.contains("road") || id.contains("asphalt") || id.contains("concrete") || id.contains("path")
+                || id.contains("gravel") || id.contains("andesite") || id.contains("stone_brick") || id.contains("tarmac")
+                || id.contains("flenix") || id.contains("slab") && id.contains("stone");
+    }
+
+    /** Coût d'une case (x, z) et sa hauteur ; coût < 0 = infranchissable. */
+    private static int[] cell(Level lv, int x, int z) {
+        if (!lv.hasChunk(x >> 4, z >> 4)) return new int[]{car ? 3 : 3, Integer.MIN_VALUE};
+        int y = lv.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
+        BlockPos p = new BlockPos(x, y, z);
+        BlockState s = lv.getBlockState(p);
+        if (!s.getFluidState().isEmpty()) return new int[]{car ? 40 : 12, y};
+        if (road(s)) return new int[]{1, y};
+        return new int[]{car ? 5 : 2, y};
+    }
+
+    public static void plan() {
+        var mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) return;
+        lastPlan = System.currentTimeMillis();
+        Level lv = mc.level;
+        int sx = mc.player.getBlockX(), sz = mc.player.getBlockZ();
+        // Cible intermédiaire si la destination est très loin : on calcule jusqu'au bord de la fenêtre.
+        double dist = Math.hypot(destX - sx, destZ - sz);
+        int tx = destX, tz = destZ;
+        straightRest = 0;
+        if (dist > MAX_SPAN) {
+            tx = sx + (int) ((destX - sx) * MAX_SPAN / dist);
+            tz = sz + (int) ((destZ - sz) * MAX_SPAN / dist);
+            straightRest = (int) (dist - MAX_SPAN);
+        }
+        int minX = Math.min(sx, tx) - 64, minZ = Math.min(sz, tz) - 64;
+        int gw = (Math.abs(tx - sx) + 128) / STEP + 1, gh = (Math.abs(tz - sz) + 128) / STEP + 1;
+        int start = idx((sx - minX) / STEP, (sz - minZ) / STEP, gw), goal = idx((tx - minX) / STEP, (tz - minZ) / STEP, gw);
+        int n = gw * gh;
+        float[] g = new float[n];
+        Arrays.fill(g, Float.MAX_VALUE);
+        int[] from = new int[n];
+        int[] cost = new int[n], hgt = new int[n];
+        boolean[] known = new boolean[n], closed = new boolean[n];
+        PriorityQueue<float[]> open = new PriorityQueue<>(Comparator.comparingDouble(a -> a[0]));
+        g[start] = 0;
+        from[start] = -1;
+        int gx = (tx - minX) / STEP, gz = (tz - minZ) / STEP;
+        open.add(new float[]{0, start});
+        int expanded = 0, found = -1, best = start;
+        float bestH = Float.MAX_VALUE;
+        int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
+        while (!open.isEmpty() && expanded < MAX_NODES) {
+            int cur = (int) open.poll()[1];
+            if (closed[cur]) continue;
+            closed[cur] = true;
+            expanded++;
+            if (cur == goal) {
+                found = cur;
+                break;
+            }
+            int cx = cur % gw, cz = cur / gw;
+            float h0 = (float) Math.hypot(gx - cx, gz - cz);
+            if (h0 < bestH) {
+                bestH = h0;
+                best = cur;
+            }
+            int curH = height(lv, cur, gw, minX, minZ, known, cost, hgt);
+            for (int[] d : dirs) {
+                int nx = cx + d[0], nz = cz + d[1];
+                if (nx < 0 || nz < 0 || nx >= gw || nz >= gh) continue;
+                int ni = idx(nx, nz, gw);
+                if (closed[ni]) continue;
+                int nh = height(lv, ni, gw, minX, minZ, known, cost, hgt);
+                float step = (d[0] != 0 && d[1] != 0 ? 1.414f : 1f) * cost[ni];
+                if (curH != Integer.MIN_VALUE && nh != Integer.MIN_VALUE) {
+                    int dy = Math.abs(nh - curH);
+                    if (dy > STEP + 1) step += car ? 60 : 15 * dy; // falaise / mur
+                    else if (dy > 1) step += car ? 6 : 2;
+                }
+                float ng = g[cur] + step;
+                if (ng < g[ni]) {
+                    g[ni] = ng;
+                    from[ni] = cur;
+                    open.add(new float[]{ng + (float) Math.hypot(gx - nx, gz - nz) * 1.05f, ni});
+                }
+            }
+        }
+        int end = found >= 0 ? found : best;
+        LinkedList<int[]> pts = new LinkedList<>();
+        for (int c = end; c != -1; c = from[c]) pts.addFirst(new int[]{minX + (c % gw) * STEP, minZ + (c / gw) * STEP});
+        if (found < 0) straightRest += (int) Math.hypot(tx - pts.getLast()[0], tz - pts.getLast()[1]);
+        ROUTE.clear();
+        ROUTE.addAll(pts);
+        if (straightRest > 0) ROUTE.add(new int[]{destX, destZ});
+        nearest = 0;
+        buildTurns();
+    }
+
+    private static int idx(int x, int z, int w) {
+        return z * w + x;
+    }
+
+    private static int height(Level lv, int i, int gw, int minX, int minZ, boolean[] known, int[] cost, int[] hgt) {
+        if (!known[i]) {
+            int[] c = cell(lv, minX + (i % gw) * STEP, minZ + (i / gw) * STEP);
+            cost[i] = c[0];
+            hgt[i] = c[1];
+            known[i] = true;
+        }
+        return hgt[i];
+    }
+
+    /** Repère les virages : changement de cap de plus de 35° mesuré sur ~10 blocs. */
+    private static void buildTurns() {
+        TURNS.clear();
+        int look = 5;
+        int lastTurn = -100;
+        for (int i = look; i < ROUTE.size() - look; i++) {
+            double a1 = heading(ROUTE.get(i - look), ROUTE.get(i)), a2 = heading(ROUTE.get(i), ROUTE.get(i + look));
+            double d = Math.toDegrees(norm(a2 - a1));
+            if (Math.abs(d) > 35 && i - lastTurn > look * 2) {
+                TURNS.add(new int[]{i, d > 0 ? 1 : -1});
+                lastTurn = i;
+            }
+        }
+        TURNS.add(new int[]{ROUTE.size() - 1, 2});
+    }
+
+    private static double heading(int[] a, int[] b) {
+        return Math.atan2(b[1] - a[1], b[0] - a[0]);
+    }
+
+    private static double norm(double a) {
+        while (a > Math.PI) a -= 2 * Math.PI;
+        while (a < -Math.PI) a += 2 * Math.PI;
+        return a;
+    }
+
+    // ------------------------------------------------------------ suivi
+
+    public static void tick() {
+        if (!active) return;
+        var mc = Minecraft.getInstance();
+        if (mc.player == null || ROUTE.isEmpty()) return;
+        double px = mc.player.getX(), pz = mc.player.getZ();
+        if (Math.hypot(destX - px, destZ - pz) < 8) {
+            say("Vous êtes arrivé à destination.");
+            ClientPhone.notify("gps", "GPS", "Vous êtes arrivé : " + destName);
+            stop();
+            return;
+        }
+        // Point le plus proche, en avançant
+        int best = nearest;
+        double bd = Double.MAX_VALUE;
+        for (int i = Math.max(0, nearest - 10); i < Math.min(ROUTE.size(), nearest + 80); i++) {
+            int[] p = ROUTE.get(i);
+            double d = Math.hypot(p[0] - px, p[1] - pz);
+            if (d < bd) {
+                bd = d;
+                best = i;
+            }
+        }
+        nearest = best;
+        long now = System.currentTimeMillis();
+        // Hors itinéraire : nouveau calcul
+        if (bd > 14 && now - lastPlan > 3000) {
+            plan();
+            say("Recalcul de l'itinéraire.");
+            return;
+        }
+        // Zone calculée bientôt épuisée (destination lointaine) : on prolonge.
+        if (straightRest > 0 && ROUTE.size() - nearest < 60 && now - lastPlan > 5000) plan();
+        int[] t = nextTurn();
+        if (t == null) return;
+        int d = distTo(t[0]);
+        String key = t[0] + ":" + (d < 40 ? "near" : d < 130 ? "mid" : "far");
+        if (!key.equals(spokenKey) && (d < 40 || d < 130)) {
+            spokenKey = key;
+            if (now - lastSpoken > 1500) say(instruction(t, d));
+        }
+    }
+
+    public static int[] nextTurn() {
+        for (int[] t : TURNS) if (t[0] > nearest) return t;
+        return null;
+    }
+
+    public static int distTo(int idx) {
+        double s = 0;
+        var mc = Minecraft.getInstance();
+        if (mc.player != null && nearest < ROUTE.size())
+            s += Math.hypot(ROUTE.get(nearest)[0] - mc.player.getX(), ROUTE.get(nearest)[1] - mc.player.getZ());
+        for (int i = nearest; i < Math.min(idx, ROUTE.size() - 1); i++)
+            s += Math.hypot(ROUTE.get(i + 1)[0] - ROUTE.get(i)[0], ROUTE.get(i + 1)[1] - ROUTE.get(i)[1]);
+        return (int) s;
+    }
+
+    public static int remaining() {
+        return ROUTE.isEmpty() ? 0 : distTo(ROUTE.size() - 1);
+    }
+
+    /** Vitesse moyenne : voiture 50 km/h, à pied 4,3 m/s (marche Minecraft). */
+    public static double speed() {
+        return car ? 13.9 : 4.3;
+    }
+
+    public static String instruction(int[] t, int d) {
+        String dist = d < 15 ? "Maintenant, " : "Dans " + roundDist(d) + ", ";
+        return switch (t[1]) {
+            case 2 -> d < 15 ? "Vous êtes arrivé" : dist + "vous arriverez à destination";
+            case -1 -> dist + "tournez à gauche";
+            case 1 -> dist + "tournez à droite";
+            default -> dist + "continuez tout droit";
+        };
+    }
+
+    private static String roundDist(int d) {
+        if (d >= 1000) return String.format(Locale.FRANCE, "%.1f kilomètres", d / 1000.0);
+        return (d >= 100 ? d / 50 * 50 : d / 10 * 10) + " mètres";
+    }
+
+    public static String distanceText(int d) {
+        return d >= 1000 ? String.format(Locale.FRANCE, "%.1f km", d / 1000.0) : d + " m";
+    }
+
+    public static String durationText(int d) {
+        int s = (int) (d / speed());
+        if (s < 60) return "moins d'une minute";
+        int m = (s + 30) / 60;
+        return m < 60 ? m + " min" : m / 60 + " h " + String.format("%02d", m % 60);
+    }
+
+    /** Heure d'arrivée (heure réelle). */
+    public static String eta() {
+        long t = System.currentTimeMillis() + (long) (remaining() / speed() * 1000);
+        return new java.text.SimpleDateFormat("HH:mm").format(new Date(t));
+    }
+
+    public static void say(String text) {
+        if (!voice) return;
+        lastSpoken = System.currentTimeMillis();
+        try {
+            com.mojang.text2speech.Narrator.getNarrator().say(text, true);
+        } catch (Throwable ignored) {}
+    }
+}

@@ -170,8 +170,14 @@ public final class ServerMail {
     }
 
     static void msg(ServerPlayer p, String text) {
+        msg(p, "mail", text);
+    }
+
+    /** Petite notification rangée sous l'icône de l'application {@code app}. */
+    static void msg(ServerPlayer p, String app, String text) {
         CompoundTag t = new CompoundTag();
         t.putString("a", "eco_msg");
+        t.putString("app", app);
         t.putString("text", text);
         Net.toPlayer(p, t);
     }

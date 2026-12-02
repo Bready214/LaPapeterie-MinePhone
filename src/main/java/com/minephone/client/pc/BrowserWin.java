@@ -79,9 +79,87 @@ public class BrowserWin extends Win {
         load(u);
     }
 
+    private boolean tabGrid;
+
+    /** Version mobile : barre d'adresse arrondie, ‹ › ⟳ et sélecteur d'onglets en bas. */
+    private void renderMobile(GuiGraphics g, int x, int y, int w, int h) {
+        int barH = 22, bot = y + h - barH;
+        if (tabGrid) {
+            g.fill(x, y, x + w, y + h, 0xFF2C2C2E);
+            Pc.centered(g, "§l" + tabs.size() + " onglet" + (tabs.size() > 1 ? "s" : ""), x + w / 2, y + 6, 0xFFFFFFFF);
+            int cw = (w - 24) / 2, ch = 46;
+            for (int i = 0; i < tabs.size(); i++) {
+                Tab t = tabs.get(i);
+                int cx = x + 8 + (i % 2) * (cw + 8), cy = y + 20 + (i / 2) * (ch + 8);
+                Pc.round(g, cx, cy, cw, ch, 6, t == cur ? 0xFFFFFFFF : 0xFFE5E5EA);
+                Pc.icon(g, t.site.icon(), cx + 6, cy + 6, 10);
+                Pc.scaled(g, Pc.clip(t.site.title(), (int) ((cw - 30) / 0.7f)), cx + 20, cy + 8, 0.7f, Sites.TEXT);
+                Pc.scaled(g, Pc.clip(t.url.isEmpty() ? "Accueil" : t.url, (int) ((cw - 12) / 0.6f)), cx + 6, cy + 24, 0.6f, Sites.GRAY);
+                os.hit(cx, cy, cw - 14, ch, () -> {
+                    select(t);
+                    tabGrid = false;
+                });
+                Pc.text(g, "✕", cx + cw - 11, cy + 4, Sites.GRAY);
+                os.hit(cx + cw - 14, cy, 14, 14, () -> closeTab(t));
+            }
+            g.fill(x, bot, x + w, y + h, 0xFF1C1C1E);
+            Pc.text(g, "+", x + 14, bot + 7, 0xFFFFFFFF);
+            os.hit(x, bot, 34, barH, () -> {
+                newTab("");
+                tabGrid = false;
+            });
+            Pc.text(g, "§lOK", x + w - 24, bot + 7, 0xFF0A84FF);
+            os.hit(x + w - 34, bot, 34, barH, () -> tabGrid = false);
+            return;
+        }
+        // Page
+        viewH = bot - y;
+        g.fill(x, y, x + w, bot, 0xFFFFFFFF);
+        os.pushClip(g, x, y, x + w, bot);
+        contentH = cur.site.render(this, os, g, x, y - cur.scroll, w, viewH);
+        os.popClip(g);
+        if (contentH > viewH) {
+            int th = Math.max(10, viewH * viewH / contentH);
+            int tyy = y + (viewH - th) * cur.scroll / Math.max(1, contentH - viewH);
+            g.fill(x + w - 2, tyy, x + w, tyy + th, 0x60808080);
+        }
+        // Barre du bas
+        g.fill(x, bot, x + w, y + h, 0xFFF7F7F8);
+        g.fill(x, bot, x + w, bot + 1, 0xFFDADADF);
+        Pc.text(g, "‹", x + 6, bot + 7, cur.back.isEmpty() ? Sites.GRAY : 0xFF0A84FF);
+        os.hit(x, bot, 16, barH, () -> {
+            if (!cur.back.isEmpty()) {
+                cur.fwd.add(cur.url);
+                load(cur.back.remove(cur.back.size() - 1));
+            }
+        });
+        int ax = x + 20, aw = w - 62;
+        Pc.round(g, ax, bot + 4, aw, 14, 7, 0xFFE5E5EA);
+        if (os.focused == address) address.render(os, g, ax + 4, bot + 4, aw - 8, 14);
+        else {
+            String host = cur.url.isEmpty() ? "Rechercher ou saisir un site" : (cur.url.contains("/") ? cur.url.substring(0, cur.url.indexOf('/')) : cur.url);
+            Pc.scaled(g, Pc.clip(host, (int) ((aw - 8) / 0.75f)), ax + aw / 2f - Math.min(aw - 8, Pc.font().width(host) * 0.75f) / 2, bot + 8, 0.75f,
+                    cur.url.isEmpty() ? Sites.GRAY : Sites.TEXT);
+            os.hit(ax, bot + 3, aw, 16, () -> {
+                address.value = cur.url;
+                os.focused = address;
+            });
+        }
+        Pc.text(g, "⟳", x + w - 38, bot + 7, 0xFF0A84FF);
+        os.hit(x + w - 42, bot, 16, barH, () -> load(cur.url));
+        Pc.round(g, x + w - 20, bot + 5, 13, 12, 3, 0);
+        Sites.box(g, x + w - 20, bot + 5, 13, 12, 0, 0xFF0A84FF);
+        Pc.centered(g, String.valueOf(tabs.size()), x + w - 13, bot + 7, 0xFF0A84FF);
+        os.hit(x + w - 24, bot, 22, barH, () -> tabGrid = true);
+    }
+
     @Override
     public void render(GuiGraphics g, int x, int y, int w, int h, int mx, int my) {
         if (cur == null) newTab(start);
+        if (os.isEmbedded()) {
+            renderMobile(g, x, y, w, h);
+            return;
+        }
         // Onglets
         g.fill(x, y, x + w, y + 16, os.dark() ? 0xFF1C1C1C : 0xFFE8E8E8);
         int tw = Math.max(40, Math.min(130, (w - 24) / Math.max(1, tabs.size())));

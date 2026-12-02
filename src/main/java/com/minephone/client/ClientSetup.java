@@ -52,6 +52,7 @@ public final class ClientSetup {
             if (e.phase != TickEvent.Phase.END) return;
             Scheduler.tick();
             if (++volTick % 40 == 0) BackgroundMedia.applyVolumeAll();
+            if (volTick % 5 == 0) Gps.tick();
             var mc = Minecraft.getInstance();
             if (mc.player == null) return;
             while (OPEN.consumeClick()) {

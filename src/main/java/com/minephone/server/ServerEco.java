@@ -215,6 +215,7 @@ public final class ServerEco {
                         sync(o);
                         CompoundTag n = new CompoundTag();
                         n.putString("a", "eco_msg");
+                        n.putString("app", "bank");
                         n.putString("text", "Virement reçu de " + com.minephone.compat.Names.of(p) + " : " + money(amt));
                         Net.toPlayer(o, n);
                     }

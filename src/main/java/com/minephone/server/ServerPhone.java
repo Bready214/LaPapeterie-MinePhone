@@ -162,6 +162,10 @@ public final class ServerPhone {
         String a = t.getString("a");
         MinecraftServer server = p.server;
         PhoneData data = PhoneData.get(server);
+        if (a.startsWith("wx_")) {
+            ServerWeather.handle(p, t);
+            return;
+        }
         if (ServerApps.isAccountAction(a) || (a.equals("typing") && t.getString("app").equals("snap"))) {
             if (a.equals("typing")) {
                 String key = ServerApps.session(p, "snap");
@@ -170,7 +174,7 @@ public final class ServerPhone {
                 CompoundTag r = new CompoundTag();
                 r.putString("from", key);
                 r.putString("app", "snap");
-                sendToNumber(server, to, "typing", r);
+                ServerSnap.sendToKey(server, to, "typing", r);
                 return;
             }
             ServerApps.handle(p, t);
@@ -536,7 +540,7 @@ public final class ServerPhone {
                 int secs = Math.max(1, Math.min(10, t.getInt("secs")));
                 for (Tag x : t.getList("to", Tag.TAG_STRING)) {
                     String to = x.getAsString();
-                    if (!data.exists(to) || !ServerSnap.friends(data, me, to)) continue;
+                    if (!ServerSnap.exists(data, to) || !ServerSnap.friends(data, me, to)) continue;
                     CompoundTag s = new CompoundTag();
                     s.putLong("id", data.id());
                     s.putString("f", me);
@@ -549,8 +553,8 @@ public final class ServerPhone {
                     data.addScore(me, to);
                     CompoundTag r = new CompoundTag();
                     r.put("s", s);
-                    sendToNumber(server, to, "snap", r);
-                    sendToNumber(server, me, "snap", r.copy());
+                    ServerSnap.sendToKey(server, to, "snap", r);
+                    ServerSnap.sendToKey(server, me, "snap", r.copy());
                 }
                 if (t.getBoolean("story")) {
                     CompoundTag st = new CompoundTag();
@@ -569,7 +573,7 @@ public final class ServerPhone {
             case "snap_text" -> {
                 String to = t.getString("to");
                 String tx = t.getString("tx").trim();
-                if (!data.exists(to) || tx.isEmpty() || !ServerSnap.friends(data, me, to)) return;
+                if (!ServerSnap.exists(data, to) || tx.isEmpty() || !ServerSnap.friends(data, me, to)) return;
                 if (tx.length() > 300) tx = tx.substring(0, 300);
                 CompoundTag s = new CompoundTag();
                 s.putLong("id", data.id());
@@ -582,8 +586,8 @@ public final class ServerPhone {
                 data.setDirty();
                 CompoundTag r = new CompoundTag();
                 r.put("s", s);
-                sendToNumber(server, to, "snap", r);
-                sendToNumber(server, me, "snap", r.copy());
+                ServerSnap.sendToKey(server, to, "snap", r);
+                ServerSnap.sendToKey(server, me, "snap", r.copy());
             }
             case "snap_open" -> {
                 long sid = t.getLong("sid");
@@ -593,8 +597,8 @@ public final class ServerPhone {
                         s.putBoolean("o", true);
                         CompoundTag r = new CompoundTag();
                         r.put("s", s);
-                        sendToNumber(server, s.getString("f"), "snap", r);
-                        sendToNumber(server, me, "snap", r.copy());
+                        ServerSnap.sendToKey(server, s.getString("f"), "snap", r);
+                        ServerSnap.sendToKey(server, me, "snap", r.copy());
                         data.setDirty();
                     }
                 }

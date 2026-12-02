@@ -51,6 +51,24 @@ public final class Sites {
 
     // ---------- Mise en page ----------
 
+    /** Vrai quand la page est affichée sur le téléphone (navigateur mobile). */
+    public static boolean mobile(ComputerScreen os) {
+        return os != null && os.isEmbedded();
+    }
+
+    /** Marge latérale du contenu : large sur PC (colonne centrée), étroite sur mobile. */
+    public static int margin(ComputerScreen os, int w) {
+        return mobile(os) ? 8 : Math.max(16, (w - 380) / 2);
+    }
+
+    /** Pied de page sobre commun aux sites. */
+    public static int footer(GuiGraphics g, int x, int y, int w, String text) {
+        g.fill(x, y, x + w, y + 1, LINE);
+        g.fill(x, y + 1, x + w, y + 22, 0xFFF6F7F9);
+        Pc.scaled(g, text, x + 12, y + 9, 0.6f, GRAY);
+        return y + 22;
+    }
+
     public static final int TEXT = 0xFF1B1B1B, GRAY = 0xFF6B6B6B, LINE = 0xFFE3E3E3;
 
     /** Paragraphe qui revient à la ligne ; renvoie le y suivant. */
@@ -103,23 +121,40 @@ public final class Sites {
         }
 
         public int render(BrowserWin b, ComputerScreen os, GuiGraphics g, int x, int y, int w, int viewH) {
-            g.fillGradient(x, y, x + w, y + Math.max(viewH, 200), 0xFFEAF2FF, 0xFFFFFFFF);
+            g.fill(x, y, x + w, y + Math.max(viewH, 240), 0xFFFFFFFF);
+            boolean mob = mobile(os);
             int cx = x + w / 2;
-            Pc.scaled(g, "MineSearch", cx - Pc.font().width("MineSearch"), y + 24, 2f, 0xFF0067C0);
-            search.onEnter = v -> b.go(v);
-            int sw = Math.min(260, w - 40);
-            search.render(os, g, cx - sw / 2, y + 50, sw, 16);
-            int tw = 70, n = ALL.size(), tx = cx - (n * (tw + 8) - 8) / 2;
-            for (int i = 0; i < n; i++) {
-                Entry e = ALL.get(i);
-                int bx = tx + i * (tw + 8), by = y + 82;
-                Pc.round(g, bx, by, tw, 50, 6, 0xFFFFFFFF);
-                box(g, bx, by, tw, 50, 0, LINE);
-                siteIcon(g, e.icon(), bx + tw / 2 - 9, by + 8, 18);
-                Pc.centered(g, Pc.clip(e.name(), tw - 4), bx + tw / 2, by + 34, TEXT);
-                os.hit(bx, by, tw, 50, () -> b.go(e.host()));
+            int ty = y + (mob ? 22 : 34);
+            // Logo MineSearch multicolore, sobre
+            String[] parts = {"M", "ine", "S", "earch"};
+            int[] cols = {0xFF0067C0, 0xFF0067C0, 0xFF00A884, 0xFF00A884};
+            float sc = mob ? 1.6f : 2f;
+            int lw = (int) (Pc.font().width("MineSearch") * sc), lx = cx - lw / 2;
+            for (int i = 0; i < 4; i++) {
+                Pc.scaled(g, "§l" + parts[i], lx, ty, sc, cols[i]);
+                lx += (int) (Pc.font().width("§l" + parts[i]) * sc);
             }
-            return 200;
+            search.onEnter = v -> b.go(v);
+            int sw = Math.min(280, w - 24);
+            int sy = ty + (int) (12 * sc) + 10;
+            Pc.round(g, cx - sw / 2 - 2, sy - 2, sw + 4, 20, 10, 0xFFE3E7EC);
+            search.render(os, g, cx - sw / 2 + 6, sy + 1, sw - 12, 14);
+            // Raccourcis : grille qui revient à la ligne
+            int tw = mob ? 64 : 72, gap = 8, perRow = Math.max(1, Math.min(ALL.size(), (w - 16 + gap) / (tw + gap)));
+            int rows = (ALL.size() + perRow - 1) / perRow;
+            int by0 = sy + 32;
+            for (int i = 0; i < ALL.size(); i++) {
+                Entry e = ALL.get(i);
+                int row = i / perRow, col = i % perRow;
+                int inRow = Math.min(perRow, ALL.size() - row * perRow);
+                int tx = cx - (inRow * (tw + gap) - gap) / 2;
+                int bx = tx + col * (tw + gap), by = by0 + row * 52;
+                com.minephone.client.gui.Ui.circle(g, bx + tw / 2, by + 14, 13, 0xFFF1F3F5);
+                siteIcon(g, e.icon(), bx + tw / 2 - 8, by + 6, 16);
+                Pc.centered(g, Pc.clip(e.name(), tw - 2), bx + tw / 2, by + 32, TEXT);
+                os.hit(bx, by, tw, 46, () -> b.go(e.host()));
+            }
+            return by0 - y + rows * 52 + 20;
         }
     }
 

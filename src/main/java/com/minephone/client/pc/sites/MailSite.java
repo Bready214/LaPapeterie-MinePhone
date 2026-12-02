@@ -42,9 +42,41 @@ public class MailSite implements BrowserWin.Site {
             cy += connect.render(os, g, x + 16, cy, Math.min(w - 32, 320), BLUE, "ta boîte mail et aux sites MineConnect");
             return cy - y + 20;
         }
-        Pc.text(g, ClientEco.email, x + w - 12 - Pc.font().width(ClientEco.email), y + 9, 0xFFFFFFFF);
+        if (!Sites.mobile(os)) Pc.text(g, ClientEco.email, x + w - 12 - Pc.font().width(ClientEco.email), y + 9, 0xFFFFFFFF);
+        else {
+            Pc.scaled(g, "Déconnexion", x + w - 8 - (int) (Pc.font().width("Déconnexion") * 0.7f), y + 10, 0.7f, 0xFFDCE8F7);
+            os.hit(x + w - 60, y + 4, 56, 18, () -> ClientEco.send("mail_logout", new CompoundTag()));
+        }
         // Dossiers
-        int side = 90;
+        boolean mob = Sites.mobile(os);
+        int side = mob ? 8 : 90;
+        if (mob) {
+            // Barre d'onglets : Nouveau · Réception · Envoyés · Déconnexion
+            String[][] tabs = {{"new", "✎ Nouveau"}, {"in", "Réception (" + ClientEco.unread() + ")"}, {"sent", "Envoyés"}};
+            int tx = x + 8;
+            for (String[] t : tabs) {
+                int tw = Pc.font().width(t[1]) + 10;
+                boolean sel = t[0].equals("new") ? compose : !compose && folder.equals(t[0]);
+                Pc.round(g, tx, cy, tw, 14, 7, sel ? BLUE : 0xFFE8ECF2);
+                Pc.text(g, t[1], tx + 5, cy + 3, sel ? 0xFFFFFFFF : Sites.TEXT);
+                String id = t[0];
+                os.hit(tx, cy, tw, 14, () -> {
+                    if (id.equals("new")) {
+                        compose = true;
+                        open = -1;
+                        to.value = subj.value = body.value = "";
+                        os.focused = to;
+                    } else {
+                        folder = id;
+                        compose = false;
+                        open = -1;
+                    }
+                });
+                tx += tw + 4;
+            }
+            cy += 20;
+        }
+        if (!mob) {
         Sites.btn(os, g, "✎ Nouveau", x + 8, cy, side - 12, 16, BLUE, 0xFFFFFFFF, () -> {
             compose = true;
             open = -1;
@@ -66,6 +98,7 @@ public class MailSite implements BrowserWin.Site {
         }
         Pc.scaled(g, "§nSe déconnecter", x + 10, cy + 62, 0.7f, BLUE);
         os.hit(x + 8, cy + 60, 70, 10, () -> ClientEco.send("mail_logout", new CompoundTag()));
+        }
         int lx = x + side, lw = w - side - 8;
         if (compose) {
             Sites.box(g, lx, cy, lw, 150, 0xFFFFFFFF, Sites.LINE);

@@ -43,6 +43,8 @@ public final class Apps {
         add("fusion", "Fusion", "Pixel Studio", "Fais glisser les tuiles et fusionne-les jusqu'à 2048.", "Jeux", 9.8f, false, FusionApp::new);
         add("envol", "Envol", "Pixel Studio", "Tape pour voler entre les tuyaux. Combien de points ?", "Jeux", 15.4f, false, FlyApp::new);
         add("meteo", "Météo", "Apple", "La météo de ton monde Minecraft.", "Utilitaires", 6.3f, false, WeatherApp::new);
+        add("gps", "GPS", "MineMaps", "Itinéraire jusqu'à des coordonnées : durée, distance, heure d'arrivée et guidage vocal.",
+                "Navigation", 54.7f, false, GpsApp::new);
         add("boussole", "Boussole", "Apple", "Orientation et coordonnées.", "Utilitaires", 3.1f, false, CompassApp::new);
     }
 
@@ -158,10 +160,7 @@ public final class Apps {
                 g.fill(x + 2, y + s / 3, x + s / 3, y + s * 2 / 3, 0xFF000091);
                 g.fill(x + s * 2 / 3, y + s / 3, x + s - 2, y + s * 2 / 3, 0xFFE1000F);
             }
-            case "creditcraft", "bank" -> {
-                Ui.roundRectV(g, x, y, s, s, r, 0xFF17A35E, 0xFF0A5A34);
-                glyph(g, "€", x, y, s, 0xFFFFFFFF, 1.6f);
-            }
+            case "creditcraft", "bank" -> Logos.creditCraftIcon(g, x, y, s);
             case "minebusiness" -> {
                 Ui.roundRectV(g, x, y, s, s, r, 0xFF3D5AC4, 0xFF1F3A93);
                 Ui.roundRect(g, x + (int) (6 * k), y + (int) (11 * k), (int) (20 * k), (int) (14 * k), (int) (3 * k), 0xFFFFFFFF);
@@ -203,6 +202,15 @@ public final class Apps {
                 Ui.roundRectV(g, x, y, s, s, r, 0xFF4FA3F7, 0xFF1D6FD6);
                 Ui.circle(g, x + (int) (13 * k), y + (int) (13 * k), (int) (6 * k), 0xFFFFD60A);
                 Ui.roundRect(g, x + (int) (10 * k), y + (int) (16 * k), (int) (16 * k), (int) (8 * k), (int) (4 * k), 0xFFFFFFFF);
+            }
+            case "gps" -> {
+                Ui.roundRect(g, x, y, s, s, r, 0xFFFFFFFF);
+                g.fill(x + (int) (4 * k), y + (int) (20 * k), x + s - (int) (4 * k), y + (int) (23 * k), 0xFFFBBC04);
+                g.fill(x + (int) (14 * k), y + (int) (3 * k), x + (int) (17 * k), y + s - (int) (3 * k), 0xFFB0B0B5);
+                g.fill(x + (int) (3 * k), y + (int) (9 * k), x + s - (int) (3 * k), y + (int) (11 * k), 0xFFCFD8DC);
+                Ui.circle(g, x + s / 2, y + (int) (12 * k), (int) (7 * k), 0xFF1A73E8);
+                Ui.circle(g, x + s / 2, y + (int) (12 * k), Math.max(1, (int) (3 * k)), 0xFFFFFFFF);
+                g.fill(x + s / 2 - Math.max(1, (int) (2 * k)), y + (int) (17 * k), x + s / 2 + Math.max(1, (int) (2 * k)), y + (int) (24 * k), 0xFF1A73E8);
             }
             case "boussole" -> {
                 Ui.roundRect(g, x, y, s, s, r, 0xFF1C1C1E);

@@ -38,19 +38,25 @@ public class GouvSite implements BrowserWin.Site {
 
     /** Bandeau « République française » commun aux sites de l'État. */
     static int header(GuiGraphics g, int x, int y, int w, String site, String sub) {
-        g.fill(x, y, x + w, y + 44, 0xFFFFFFFF);
-        g.fill(x + 12, y + 8, x + 16, y + 20, BLUE);
-        g.fill(x + 16, y + 8, x + 20, y + 20, 0xFFEEEEEE);
-        g.fill(x + 20, y + 8, x + 24, y + 20, RED);
-        Pc.scaled(g, "RÉPUBLIQUE", x + 12, y + 23, 0.65f, Sites.TEXT);
-        Pc.scaled(g, "FRANÇAISE", x + 12, y + 30, 0.65f, Sites.TEXT);
-        Pc.scaled(g, "§o§8Liberté Égalité Fraternité", x + 12, y + 37, 0.45f, Sites.TEXT);
-        g.fill(x + 74, y + 8, x + 75, y + 38, Sites.LINE);
-        Pc.scaled(g, "§l" + site, x + 82, y + 12, 1.2f, Sites.TEXT);
-        Pc.scaled(g, sub, x + 82, y + 26, 0.7f, Sites.GRAY);
-        g.fill(x, y + 44, x + w, y + 45, Sites.LINE);
-        g.fill(x, y + 45, x + w, y + 47, BLUE);
-        return y + 47;
+        boolean mob = w < 300;
+        int hh = mob ? 34 : 46;
+        g.fill(x, y, x + w, y + hh, 0xFFFFFFFF);
+        // Bloc-marque : drapeau + République Française
+        int bx = x + 12, by = y + (mob ? 6 : 8);
+        g.fill(bx, by, bx + 4, by + 10, BLUE);
+        g.fill(bx + 4, by, bx + 8, by + 10, 0xFFF5F5FE);
+        g.fill(bx + 8, by, bx + 12, by + 10, RED);
+        Pc.scaled(g, "§lRÉPUBLIQUE", bx, by + 13, mob ? 0.5f : 0.6f, Sites.TEXT);
+        Pc.scaled(g, "§lFRANÇAISE", bx, by + (mob ? 18 : 19), mob ? 0.5f : 0.6f, Sites.TEXT);
+        if (!mob) Pc.scaled(g, "§oLiberté Égalité Fraternité", bx, by + 26, 0.42f, Sites.GRAY);
+        int sx = x + (mob ? 62 : 80);
+        g.fill(sx - 7, y + 8, sx - 6, y + hh - 8, Sites.LINE);
+        Pc.scaled(g, "§l" + site, sx, y + (mob ? 9 : 12), mob ? 1f : 1.2f, Sites.TEXT);
+        Pc.scaled(g, sub, sx, y + (mob ? 21 : 27), mob ? 0.5f : 0.65f, Sites.GRAY);
+        if (!mob) Pc.scaled(g, "⌕ Rechercher", x + w - 70, y + 18, 0.7f, BLUE);
+        g.fill(x, y + hh, x + w, y + hh + 1, Sites.LINE);
+        g.fill(x, y + hh + 1, x + w, y + hh + 2, 0xFFEEEEF6);
+        return y + hh + 2;
     }
 
     public int render(BrowserWin b, ComputerScreen os, GuiGraphics g, int x, int y, int w, int viewH) {

@@ -14,5 +14,6 @@
   "item.minephone.permis_conduire": "Driving licence",
   "block.minephone.imprimante": "Wi-Fi printer",
   "item.minephone.feuille_imprimee": "Printed page",
-  "item.minephone.photo_imprimee": "Printed photo"
+  "item.minephone.photo_imprimee": "Printed photo",
+  "item.minephone.zone_meteo": "Weather zone tool"
 }

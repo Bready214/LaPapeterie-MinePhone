@@ -10,7 +10,7 @@ import net.minecraft.nbt.CompoundTag;
 
 /** CréditCraft : banque en ligne (solde, RIB, virements, historique). */
 public class BankSite implements BrowserWin.Site {
-    public static final int GREEN = 0xFF0E7C47, DARK = 0xFF0A5A34;
+    public static final int GREEN = 0xFF00A884, DARK = 0xFF0B2E4F;
     private final PcField iban = new PcField("FR76 …").max(40), amount = new PcField("0,00").max(12),
             label = new PcField("Libellé (facultatif)").max(40);
     private String error = "";
@@ -29,89 +29,158 @@ public class BankSite implements BrowserWin.Site {
         ClientEco.request();
     }
 
+    public static final int NAVY = com.minephone.client.gui.Logos.CC_NAVY, TEAL = com.minephone.client.gui.Logos.CC_TEAL,
+            PAGE = 0xFFF3F5F8, CARD = 0xFFFFFFFF;
+
+    /** En-tête façon banque en ligne : logo, menu, client connecté. */
+    private int header(ComputerScreen os, GuiGraphics g, int x, int y, int w) {
+        boolean mob = Sites.mobile(os);
+        g.fill(x, y, x + w, y + 30, CARD);
+        g.fill(x, y + 30, x + w, y + 31, Sites.LINE);
+        com.minephone.client.gui.Logos.creditCraftWordmark(g, x + 10, y + 8, 14, NAVY, CARD);
+        if (!mob) {
+            String[] menu = {"Mes comptes", "Virements", "Espace conseiller"};
+            int mx = x + 130;
+            for (int i = 0; i < menu.length; i++) {
+                boolean sel = (i == 2) == pro && (i != 1 || !pro);
+                if (i == 1) sel = false;
+                Pc.text(g, (i == 0 && !pro) || (i == 2 && pro) ? "§l" + menu[i] : menu[i], mx, y + 11, Sites.TEXT);
+                if ((i == 0 && !pro) || (i == 2 && pro)) g.fill(mx, y + 27, mx + Pc.font().width("§l" + menu[i]), y + 30, TEAL);
+                int k = i;
+                os.hit(mx - 2, y + 6, Pc.font().width(menu[i]) + 4, 20, () -> {
+                    if (k == 2) {
+                        pro = true;
+                        ClientEco.send("pro_bank_list", new CompoundTag());
+                    } else {
+                        pro = false;
+                        if (k == 1) os.focused = iban;
+                    }
+                });
+                mx += Pc.font().width("§l" + menu[i]) + 14;
+                if (sel) mx += 0;
+            }
+            String who = ClientEco.player;
+            com.minephone.client.gui.Ui.circle(g, x + w - 18, y + 15, 8, TEAL);
+            Pc.centered(g, who.isEmpty() ? "?" : who.substring(0, 1).toUpperCase(), x + w - 18, y + 11, 0xFFFFFFFF);
+            Pc.text(g, Pc.clip(who, 90), x + w - 30 - Math.min(90, Pc.font().width(who)), y + 11, Sites.TEXT);
+        } else {
+            Pc.text(g, pro ? "☰ Conseiller" : "☰ Comptes", x + w - 10 - Pc.font().width(pro ? "☰ Conseiller" : "☰ Comptes"), y + 11, NAVY);
+            os.hit(x + w - 80, y + 4, 76, 22, () -> {
+                pro = !pro;
+                if (pro) ClientEco.send("pro_bank_list", new CompoundTag());
+            });
+        }
+        return y + 31;
+    }
+
     public int render(BrowserWin b, ComputerScreen os, GuiGraphics g, int x, int y, int w, int viewH) {
-        g.fill(x, y, x + w, y + 30, GREEN);
-        Pc.icon(g, "bank", x + 12, y + 7, 16);
-        Pc.scaled(g, "§lCréditCraft", x + 34, y + 9, 1.3f, 0xFFFFFFFF);
-        Pc.scaled(g, "La banque des bâtisseurs", x + 34, y + 21, 0.55f, 0xFFCDEFD9);
-        Pc.text(g, ClientEco.player, x + w - 12 - Pc.font().width(ClientEco.player), y + 11, 0xFFFFFFFF);
-        int cy = y + 40, mx = x + 16, mw = w - 32;
+        boolean mob = Sites.mobile(os);
+        g.fill(x, y, x + w, y + Math.max(viewH, 400), PAGE);
+        int cy = header(os, g, x, y, w) + 12;
+        int m = Sites.margin(os, w), mx = x + m, mw = w - 2 * m;
         if (!ClientEco.loaded) {
             Pc.text(g, "Connexion sécurisée…", mx, cy, Sites.GRAY);
-            return 60;
+            return 80;
         }
-        Sites.btn(os, g, "Mes comptes", mx + mw - 160, cy, 74, 13, pro ? 0xFFEEEEEE : GREEN, pro ? Sites.TEXT : 0xFFFFFFFF, () -> pro = false);
-        Sites.btn(os, g, "Espace banquier", mx + mw - 82, cy, 82, 13, pro ? GREEN : 0xFFEEEEEE, pro ? 0xFFFFFFFF : Sites.TEXT, () -> {
-            pro = true;
-            ClientEco.send("pro_bank_list", new CompoundTag());
-        });
-        if (pro) return banker(os, g, x, y, mx, cy + 20, mw);
-        Pc.scaled(g, "§lBonjour " + ClientEco.player, mx, cy, 1.2f, Sites.TEXT);
-        cy += 18;
-        // Compte
-        int half = (mw - 8) / 2;
-        com.minephone.client.gui.Ui.roundRectV(g, mx, cy, half, 50, 6, GREEN, DARK);
-        Pc.scaled(g, "Compte courant", mx + 8, cy + 7, 0.7f, 0xFFCDEFD9);
-        Pc.scaled(g, "§l" + ClientEco.money(ClientEco.balance()), mx + 8, cy + 20, 1.4f, 0xFFFFFFFF);
-        Pc.scaled(g, "Solde disponible", mx + 8, cy + 38, 0.6f, 0xFFCDEFD9);
-        Sites.box(g, mx + half + 8, cy, half, 50, 0xFFF7F7F7, Sites.LINE);
-        int rx = mx + half + 14;
-        Pc.scaled(g, "§lMon RIB", rx, cy + 6, 0.8f, Sites.TEXT);
-        Pc.scaled(g, "IBAN", rx, cy + 18, 0.55f, Sites.GRAY);
-        Pc.scaled(g, ClientEco.iban(), rx, cy + 24, 0.62f, Sites.TEXT);
-        Pc.scaled(g, "BIC  CRCFFRPPXXX", rx, cy + 34, 0.55f, Sites.GRAY);
-        Sites.btn(os, g, "Copier", mx + mw - 42, cy + 38, 36, 10, GREEN, 0xFFFFFFFF,
+        if (pro) return banker(os, g, x, y, mx, cy, mw);
+        Pc.scaled(g, "§lBonjour " + ClientEco.player, mx, cy, 1.25f, Sites.TEXT);
+        Pc.scaled(g, new java.text.SimpleDateFormat("EEEE d MMMM", java.util.Locale.FRENCH).format(new java.util.Date()), mx, cy + 14, 0.7f, Sites.GRAY);
+        cy += 28;
+        // Carte du compte + RIB (côte à côte sur PC, empilés sur mobile)
+        int cardW = mob ? mw : (mw - 10) * 3 / 5, ribW = mob ? mw : mw - 10 - cardW;
+        com.minephone.client.gui.Ui.roundRectV(g, mx, cy, cardW, 62, 8, 0xFF123E66, NAVY);
+        Pc.scaled(g, "Compte courant", mx + 10, cy + 8, 0.7f, 0xFFB8C7D9);
+        Pc.scaled(g, "§l" + ClientEco.money(ClientEco.balance()), mx + 10, cy + 22, 1.6f, 0xFFFFFFFF);
+        Pc.scaled(g, "Solde disponible · mis à jour à l'instant", mx + 10, cy + 46, 0.55f, 0xFFB8C7D9);
+        com.minephone.client.gui.Logos.creditCraftMark(g, mx + cardW - 26, cy + 8, 16, 0xFF0F3558);
+        int rx = mob ? mx : mx + cardW + 10, ry = mob ? cy + 70 : cy;
+        com.minephone.client.gui.Ui.roundRect(g, rx, ry, ribW, 62, 8, CARD);
+        Sites.box(g, rx, ry, ribW, 62, 0, Sites.LINE);
+        Pc.scaled(g, "§lRelevé d'identité bancaire", rx + 8, ry + 7, 0.75f, Sites.TEXT);
+        Pc.scaled(g, "IBAN", rx + 8, ry + 20, 0.55f, Sites.GRAY);
+        float isc = Math.min(0.65f, (ribW - 16f) / Math.max(1, Pc.font().width(ClientEco.iban())));
+        Pc.scaled(g, ClientEco.iban(), rx + 8, ry + 27, isc, Sites.TEXT);
+        Pc.scaled(g, "BIC  CRCFFRPPXXX", rx + 8, ry + 38, 0.55f, Sites.GRAY);
+        Sites.btn(os, g, "Copier l'IBAN", rx + 8, ry + 46, 64, 11, TEAL, 0xFFFFFFFF,
                 () -> net.minecraft.client.Minecraft.getInstance().keyboardHandler.setClipboard(ClientEco.iban()));
-        cy += 60;
+        cy = (mob ? ry : cy) + 72;
         // Virement
-        Pc.scaled(g, "§lFaire un virement", mx, cy, 1.1f, Sites.TEXT);
+        Pc.scaled(g, "§lFaire un virement", mx, cy, 1.05f, Sites.TEXT);
         cy += 14;
-        Sites.box(g, mx, cy, mw, 80, 0xFFF7F7F7, Sites.LINE);
-        Pc.text(g, "IBAN du bénéficiaire", mx + 8, cy + 8, Sites.TEXT);
-        iban.render(os, g, mx + 120, cy + 5, mw - 128, 14);
-        Pc.text(g, "Montant (€)", mx + 8, cy + 26, Sites.TEXT);
-        amount.render(os, g, mx + 120, cy + 23, 70, 14);
-        Pc.text(g, "Libellé", mx + 8, cy + 44, Sites.TEXT);
-        label.render(os, g, mx + 120, cy + 41, mw - 128, 14);
-        if (!error.isEmpty()) Pc.text(g, error, mx + 8, cy + 64, 0xFFC42B1C);
-        Sites.btn(os, g, "Valider le virement", mx + mw - 118, cy + 60, 110, 15, GREEN, 0xFFFFFFFF, this::transfer);
-        cy += 90;
+        int fh = mob ? 128 : 84;
+        com.minephone.client.gui.Ui.roundRect(g, mx, cy, mw, fh, 8, CARD);
+        Sites.box(g, mx, cy, mw, fh, 0, Sites.LINE);
+        if (mob) {
+            int fy = cy + 6;
+            Pc.scaled(g, "Bénéficiaire (IBAN)", mx + 8, fy, 0.65f, Sites.GRAY);
+            iban.render(os, g, mx + 8, fy + 8, mw - 16, 14);
+            fy += 28;
+            Pc.scaled(g, "Montant (€)", mx + 8, fy, 0.65f, Sites.GRAY);
+            amount.render(os, g, mx + 8, fy + 8, mw - 16, 14);
+            fy += 28;
+            Pc.scaled(g, "Motif", mx + 8, fy, 0.65f, Sites.GRAY);
+            label.render(os, g, mx + 8, fy + 8, mw - 16, 14);
+            fy += 28;
+            if (!error.isEmpty()) Pc.text(g, error, mx + 8, fy, 0xFFC42B1C);
+            Sites.btn(os, g, "Valider", mx + mw - 68, fy - 2, 60, 14, TEAL, 0xFFFFFFFF, this::transfer);
+        } else {
+            Pc.text(g, "Bénéficiaire (IBAN)", mx + 10, cy + 9, Sites.TEXT);
+            iban.render(os, g, mx + 120, cy + 6, mw - 130, 14);
+            Pc.text(g, "Montant (€)", mx + 10, cy + 27, Sites.TEXT);
+            amount.render(os, g, mx + 120, cy + 24, 80, 14);
+            Pc.text(g, "Motif", mx + 10, cy + 45, Sites.TEXT);
+            label.render(os, g, mx + 120, cy + 42, mw - 130, 14);
+            if (!error.isEmpty()) Pc.text(g, error, mx + 10, cy + 66, 0xFFC42B1C);
+            Sites.btn(os, g, "Valider le virement", mx + mw - 120, cy + 62, 110, 15, TEAL, 0xFFFFFFFF, this::transfer);
+        }
+        cy += fh + 12;
         // Historique
-        Pc.scaled(g, "§lDernières opérations", mx, cy, 1.1f, Sites.TEXT);
+        Pc.scaled(g, "§lDernières opérations", mx, cy, 1.05f, Sites.TEXT);
         cy += 14;
         var hist = ClientEco.history();
-        if (hist.isEmpty()) cy = Sites.para(g, "Aucune opération pour le moment.", mx, cy, mw, Sites.GRAY);
+        com.minephone.client.gui.Ui.roundRect(g, mx, cy, mw, Math.max(24, hist.size() * 18 + 4), 8, CARD);
+        if (hist.isEmpty()) {
+            Pc.text(g, "Aucune opération pour le moment.", mx + 10, cy + 8, Sites.GRAY);
+            cy += 30;
+        }
+        cy += 2;
         for (int idx = 0; idx < hist.size(); idx++) {
             CompoundTag h = hist.get(idx);
             long amt = h.getLong("amt");
             String key = h.getLong("ts") + "|" + h.getString("label");
-            os.hit(mx, cy, mw, 14, () -> openOp = openOp.equals(key) ? "" : key);
+            os.hit(mx, cy, mw, 16, () -> openOp = openOp.equals(key) ? "" : key);
             if (openOp.equals(key)) {
-                // Détail de l'opération (clic pour refermer).
-                var lines = Pc.wrap(h.getString("label"), mw - 16);
-                int bh = 36 + lines.size() * 10;
-                Sites.box(g, mx, cy, mw, bh, 0xFFF3FAF6, GREEN);
+                var lines = Pc.wrap(h.getString("label"), mw - 20);
+                int bh = 34 + lines.size() * 10;
+                Sites.box(g, mx + 2, cy, mw - 4, bh, 0xFFEFF8F5, TEAL);
                 int ly = cy + 5;
                 for (String l : lines) {
-                    Pc.text(g, l, mx + 8, ly, Sites.TEXT);
+                    Pc.text(g, l, mx + 10, ly, Sites.TEXT);
                     ly += 10;
                 }
-                String m = (amt > 0 ? "+" : "") + ClientEco.money(amt);
-                Pc.text(g, "§l" + m, mx + 8, ly + 2, amt > 0 ? GREEN : Sites.TEXT);
+                String mm = (amt > 0 ? "+" : "") + ClientEco.money(amt);
+                Pc.text(g, "§l" + mm, mx + 10, ly + 2, amt > 0 ? TEAL : Sites.TEXT);
                 Pc.scaled(g, new java.text.SimpleDateFormat("dd/MM/yyyy 'à' HH:mm:ss").format(new java.util.Date(h.getLong("ts")))
-                        + "   ·   Solde après : " + ClientEco.money(ClientEco.balanceAfter(idx)), mx + 8, ly + 14, 0.7f, Sites.GRAY);
+                        + "  ·  Solde après : " + ClientEco.money(ClientEco.balanceAfter(idx)), mx + 10, ly + 13, 0.65f, Sites.GRAY);
                 cy += bh + 2;
                 continue;
             }
+            boolean inc = amt > 0;
+            com.minephone.client.gui.Ui.circle(g, mx + 12, cy + 8, 6, inc ? 0xFFE6F6F1 : 0xFFEFF1F4);
+            Pc.centered(g, inc ? "↓" : "↑", mx + 12, cy + 4, inc ? TEAL : Sites.GRAY);
             String date = new java.text.SimpleDateFormat("dd/MM HH:mm").format(new java.util.Date(h.getLong("ts")));
-            Pc.scaled(g, date, mx + 2, cy + 3, 0.65f, Sites.GRAY);
-            Pc.scaled(g, Pc.clip(h.getString("label"), (int) ((mw - 150) / 0.75f)), mx + 60, cy + 3, 0.75f, Sites.TEXT);
-            String m = (amt > 0 ? "+" : "") + ClientEco.money(amt);
-            Pc.text(g, m, mx + mw - Pc.font().width(m) - 2, cy + 2, amt > 0 ? GREEN : Sites.TEXT);
-            g.fill(mx, cy + 13, mx + mw, cy + 14, Sites.LINE);
-            cy += 15;
+            int lw = mw - (mob ? 90 : 160);
+            Pc.scaled(g, Pc.clip(h.getString("label").isEmpty() ? (inc ? "Virement reçu" : "Paiement") : h.getString("label"), (int) (lw / 0.8f)),
+                    mx + 24, cy + 3, 0.8f, Sites.TEXT);
+            Pc.scaled(g, date, mx + 24, cy + 11, 0.55f, Sites.GRAY);
+            String mm = (inc ? "+" : "") + ClientEco.money(amt);
+            Pc.text(g, mm, mx + mw - Pc.font().width(mm) - 8, cy + 4, inc ? TEAL : Sites.TEXT);
+            if (idx < hist.size() - 1) g.fill(mx + 24, cy + 17, mx + mw - 8, cy + 18, 0xFFF0F1F3);
+            cy += 18;
         }
-        return cy - y + 16;
+        cy += 14;
+        cy = Sites.footer(g, x, cy, w, "CréditCraft · Banque en ligne · Vos dépôts sont garantis par la Papeterie");
+        return cy - y;
     }
 
     private boolean pro;
@@ -126,13 +195,13 @@ public class BankSite implements BrowserWin.Site {
             cy = Sites.para(g, ClientEco.logged() ? "Ce compte n'est pas un compte banquier. Connectez-vous avec une adresse @creditcraft.fr."
                     : "Accès réservé aux conseillers CréditCraft.", mx, cy, mw, Sites.GRAY) + 6;
             if (ClientEco.logged()) {
-                ConnectBox.connected(os, g, mx, cy, mw, GREEN);
+                ConnectBox.connected(os, g, mx, cy, mw, TEAL);
                 return cy - y + 30;
             }
-            cy += connect.render(os, g, mx, cy, mw, GREEN, "l'espace banquier");
+            cy += connect.render(os, g, mx, cy, mw, TEAL, "l'espace banquier");
             return cy - y + 20;
         }
-        ConnectBox.connected(os, g, mx, cy, mw, GREEN);
+        ConnectBox.connected(os, g, mx, cy, mw, TEAL);
         cy += 12;
         Pc.scaled(g, "§lComptes clients" + (ClientEco.ecoMod ? " (banque La Papeterie)" : ""), mx, cy, 1.1f, Sites.TEXT);
         cy += 16;
@@ -147,7 +216,7 @@ public class BankSite implements BrowserWin.Site {
             Pc.text(g, "§l" + a.getString("name"), mx + 6, cy + 3, Sites.TEXT);
             Pc.scaled(g, a.getString("iban"), mx + 6, cy + 13, 0.6f, Sites.GRAY);
             String bal = ClientEco.money(a.getLong("bal"));
-            Pc.text(g, bal, mx + mw - 10 - Pc.font().width(bal), cy + 7, a.getLong("bal") < 0 ? 0xFFC42B1C : GREEN);
+            Pc.text(g, bal, mx + mw - 10 - Pc.font().width(bal), cy + 7, a.getLong("bal") < 0 ? 0xFFC42B1C : TEAL);
             os.hit(mx, cy, mw - 4, 22, () -> {
                 selected = sel ? "" : uuid;
                 adjAmt.value = adjLabel.value = "";
@@ -156,7 +225,7 @@ public class BankSite implements BrowserWin.Site {
                 int fy = cy + 26;
                 adjAmt.render(os, g, mx + 6, fy, 70, 14);
                 adjLabel.render(os, g, mx + 80, fy, mw - 160, 14);
-                Sites.btn(os, g, "Appliquer", mx + mw - 74, fy, 68, 14, GREEN, 0xFFFFFFFF, () -> {
+                Sites.btn(os, g, "Appliquer", mx + mw - 74, fy, 68, 14, TEAL, 0xFFFFFFFF, () -> {
                     String v = adjAmt.value.trim();
                     boolean neg = v.startsWith("-");
                     long c = ClientEco.parse(v.replace("-", "").replace("+", ""));
@@ -175,7 +244,7 @@ public class BankSite implements BrowserWin.Site {
                     long amt = h.getLong("amt");
                     Pc.scaled(g, Pc.clip(h.getString("label"), 200), mx + 8, hy, 0.65f, Sites.TEXT);
                     String m = (amt > 0 ? "+" : "") + ClientEco.money(amt);
-                    Pc.scaled(g, m, mx + mw - 70, hy, 0.65f, amt > 0 ? GREEN : Sites.TEXT);
+                    Pc.scaled(g, m, mx + mw - 70, hy, 0.65f, amt > 0 ? TEAL : Sites.TEXT);
                     hy += 10;
                 }
             }

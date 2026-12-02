@@ -63,6 +63,8 @@ public final class ClientPhone {
             gramNames = new CompoundTag(), gramBios = new CompoundTag();
     public static final List<CompoundTag> gramActivity = new ArrayList<>();
     public static String gramMe = "";
+    /** Messages privés MineGram (directs). */
+    public static final List<CompoundTag> gramDms = new ArrayList<>();
     /** Clés des comptes MineGram / MineChats connectés (adresse e-mail), vides si non connecté. */
     public static String gramKey = "", snapKey = "";
     public static final List<CompoundTag> gramStories = new ArrayList<>();
@@ -337,6 +339,7 @@ public final class ClientPhone {
                     notify("minechats", "MineChats", name(s.getString("t")) + " a ouvert ton snap");
             }
             case "eco" -> ClientEco.update(t);
+            case "wx_zones" -> ClientWeather.receive(t);
             case "eco_msg" -> ClientEco.message(t.getString("app").isEmpty() ? "bank" : t.getString("app"), t.getString("text"));
             case "biz" -> ClientBiz.update(t);
             case "biz_msg" -> ClientBiz.message(t.getString("text"));
@@ -392,6 +395,7 @@ public final class ClientPhone {
                 gramMe = t.getString("me");
                 gramKey = gramMe.isEmpty() ? "" : t.getString("num");
                 fill(gramStories, t.getList("stories", Tag.TAG_COMPOUND));
+                fill(gramDms, t.getList("dms", Tag.TAG_COMPOUND));
             }
             case "gram_post" -> {
                 CompoundTag post = t.getCompound("post");
@@ -407,10 +411,16 @@ public final class ClientPhone {
                 }
             }
             case "gram_notif" -> {
-                if (hasSim()) {
-                    notify("minegram", "MineGram", t.getString("text"));
-                    send("gram_sync");
-                }
+                notify("minegram", "MineGram", t.getString("text"));
+                if (!gramKey.isEmpty()) send("gram_sync");
+            }
+            case "gram_dm" -> {
+                CompoundTag m = t.getCompound("m");
+                gramDms.removeIf(x -> x.getLong("id") == m.getLong("id"));
+                gramDms.add(m);
+                if (!t.getString("name").isEmpty()) gramNames.putString(m.getString("f"), t.getString("name"));
+                if (m.getString("t").equals(gramKey) && !viewing.equals("mg:" + m.getString("f")))
+                    notify("minegram", t.getString("name"), m.getString("tx"));
             }
             case "story" -> {
                 CompoundTag s = t.getCompound("st");

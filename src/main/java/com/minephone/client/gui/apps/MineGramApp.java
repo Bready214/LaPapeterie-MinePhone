@@ -213,6 +213,11 @@ public class MineGramApp extends App {
             page = "post";
             return true;
         }
+        if (page.equals("dm")) {
+            ClientPhone.viewing = "";
+            page = "inbox";
+            return true;
+        }
         if (!page.isEmpty()) {
             page = "";
             scroll = 0;
@@ -228,6 +233,10 @@ public class MineGramApp extends App {
 
     @Override
     public boolean scroll(double mx, double my, double d) {
+        if (page.equals("dm")) {
+            dmScroll = Math.max(0, dmScroll + (int) (d * 16));
+            return true;
+        }
         scroll = Math.max(0, scroll - (int) (d * 16));
         return true;
     }
@@ -362,6 +371,8 @@ public class MineGramApp extends App {
             case "post" -> renderSingle(g);
             case "comments" -> renderComments(g);
             case "bio" -> renderBio(g);
+            case "inbox" -> renderInbox(g);
+            case "dm" -> renderDm(g);
             default -> {
                 switch (tab) {
                     case "explore" -> renderExplore(g);
@@ -471,7 +482,7 @@ public class MineGramApp extends App {
                 os.focused = comment;
             });
             Ui.scaled(g, "➤", x + 52, py, 1.2f, Ui.fg(), true);
-            os.hit(x + 44, py - 2, 18, 16, () -> os.launch("messages", ""));
+            os.hit(x + 44, py - 2, 18, 16, () -> openInbox());
         }
         py += 15;
         if (draw) Ui.text(g, GramStars.count(likeCount(p)) + " J'aime", x + 8, py, Ui.fg());
@@ -579,7 +590,12 @@ public class MineGramApp extends App {
         Ui.scaled(g, "♡", x + w - 32, y + TOP + 2, 1.3f, Ui.fg(), true);
         os.hit(x + w - 42, y + TOP, 18, 16, () -> tab = "activity");
         Ui.scaled(g, "✉", x + w - 12, y + TOP + 2, 1.3f, Ui.fg(), true);
-        os.hit(x + w - 22, y + TOP, 18, 16, () -> os.launch("messages", ""));
+        int ur = unreadDms();
+        if (ur > 0) {
+            Ui.circle(g, x + w - 6, y + TOP + 3, 4, PINK);
+            Ui.scaled(g, String.valueOf(Math.min(9, ur)), x + w - 6, y + TOP, 0.6f, 0xFFFFFFFF, true);
+        }
+        os.hit(x + w - 22, y + TOP, 18, 16, () -> openInbox());
     }
 
     private void renderExplore(GuiGraphics g) {
@@ -985,7 +1001,7 @@ public class MineGramApp extends App {
             followButton(g, num, x + 8, py, (w - 20) / 2);
             Ui.roundRect(g, x + 12 + (w - 20) / 2, py, (w - 20) / 2, 14, 4, Ui.dark() ? 0xFF363636 : 0xFFEFEFEF);
             Ui.centered(g, "Message", x + 12 + (w - 20) * 3 / 4, py + 3, Ui.fg());
-            os.hit(x + 12 + (w - 20) / 2, py, (w - 20) / 2, 14, () -> os.launch("messages", "conv:" + num));
+            os.hit(x + 12 + (w - 20) / 2, py, (w - 20) / 2, 14, () -> openDm(num));
         }
         py += 20;
         g.fill(x, py, x + w, py + 1, Ui.sep());
@@ -1004,6 +1020,162 @@ public class MineGramApp extends App {
             });
         }
         Ui.centered(g, "§l" + Ui.clip(font, n, w - 40), x + w / 2, y + TOP + 4, Ui.fg());
+    }
+
+    // ---------- Messages privés (Direct) ----------
+
+    private String dmWith = "";
+    private int dmScroll;
+    private final TextField dmInput = new TextField("Votre message…");
+
+    private void openInbox() {
+        page = "inbox";
+        scroll = 0;
+    }
+
+    private void openDm(String who) {
+        dmWith = who;
+        page = "dm";
+        dmScroll = 0;
+        dmInput.maxLen = 300;
+        dmInput.onEnter = v -> sendDm();
+        os.focused = dmInput;
+        CompoundTag t = ClientPhone.action("gram_dm_read");
+        t.putString("with", who);
+        Net.toServer(t);
+    }
+
+    private void sendDm() {
+        String tx = dmInput.value.trim();
+        if (tx.isEmpty()) return;
+        CompoundTag t = ClientPhone.action("gram_dm");
+        t.putString("to", dmWith);
+        t.putString("tx", tx);
+        Net.toServer(t);
+        dmInput.value = "";
+    }
+
+    /** Dernier message de chaque conversation, le plus récent en haut. */
+    private static List<CompoundTag> threads() {
+        java.util.LinkedHashMap<String, CompoundTag> last = new java.util.LinkedHashMap<>();
+        String me = ClientPhone.gramKey;
+        for (CompoundTag m : ClientPhone.gramDms) {
+            String o = m.getString("f").equals(me) ? m.getString("t") : m.getString("f");
+            last.remove(o);
+            last.put(o, m);
+        }
+        List<CompoundTag> l = new ArrayList<>(last.values());
+        java.util.Collections.reverse(l);
+        return l;
+    }
+
+    public static int unreadDms() {
+        int n = 0;
+        for (CompoundTag m : ClientPhone.gramDms) if (m.getString("t").equals(ClientPhone.gramKey) && !m.getBoolean("r")) n++;
+        return n;
+    }
+
+    private void renderInbox(GuiGraphics g) {
+        navBar(g, ClientPhone.gramMe, "‹", this::back, null, null);
+        int top = y + TOP + 20;
+        os.pushClip(g, x, top, x + w, y + h);
+        int py = top + 4 - scroll;
+        Ui.text(g, "§lMessages", x + 8, py, Ui.fg());
+        py += 14;
+        // Raccourcis : comptes suivis pour démarrer une conversation
+        List<String> people = new ArrayList<>(ClientPhone.gramFollowing);
+        for (int i = 0; i < people.size() && i < 6; i++) {
+            String n = people.get(i);
+            int cx = x + 8 + i * 30;
+            avatar(g, n, null, cx + 2, py, 22);
+            Ui.scaled(g, Ui.clip(font, name(n), 40), cx + 13, py + 25, 0.55f, Ui.sub(), true);
+            os.hit(cx, py, 26, 32, () -> openDm(n));
+        }
+        if (!people.isEmpty()) py += 36;
+        String me = ClientPhone.gramKey;
+        List<CompoundTag> th = threads();
+        for (CompoundTag m : th) {
+            String o = m.getString("f").equals(me) ? m.getString("t") : m.getString("f");
+            boolean unread = m.getString("t").equals(me) && !m.getBoolean("r");
+            avatar(g, o, null, x + 8, py + 2, 26);
+            Ui.text(g, (unread ? "§l" : "") + Ui.clip(font, name(o), w - 70), x + 40, py + 4, Ui.fg());
+            String prev = (m.getString("f").equals(me) ? "Vous : " : "") + m.getString("tx");
+            Ui.scaled(g, Ui.clip(font, prev, (int) ((w - 70) / 0.75f)) + " · " + ago(m.getLong("ts")), x + 40, py + 16, 0.75f,
+                    unread ? Ui.fg() : Ui.sub(), false);
+            if (unread) Ui.circle(g, x + w - 12, py + 15, 3, 0xFF0095F6);
+            os.hit(x, py, w, 30, () -> openDm(o));
+            py += 32;
+        }
+        if (th.isEmpty()) {
+            Ui.centered(g, "Aucun message", x + w / 2, py + 20, Ui.sub());
+            Ui.centered(g, "Ouvre un profil puis « Message »", x + w / 2, py + 32, Ui.sub());
+            py += 48;
+        }
+        int content = py + scroll - top;
+        os.popClip(g);
+        scroll = Math.max(0, Math.min(scroll, content - (y + h - top)));
+    }
+
+    private void renderDm(GuiGraphics g) {
+        ClientPhone.viewing = "mg:" + dmWith;
+        String me = ClientPhone.gramKey;
+        int bot = y + h - 26, top = y + TOP + 24;
+        // En-tête : avatar + nom
+        g.fill(x, y + TOP, x + w, top, Ui.dark() ? 0xFF000000 : 0xFFFFFFFF);
+        Ui.text(g, "‹", x + 6, y + TOP + 6, Ui.fg());
+        os.hit(x, y + TOP, 16, 20, this::back);
+        avatar(g, dmWith, null, x + 18, y + TOP + 3, 16);
+        Ui.text(g, Ui.clip(font, name(dmWith), w - 50), x + 38, y + TOP + 7, Ui.fg());
+        os.hit(x + 18, y + TOP, w - 40, 20, () -> openProfile(dmWith));
+        g.fill(x, top - 1, x + w, top, Ui.sep());
+        List<CompoundTag> conv = new ArrayList<>();
+        for (CompoundTag m : ClientPhone.gramDms)
+            if ((m.getString("f").equals(me) && m.getString("t").equals(dmWith)) || (m.getString("f").equals(dmWith) && m.getString("t").equals(me)))
+                conv.add(m);
+        // On empile depuis le bas.
+        os.pushClip(g, x, top, x + w, bot);
+        int py = bot - 4 + dmScroll;
+        boolean markRead = false;
+        for (int i = conv.size() - 1; i >= 0; i--) {
+            CompoundTag m = conv.get(i);
+            boolean mine = m.getString("f").equals(me);
+            if (!mine && !m.getBoolean("r")) markRead = true;
+            List<String> lines = Ui.wrap(font, m.getString("tx"), w * 2 / 3);
+            int bw = 0;
+            for (String l : lines) bw = Math.max(bw, font.width(l));
+            bw += 12;
+            int bh = lines.size() * 10 + 6;
+            py -= bh + 3;
+            int bx = mine ? x + w - 6 - bw : x + 22;
+            if (!mine && (i == conv.size() - 1 || conv.get(i + 1).getString("f").equals(me))) avatar(g, dmWith, null, x + 4, py + bh - 14, 14);
+            if (mine) Ui.roundRectV(g, bx, py, bw, bh, 8, 0xFF7B4DFF, 0xFF3797F0);
+            else Ui.roundRect(g, bx, py, bw, bh, 8, Ui.dark() ? 0xFF262626 : 0xFFEFEFEF);
+            int ly = py + 3;
+            for (String l : lines) {
+                g.drawString(font, l, bx + 6, ly + 1, mine ? 0xFFFFFFFF : Ui.fg(), false);
+                ly += 10;
+            }
+            if (i == conv.size() - 1 && mine)
+                Ui.scaled(g, m.getBoolean("r") ? "Vu" : "Envoyé", x + w - 8, py + bh + 1, 0.6f, Ui.sub(), false);
+        }
+        if (conv.isEmpty()) {
+            avatar(g, dmWith, null, x + w / 2 - 20, top + 20, 40);
+            Ui.centered(g, name(dmWith), x + w / 2, top + 66, Ui.fg());
+            Ui.centered(g, "Dites bonjour 👋", x + w / 2, top + 80, Ui.sub());
+        }
+        int contentTop = py - dmScroll;
+        os.popClip(g);
+        dmScroll = Math.max(0, Math.min(dmScroll, Math.max(0, top - contentTop + 4)));
+        if (markRead) {
+            CompoundTag t = ClientPhone.action("gram_dm_read");
+            t.putString("with", dmWith);
+            Net.toServer(t);
+            for (CompoundTag m : conv) if (!m.getString("f").equals(me)) m.putBoolean("r", true);
+        }
+        g.fill(x, bot, x + w, y + h, Ui.dark() ? 0xFF000000 : 0xFFFFFFFF);
+        dmInput.render(os, g, x + 6, bot + 4, w - 46, 16, Ui.dark() ? 0xFF262626 : 0xFFEFEFEF);
+        Ui.text(g, "Envoyer", x + w - 40, bot + 8, dmInput.value.isBlank() ? 0xFF7FC8F8 : 0xFF0095F6);
+        os.hit(x + w - 42, bot + 4, 40, 16, this::sendDm);
     }
 
     private void renderBio(GuiGraphics g) {

@@ -88,10 +88,7 @@ public final class Pc {
                 g.fill(x, y + (int) (3 * k), x + s, y + s - (int) (1 * k), 0xFFF2C14E);
                 g.fill(x, y + (int) (2 * k), x + (int) (7 * k), y + (int) (4 * k), 0xFFE0A82E);
             }
-            case "bank" -> {
-                Ui.roundRect(g, x, y, s, s, (int) (3 * k), 0xFF0E7C47);
-                centered(g, "€", x + s / 2, y + s / 2 - 4, 0xFFFFFFFF);
-            }
+            case "bank" -> com.minephone.client.gui.Logos.creditCraftIcon(g, x, y, s);
             case "gov" -> {
                 g.fill(x, y, x + s / 3, y + s, 0xFF000091);
                 g.fill(x + s / 3, y, x + s * 2 / 3, y + s, 0xFFFFFFFF);

@@ -67,7 +67,23 @@ public final class ServerGram {
         };
         CompoundTag n = new CompoundTag();
         n.putString("text", msg);
-        ServerPhone.sendToNumber(srv, to, "gram_notif", n);
+        sendToKey(srv, to, "gram_notif", n);
+    }
+
+    /** Envoie à tous les joueurs connectés au compte MineGram {@code key}. */
+    static void sendToKey(MinecraftServer s, String key, String action, CompoundTag t) {
+        for (ServerPlayer o : s.getPlayerList().getPlayers())
+            if (key.equals(ServerApps.session(o, "gram"))) ServerPhone.send(o, action, t.copy());
+    }
+
+    /** Compte MineGram existant (joueur inscrit ou compte virtuel d'un autre mod). */
+    static boolean exists(PhoneData d, String key) {
+        return sub(d, "gramUsers").contains(key) || sub(d, "names").contains(key) || d.exists(key);
+    }
+
+    private static ListTag dms(PhoneData d) {
+        if (!d.gram.contains("dms")) d.gram.put("dms", new ListTag());
+        return d.gram.getList("dms", Tag.TAG_COMPOUND);
     }
 
     /** Une publication a changé : tous les joueurs en ligne la reçoivent. */
@@ -145,7 +161,7 @@ public final class ServerGram {
 
     public static void follow(MinecraftServer s, String num, String name, String who) {
         PhoneData d = PhoneData.get(s);
-        if (who.equals(num) || !d.exists(who)) return;
+        if (who.equals(num) || !exists(d, who)) return;
         ListTag f = following(d, num);
         if (contains(f, who)) return;
         f.add(StringTag.valueOf(who));
@@ -265,7 +281,7 @@ public final class ServerGram {
             }
             case "gram_follow" -> {
                 String who = t.getString("num");
-                if (who.equals(me) || !d.exists(who)) return true;
+                if (who.equals(me) || !exists(d, who)) return true;
                 ListTag f = following(d, me);
                 if (contains(f, who)) remove(f, who);
                 else {
@@ -274,6 +290,42 @@ public final class ServerGram {
                 }
                 sub(d, "follows").put(me, f);
                 sync(p, me, d);
+            }
+            case "gram_dm" -> {
+                String to = t.getString("to");
+                String tx = t.getString("tx").trim();
+                if (to.equals(me) || tx.isEmpty() || !exists(d, to)) return true;
+                if (tx.length() > 300) tx = tx.substring(0, 300);
+                CompoundTag m = new CompoundTag();
+                m.putLong("id", d.id());
+                m.putString("f", me);
+                m.putString("t", to);
+                m.putString("tx", tx);
+                m.putLong("ts", System.currentTimeMillis());
+                if (t.getLong("post") > 0) m.putLong("post", t.getLong("post"));
+                dms(d).add(m);
+                while (dms(d).size() > 3000) dms(d).remove(0);
+                CompoundTag r = new CompoundTag();
+                r.put("m", m);
+                r.putString("name", display(d, me, p));
+                sendToKey(p.server, to, "gram_dm", r);
+                sendToKey(p.server, me, "gram_dm", r);
+            }
+            case "gram_dm_read" -> {
+                String who = t.getString("with");
+                boolean ch = false;
+                for (Tag x : dms(d)) {
+                    CompoundTag m = (CompoundTag) x;
+                    if (m.getString("f").equals(who) && m.getString("t").equals(me) && !m.getBoolean("r")) {
+                        m.putBoolean("r", true);
+                        ch = true;
+                    }
+                }
+                if (ch) {
+                    sync(p, me, d);
+                    for (ServerPlayer o : p.server.getPlayerList().getPlayers())
+                        if (who.equals(ServerApps.session(o, "gram"))) sync(o, who, d);
+                }
             }
             case "gram_bio" -> {
                 String bio = t.getString("bio");
@@ -331,6 +383,13 @@ public final class ServerGram {
         r.put("names", sub(d, "names").copy());
         r.put("bios", sub(d, "bios").copy());
         CompoundTag act = sub(d, "activity");
+        ListTag dm = new ListTag();
+        for (Tag x : dms(d)) {
+            CompoundTag m = (CompoundTag) x;
+            if (m.getString("f").equals(me) || m.getString("t").equals(me)) dm.add(m.copy());
+        }
+        while (dm.size() > 400) dm.remove(0);
+        r.put("dms", dm);
         r.put("activity", act.contains(me) ? act.getList(me, Tag.TAG_COMPOUND).copy() : new ListTag());
         ServerPhone.send(p, "gram", r);
     }

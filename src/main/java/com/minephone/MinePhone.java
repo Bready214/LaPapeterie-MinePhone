@@ -104,6 +104,9 @@ public class MinePhone {
     public static final RegistryObject<Item> PRINT_PHOTO = ITEMS.register("photo_imprimee",
             () -> new com.minephone.item.PrintedItem(new Item.Properties().stacksTo(1), true));
 
+    public static final RegistryObject<Item> ZONE_TOOL = ITEMS.register("zone_meteo",
+            () -> new com.minephone.item.ZoneToolItem(new Item.Properties().stacksTo(1)));
+
     public static final RegistryObject<Item> SIM = ITEMS.register("sim_card", () -> new SimCardItem(new Item.Properties().stacksTo(1)));
 
     public static final RegistryObject<CreativeModeTab> TAB = TABS.register("main", () -> CreativeModeTab.builder()
@@ -115,6 +118,7 @@ public class MinePhone {
                 for (var b : PC.values()) out.accept(b.get());
                 out.accept(BOX_ITEM.get());
                 out.accept(PRINTER_ITEM.get());
+                out.accept(ZONE_TOOL.get());
             }).build());
 
     public MinePhone() {
@@ -131,6 +135,7 @@ public class MinePhone {
         MinecraftForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent e) -> {
             if (e.getEntity() instanceof net.minecraft.server.level.ServerPlayer p) {
                 com.minephone.server.ServerPermit.refreshCards(p);
+                com.minephone.server.ServerWeather.send(p);
                 com.minephone.compat.Names.of(p); // mémorise le nom RP pour l'affichage hors ligne
             }
         });

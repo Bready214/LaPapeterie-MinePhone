@@ -45,8 +45,13 @@ public class AppLogin {
             user.render(os, g, x + 8, cy, w - 16, 16, field);
             cy += 20;
         }
-        email.render(os, g, x + 8, cy, w - 16, 16, field);
-        cy += 20;
+        if (create) {
+            email.render(os, g, x + 8, cy, w - 16, 16, field);
+            cy += 20;
+        } else {
+            user.render(os, g, x + 8, cy, w - 16, 16, field);
+            cy += 20;
+        }
         pass.onEnter = v -> submit();
         pass.render(os, g, x + 8, cy, w - 16, 16, field);
         cy += 20;
@@ -61,7 +66,7 @@ public class AppLogin {
         Ui.centered(g, create ? "J'ai déjà un compte" : "Créer un compte", x + w / 2, cy, accent);
         os.hit(x + 8, cy - 3, w - 16, 14, () -> create = !create);
         cy += 16;
-        for (String l : Ui.wrap(font, "Utilise une adresse MineMail (appli Mail). Le compte marche aussi sur l'ordinateur.", w - 16)) {
+        for (String l : Ui.wrap(font, create ? "L'adresse MineMail (appli Mail) sert uniquement à l'inscription." : "Connecte-toi avec ton identifiant et ton mot de passe, ici ou sur l'ordinateur.", w - 16)) {
             Ui.scaled(g, l, x + 8, cy, 0.7f, sub, false);
             cy += 8;
         }
@@ -71,13 +76,13 @@ public class AppLogin {
         CompoundTag t = new CompoundTag();
         t.putString("app", app);
         t.putString("email", email.value.trim());
+        t.putString("user", user.value.trim());
         t.putString("pass", pass.value);
         if (create) {
             if (!pass.value.equals(pass2.value)) {
                 ClientPhone.notify(app.equals("gram") ? "minegram" : "minechats", "Compte", "Les mots de passe ne correspondent pas");
                 return;
             }
-            t.putString("user", user.value.trim());
             send("app_register", t);
         } else send("app_login", t);
         pass.value = pass2.value = "";

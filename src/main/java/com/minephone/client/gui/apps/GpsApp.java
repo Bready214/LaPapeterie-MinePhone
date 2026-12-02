@@ -1,0 +1,270 @@
+package com.minephone.client.gui.apps;
+
+import com.minephone.MinePhone;
+import com.minephone.client.Gps;
+import com.minephone.client.gui.App;
+import com.minephone.client.gui.TextField;
+import com.minephone.client.gui.Ui;
+import com.mojang.blaze3d.platform.NativeImage;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.levelgen.Heightmap;
+
+/** GPS : carte vue du dessus, destination par coordonnées, itinéraire, durée, distance, guidage vocal. */
+public class GpsApp extends App {
+    private static final int SIZE = 256;
+    private static DynamicTexture tex;
+    private static ResourceLocation texId;
+    private static int centerX = Integer.MIN_VALUE, centerZ, row;
+    private static String dim = "";
+
+    private final TextField fx = new TextField("X"), fz = new TextField("Z"), fname = new TextField("Nom (facultatif)");
+    private boolean search;
+    private int zoom = 1;
+    private String error = "";
+
+    @Override
+    public void open(String arg) {
+        fx.maxLen = fz.maxLen = 9;
+        fname.maxLen = 30;
+        fx.onEnter = v -> os.focused = fz;
+        fz.onEnter = v -> go();
+        fname.onEnter = v -> go();
+        search = !Gps.active;
+    }
+
+    @Override
+    public boolean back() {
+        if (search && Gps.active) {
+            search = false;
+            os.focused = null;
+            return true;
+        }
+        return false;
+    }
+
+    @Override
+    public boolean scroll(double mx, double my, double d) {
+        zoom = Math.max(1, Math.min(3, zoom + (d > 0 ? 1 : -1)));
+        return true;
+    }
+
+    // ---------- carte ----------
+
+    private static void ensureTex() {
+        if (tex != null) return;
+        tex = new DynamicTexture(SIZE, SIZE, true);
+        texId = Minecraft.getInstance().getTextureManager().register(MinePhone.MODID + "_gps", tex);
+    }
+
+    /** Met à jour quelques lignes de la carte à chaque image (rafraîchissement complet ~ 1 s). */
+    private static void updateMap() {
+        var mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) return;
+        ensureTex();
+        int px = mc.player.getBlockX(), pz = mc.player.getBlockZ();
+        String d = mc.level.dimension().location().toString();
+        if (centerX == Integer.MIN_VALUE || Math.abs(px - centerX) > 48 || Math.abs(pz - centerZ) > 48 || !d.equals(dim)) {
+            centerX = px;
+            centerZ = pz;
+            dim = d;
+            row = 0;
+            NativeImage img = tex.getPixels();
+            if (img != null) img.fillRect(0, 0, SIZE, SIZE, 0xFF2A2420);
+        }
+        NativeImage img = tex.getPixels();
+        if (img == null) return;
+        var lv = mc.level;
+        BlockPos.MutableBlockPos mp = new BlockPos.MutableBlockPos();
+        for (int k = 0; k < 8; k++, row = (row + 1) % SIZE) {
+            int z = centerZ - SIZE / 2 + row;
+            int prevH = Integer.MIN_VALUE;
+            for (int i = 0; i < SIZE; i++) {
+                int x = centerX - SIZE / 2 + i;
+                int argb;
+                if (!lv.hasChunk(x >> 4, z >> 4)) argb = 0xFF2A2420;
+                else {
+                    int y = lv.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1;
+                    mp.set(x, y, z);
+                    var st = lv.getBlockState(mp);
+                    int col = st.getMapColor(lv, mp).col;
+                    if (col == 0) col = 0x7F7F7F;
+                    int hn = lv.getHeight(Heightmap.Types.WORLD_SURFACE, x, z - 1);
+                    float shade = y + 1 > hn ? 1.12f : y + 1 < hn ? 0.82f : 1f;
+                    if (!st.getFluidState().isEmpty()) shade = 1f;
+                    int r = Math.min(255, (int) (((col >> 16) & 255) * shade)), gg = Math.min(255, (int) (((col >> 8) & 255) * shade)),
+                            b = Math.min(255, (int) ((col & 255) * shade));
+                    argb = 0xFF000000 | r << 16 | gg << 8 | b;
+                    prevH = y;
+                }
+                // NativeImage : ABGR
+                int abgr = (argb & 0xFF00FF00) | ((argb >> 16) & 0xFF) | ((argb & 0xFF) << 16);
+                img.setPixelRGBA(i, row, abgr);
+            }
+            if (prevH == Integer.MIN_VALUE) continue;
+        }
+        tex.upload();
+    }
+
+    // ---------- rendu ----------
+
+    @Override
+    public void render(GuiGraphics g, int mx, int my, float pt) {
+        var mc = Minecraft.getInstance();
+        g.fill(x, y, x + w, y + h, 0xFF1C1C1E);
+        if (mc.player == null) return;
+        updateMap();
+        int top = y + TOP, mh = h - TOP;
+        // Carte : nord en haut, centrée sur le joueur
+        int ppb = zoom; // pixels écran par bloc
+        double px = mc.player.getX(), pz = mc.player.getZ();
+        os.pushClip(g, x, top, x + w, y + h);
+        float u0 = (float) (px - centerX + SIZE / 2.0 - (w / 2.0) / ppb), v0 = (float) (pz - centerZ + SIZE / 2.0 - (mh / 2.0) / ppb);
+        g.pose().pushPose();
+        g.pose().translate(x, top, 0);
+        g.pose().scale(ppb, ppb, 1);
+        int vw = (int) Math.ceil(w / (double) ppb) + 1, vh = (int) Math.ceil(mh / (double) ppb) + 1;
+        g.blit(texId, 0, 0, vw, vh, u0, v0, vw, vh, SIZE, SIZE);
+        g.pose().popPose();
+        // Itinéraire
+        int cxs = x + w / 2, cys = top + mh / 2;
+        if (Gps.active) {
+            for (int i = Math.max(0, Gps.nearest); i < Gps.ROUTE.size(); i++) {
+                int[] p = Gps.ROUTE.get(i);
+                int sx = cxs + (int) ((p[0] + 0.5 - px) * ppb), sy = cys + (int) ((p[1] + 0.5 - pz) * ppb);
+                if (sx < x - 4 || sx > x + w + 4 || sy < top - 4 || sy > y + h + 4) continue;
+                int r = Math.max(2, ppb + 1);
+                g.fill(sx - r, sy - r, sx + r, sy + r, 0xFF1A73E8);
+            }
+            int dx = cxs + (int) ((Gps.destX - px) * ppb), dz = cys + (int) ((Gps.destZ - pz) * ppb);
+            dx = Math.max(x + 6, Math.min(x + w - 6, dx));
+            dz = Math.max(top + 6, Math.min(y + h - 6, dz));
+            Ui.circle(g, dx, dz - 4, 5, 0xFFEA4335);
+            Ui.circle(g, dx, dz - 4, 2, 0xFFFFFFFF);
+            g.fill(dx - 1, dz, dx + 1, dz + 4, 0xFFEA4335);
+        }
+        // Joueur : flèche orientée
+        float yaw = mc.player.getYRot();
+        g.pose().pushPose();
+        g.pose().translate(cxs, cys, 0);
+        g.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees(yaw + 180));
+        Ui.circle(g, 0, 0, 6, 0xFFFFFFFF);
+        Ui.circle(g, 0, 0, 5, 0xFF1A73E8);
+        g.fill(-1, -9, 1, -5, 0xFF1A73E8);
+        g.fill(-2, -7, 2, -5, 0xFF1A73E8);
+        g.pose().popPose();
+        os.popClip(g);
+        // Boussole + zoom
+        Ui.circle(g, x + w - 14, top + 14, 9, 0xE0FFFFFF);
+        Ui.centered(g, "§lN", x + w - 14, top + 10, 0xFFEA4335);
+        Ui.roundRect(g, x + w - 22, top + 28, 16, 30, 6, 0xE0FFFFFF);
+        Ui.centered(g, "+", x + w - 14, top + 32, 0xFF333333);
+        Ui.centered(g, "−", x + w - 14, top + 46, 0xFF333333);
+        os.hit(x + w - 22, top + 28, 16, 15, () -> zoom = Math.min(3, zoom + 1));
+        os.hit(x + w - 22, top + 43, 16, 15, () -> zoom = Math.max(1, zoom - 1));
+        if (search || !Gps.active) renderSearch(g, top);
+        else renderGuidance(g, top);
+    }
+
+    private void renderSearch(GuiGraphics g, int top) {
+        var mc = Minecraft.getInstance();
+        int cw = w - 16, cx = x + 8;
+        int ch = 120;
+        int cy = y + h - ch - 8;
+        Ui.roundRect(g, cx, cy, cw, ch, 12, Ui.dark() ? 0xF02C2C2E : 0xF8FFFFFF);
+        int fg = Ui.dark() ? 0xFFFFFFFF : 0xFF111111, sub = 0xFF8E8E93, field = Ui.dark() ? 0xFF3A3A3C : 0xFFEFEFF4;
+        Ui.text(g, "§lOù allez-vous ?", cx + 8, cy + 7, fg);
+        Ui.scaled(g, "Ma position : " + mc.player.getBlockX() + ", " + mc.player.getBlockZ(), cx + 8, cy + 18, 0.65f, sub, false);
+        int half = (cw - 22) / 2;
+        fx.render(os, g, cx + 8, cy + 28, half, 16, field);
+        fz.render(os, g, cx + 14 + half, cy + 28, half, 16, field);
+        fname.render(os, g, cx + 8, cy + 48, cw - 16, 16, field);
+        // Mode et voix
+        int by = cy + 70;
+        pill(g, "Voiture", cx + 8, by, Gps.car, () -> Gps.car = true);
+        pill(g, "À pied", cx + 56, by, !Gps.car, () -> Gps.car = false);
+        pill(g, Gps.voice ? "♪ Voix" : "✕ Muet", cx + cw - 52, by, Gps.voice, () -> Gps.voice = !Gps.voice);
+        if (!error.isEmpty()) Ui.scaled(g, error, cx + 8, by + 18, 0.7f, Ui.RED, false);
+        Ui.roundRect(g, cx + 8, cy + ch - 22, cw - 16, 16, 8, 0xFF1A73E8);
+        Ui.centered(g, "§lItinéraire", cx + cw / 2, cy + ch - 18, 0xFFFFFFFF);
+        os.hit(cx + 8, cy + ch - 22, cw - 16, 16, this::go);
+        if (Gps.active) {
+            Ui.text(g, "✕", cx + cw - 14, cy + 6, sub);
+            os.hit(cx + cw - 18, cy + 2, 16, 14, () -> search = false);
+        }
+    }
+
+    private void pill(GuiGraphics g, String label, int px, int py, boolean on, Runnable r) {
+        int pw = font.width(label) + 10;
+        Ui.roundRect(g, px, py, pw, 13, 6, on ? 0xFF1A73E8 : (Ui.dark() ? 0xFF3A3A3C : 0xFFE5E5EA));
+        g.drawString(font, label, px + 5, py + 3, on ? 0xFFFFFFFF : (Ui.dark() ? 0xFFFFFFFF : 0xFF111111), false);
+        os.hit(px, py, pw, 13, r);
+    }
+
+    private void go() {
+        try {
+            int tx = Integer.parseInt(fx.value.trim()), tz = Integer.parseInt(fz.value.trim());
+            error = "";
+            Gps.start(tx, tz, fname.value.trim());
+            search = false;
+            os.focused = null;
+        } catch (NumberFormatException e) {
+            error = "Saisis des coordonnées X et Z valides";
+        }
+    }
+
+    private void renderGuidance(GuiGraphics g, int top) {
+        // Bandeau vert de la prochaine manœuvre
+        int[] t = Gps.nextTurn();
+        Ui.roundRect(g, x + 6, top + 4, w - 36, 40, 10, 0xFF0F7B4F);
+        if (t != null) {
+            int d = Gps.distTo(t[0]);
+            String arrow = switch (t[1]) {
+                case -1 -> "↰";
+                case 1 -> "↱";
+                case 2 -> "⚑";
+                default -> "↑";
+            };
+            Ui.scaled(g, arrow, x + 22, top + 12, 2.2f, 0xFFFFFFFF, true);
+            Ui.scaled(g, "§l" + Gps.distanceText(d), x + 38, top + 9, 1.2f, 0xFFFFFFFF, false);
+            String txt = switch (t[1]) {
+                case -1 -> "Tournez à gauche";
+                case 1 -> "Tournez à droite";
+                case 2 -> Gps.destName;
+                default -> "Continuez";
+            };
+            Ui.scaled(g, Ui.clip(font, txt, (int) ((w - 80) / 0.75f)), x + 38, top + 26, 0.75f, 0xFFD8F5E6, false);
+        }
+        // Carte du bas : durée, distance, arrivée
+        int ch = 44, cy = y + h - ch - 6;
+        Ui.roundRect(g, x + 6, cy, w - 12, ch, 12, Ui.dark() ? 0xF02C2C2E : 0xF8FFFFFF);
+        int rem = Gps.remaining();
+        int fg = Ui.dark() ? 0xFFFFFFFF : 0xFF111111;
+        Ui.scaled(g, "§l" + Gps.durationText(rem), x + 14, cy + 7, 1.2f, 0xFF0F7B4F, false);
+        Ui.scaled(g, Gps.distanceText(rem) + " · arrivée " + Gps.eta(), x + 14, cy + 22, 0.7f, fg, false);
+        Ui.scaled(g, (Gps.car ? "Voiture" : "À pied") + (com.minephone.client.XaeroBridge.present() ? " · point ajouté sur Xaero" : ""),
+                x + 14, cy + 32, 0.6f, 0xFF8E8E93, false);
+        // Boutons : voix, modifier, arrêter
+        int bx = x + w - 74;
+        Ui.circle(g, bx + 8, cy + 22, 9, Ui.dark() ? 0xFF3A3A3C : 0xFFE5E5EA);
+        Ui.centered(g, Gps.voice ? "♪" : "✕", bx + 8, cy + 18, fg);
+        os.hit(bx - 1, cy + 13, 18, 18, () -> Gps.voice = !Gps.voice);
+        Ui.circle(g, bx + 30, cy + 22, 9, Ui.dark() ? 0xFF3A3A3C : 0xFFE5E5EA);
+        Ui.centered(g, "⌕", bx + 30, cy + 18, fg);
+        os.hit(bx + 21, cy + 13, 18, 18, () -> search = true);
+        Ui.roundRect(g, bx + 42, cy + 14, 26, 16, 8, 0xFFEA4335);
+        Ui.centered(g, "Fin", bx + 55, cy + 18, 0xFFFFFFFF);
+        os.hit(bx + 42, cy + 14, 26, 16, () -> {
+            Gps.stop();
+            search = true;
+        });
+    }
+
+    @Override
+    public boolean lightStatus() {
+        return true;
+    }
+}

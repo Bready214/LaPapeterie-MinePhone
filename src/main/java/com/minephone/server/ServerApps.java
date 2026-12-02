@@ -50,7 +50,7 @@ public final class ServerApps {
     public static boolean isAccountAction(String a) {
         return a.startsWith("app_") || a.startsWith("gram_") || a.equals("snap_send") || a.equals("snap_text") || a.equals("snap_open")
                 || a.equals("snap_sync") || a.equals("snap_add") || a.equals("snap_accept") || a.equals("snap_decline")
-                || a.equals("snap_remove") || (a.equals("typing") && false);
+                || a.equals("snap_remove") || a.equals("gram_dm") || a.equals("gram_dm_read") || (a.equals("typing") && false);
     }
 
     /** Aiguille les actions MineGram / MineChats ; true si traité. */
@@ -64,16 +64,25 @@ public final class ServerApps {
             }
             case "app_login" -> {
                 String app = t.getString("app");
-                String email = t.getString("email").trim().toLowerCase();
-                if (!email.contains("@")) email += "@" + ServerMail.DOMAIN;
+                // Connexion par identifiant (l'adresse e-mail ne sert qu'à l'inscription) ; l'ancienne
+                // connexion par adresse reste acceptée.
+                String id = t.getString("user").trim().toLowerCase();
+                if (id.isEmpty()) id = t.getString("email").trim().toLowerCase();
+                String email = null;
+                if (id.contains("@")) email = id;
+                else {
+                    CompoundTag us = users(d, app);
+                    for (String k : us.getAllKeys()) if (us.getString(k).equalsIgnoreCase(id.startsWith("@") ? id.substring(1) : id)) email = k;
+                }
+                if (email == null) email = "?";
                 CompoundTag acc = accounts(d).getCompound(app + ":" + email);
                 if (acc.isEmpty() || !acc.getString("pass").equals(ServerMail.hash(app + email, t.getString("pass")))) {
-                    ServerMail.msg(p, "Adresse ou mot de passe incorrect");
+                    ServerMail.msg(p, app.equals("gram") ? "minegram" : "minechats", "Identifiant ou mot de passe incorrect");
                     reply(p, app, null);
                     return true;
                 }
                 SESSIONS.computeIfAbsent(p.getUUID(), k -> new HashMap<>()).put(app, email);
-                ServerMail.msg(p, (app.equals("gram") ? "MineGram" : "MineChats") + " : connecté en tant que @" + users(d, app).getString(email));
+                ServerMail.msg(p, app.equals("gram") ? "minegram" : "minechats", (app.equals("gram") ? "MineGram" : "MineChats") + " : connecté en tant que @" + users(d, app).getString(email));
                 reply(p, app, email);
                 return true;
             }
@@ -124,27 +133,27 @@ public final class ServerApps {
         if (!email.contains("@")) email += "@" + ServerMail.DOMAIN;
         String pass = t.getString("pass");
         if (!user.matches(ServerSnap.USER_RULE)) {
-            ServerMail.msg(p, "Identifiant invalide : 3 à 16 caractères (a-z, 0-9, . _)");
+            ServerMail.msg(p, app.equals("gram") ? "minegram" : "minechats", "Identifiant invalide : 3 à 16 caractères (a-z, 0-9, . _)");
             return;
         }
         if (pass.length() < 4) {
-            ServerMail.msg(p, "Mot de passe : 4 caractères minimum");
+            ServerMail.msg(p, app.equals("gram") ? "minegram" : "minechats", "Mot de passe : 4 caractères minimum");
             return;
         }
         // L'adresse doit être une vraie boîte MineMail appartenant au joueur.
         CompoundTag mail = ServerMail.sub(d, "acc").getCompound(email);
         if (mail.isEmpty() || !mail.getString("uuid").equals(p.getUUID().toString())) {
-            ServerMail.msg(p, "Utilise une de tes adresses MineMail (crée-la dans l'appli Mail)");
+            ServerMail.msg(p, app.equals("gram") ? "minegram" : "minechats", "Utilise une de tes adresses MineMail (crée-la dans l'appli Mail)");
             return;
         }
         if (accounts(d).contains(app + ":" + email)) {
-            ServerMail.msg(p, "Un compte existe déjà avec cette adresse : connecte-toi");
+            ServerMail.msg(p, app.equals("gram") ? "minegram" : "minechats", "Un compte existe déjà avec cette adresse : connecte-toi");
             return;
         }
         CompoundTag u = users(d, app);
         for (String k : u.getAllKeys())
             if (u.getString(k).equalsIgnoreCase(user)) {
-                ServerMail.msg(p, "Cet identifiant est déjà pris");
+                ServerMail.msg(p, app.equals("gram") ? "minegram" : "minechats", "Cet identifiant est déjà pris");
                 return;
             }
         CompoundTag acc = new CompoundTag();
@@ -161,7 +170,7 @@ public final class ServerApps {
         ServerMail.deliver(p.server, "bienvenue@" + (app.equals("gram") ? "minegram.com" : "minechats.com"), email,
                 "Bienvenue sur " + (app.equals("gram") ? "MineGram" : "MineChats") + " !",
                 "Ton compte @" + user + " est prêt. Connecte-toi avec cette adresse et ton mot de passe, sur le téléphone ou l'ordinateur.");
-        ServerMail.msg(p, "Compte @" + user + " créé");
+        ServerMail.msg(p, app.equals("gram") ? "minegram" : "minechats", "Compte @" + user + " créé");
         reply(p, app, email);
     }
 }

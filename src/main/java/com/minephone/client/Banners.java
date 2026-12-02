@@ -55,6 +55,19 @@ public final class Banners {
             Ui.roundRect(g, w - tw - 6, 6, tw, 14, 7, 0xC0101012);
             g.drawString(font, s, w - tw, 9, e.paused ? 0xFFB0B0B8 : 0xFFFF4D6A, false);
         }
+        // Guidage GPS téléphone rangé
+        if (Gps.active && !(mc.screen instanceof PhoneScreen)) {
+            int[] t = Gps.nextTurn();
+            if (t != null) {
+                String arrow = t[1] == -1 ? "↰" : t[1] == 1 ? "↱" : t[1] == 2 ? "⚑" : "↑";
+                String l1 = Gps.distanceText(Gps.distTo(t[0])), l2 = Gps.durationText(Gps.remaining()) + " · " + Gps.distanceText(Gps.remaining());
+                int gw = Math.max(font.width(l1), font.width(l2)) + 36;
+                Ui.roundRect(g, 6, 30, gw, 26, 8, 0xE00F7B4F);
+                Ui.scaled(g, arrow, 18, 34, 1.8f, 0xFFFFFFFF, true);
+                g.drawString(font, l1, 30, 34, 0xFFFFFFFF, false);
+                g.drawString(font, l2, 30, 45, 0xFFD8F5E6, false);
+            }
+        }
         Banner b = QUEUE.peekFirst();
         if (b == null) return;
         long now = System.currentTimeMillis();

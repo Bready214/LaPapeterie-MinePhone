@@ -25,7 +25,7 @@ public class GramSite implements BrowserWin.Site {
         t.putString("app", "gram");
         t.putString("email", lMail.value.trim());
         t.putString("pass", lPass.value);
-        if (create) t.putString("user", lUser.value.trim());
+        t.putString("user", lUser.value.trim());
         act(create ? "app_register" : "app_login", t);
         lPass.value = "";
     }
@@ -70,11 +70,30 @@ public class GramSite implements BrowserWin.Site {
     public int render(BrowserWin b, ComputerScreen os, GuiGraphics g, int x, int y, int w, int viewH) {
         g.fill(x, y, x + w, y + Math.max(viewH, 100), 0xFFFAFAFA);
         // Barre latérale
-        int side = Math.min(110, w / 4);
+        boolean mob = Sites.mobile(os);
+        int side = mob ? -12 : Math.min(110, w / 4);
+        if (mob) {
+            g.fill(x, y, x + w, y + 24, 0xFFFFFFFF);
+            g.fill(x, y + 24, x + w, y + 25, Sites.LINE);
+            Pc.scaled(g, "§o§lMineGram", x + 8, y + 7, 1.2f, Sites.TEXT);
+            String[][] nav = {{"⌂", "home"}, {"⌕", "all"}, {"⟳", "sync"}};
+            for (int i = 0; i < 3; i++) {
+                int nx = x + w - 54 + i * 16;
+                boolean sel = (nav[i][1].equals("all") && all) || (nav[i][1].equals("home") && !all);
+                Pc.text(g, (sel ? "§l" : "") + nav[i][0], nx, y + 8, Sites.TEXT);
+                String id = nav[i][1];
+                os.hit(nx - 3, y + 3, 14, 18, () -> {
+                    if (id.equals("sync")) sync();
+                    else all = id.equals("all");
+                });
+            }
+            y += 26;
+        } else {
         g.fill(x + side, y, x + side + 1, y + Math.max(viewH, 2000), Sites.LINE);
         Pc.scaled(g, "§o§lMineGram", x + 10, y + 12, 1.3f, Sites.TEXT);
+        }
         String[][] nav = {{"⌂", "Accueil", "home"}, {"⌕", "Explorer", "all"}, {"⟳", "Actualiser", "sync"}};
-        for (int i = 0; i < nav.length; i++) {
+        for (int i = 0; i < nav.length && !mob; i++) {
             int ny = y + 40 + i * 20;
             boolean sel = (nav[i][2].equals("all") && all) || (nav[i][2].equals("home") && !all);
             Pc.text(g, nav[i][0] + "  " + (sel ? "§l" : "") + nav[i][1], x + 12, ny, Sites.TEXT);
@@ -84,25 +103,26 @@ public class GramSite implements BrowserWin.Site {
                 else all = id.equals("all");
             });
         }
-        if (!ClientPhone.gramMe.isEmpty()) {
+        if (!ClientPhone.gramMe.isEmpty() && !mob) {
             com.minephone.client.gui.Ui.circle(g, x + 18, y + 120, 7, 0xFFC13584);
             Pc.centered(g, ClientPhone.gramMe.substring(0, 1).toUpperCase(), x + 18, y + 116, 0xFFFFFFFF);
             Pc.scaled(g, Pc.clip("@" + ClientPhone.gramMe, (int) ((side - 32) / 0.8f)), x + 29, y + 117, 0.8f, Sites.TEXT);
         }
         // Fil
         int fx = x + side + 12, fw = Math.min(240, w - side - 24);
+        int y0 = mob ? y - 26 : y;
         int cy = y + 12;
         if (ClientPhone.gramMe.isEmpty()) {
             Sites.box(g, fx, cy, fw, create ? 120 : 86, 0xFFFFFFFF, Sites.LINE);
             int ly = cy + 8;
             Pc.scaled(g, create ? "§lCréer un compte MineGram" : "§lSe connecter à MineGram", fx + 8, ly, 1f, Sites.TEXT);
             ly += 14;
+            lUser.render(os, g, fx + 8, ly, fw - 16, 14);
+            ly += 18;
             if (create) {
-                lUser.render(os, g, fx + 8, ly, fw - 16, 14);
+                lMail.render(os, g, fx + 8, ly, fw - 16, 14);
                 ly += 18;
             }
-            lMail.render(os, g, fx + 8, ly, fw - 16, 14);
-            ly += 18;
             lPass.secret = true;
             lPass.onEnter = v -> submit();
             lPass.render(os, g, fx + 8, ly, fw - 16, 14);
