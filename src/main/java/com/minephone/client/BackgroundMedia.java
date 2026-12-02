@@ -61,8 +61,20 @@ public final class BackgroundMedia {
     public static void applyVolume(MCEFBrowser b) {
         if (b == null) return;
         float v = ClientPhone.setting("mediaVol", 80) / 100f * ClientBt.hostFactor();
-        b.executeJavaScript("(function(){var m=document.querySelectorAll('video,audio');"
-                + "for(var i=0;i<m.length;i++){m[i].volume=" + v + ";}})();", "", 0);
+        b.executeJavaScript(volumeJs(v), "", 0);
+    }
+
+    /**
+     * Volume imposé par la page elle-même : chaque lecteur qui démarre, change de piste ou remonte son volume
+     * (nouveau morceau, publicité, rechargement) est ramené tout de suite au volume du téléphone.
+     */
+    public static String volumeJs(float v) {
+        return "(function(){window.__mpVol=" + v + ";"
+                + "if(!window.__mpHook){window.__mpHook=1;"
+                + "var f=function(e){var t=e.target;if(t&&(t.tagName==='VIDEO'||t.tagName==='AUDIO')&&Math.abs(t.volume-window.__mpVol)>0.005)t.volume=window.__mpVol;};"
+                + "['play','playing','loadstart','loadeddata','canplay','volumechange','durationchange'].forEach(function(n){document.addEventListener(n,f,true);});"
+                + "var p=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){try{this.volume=window.__mpVol;}catch(x){}return p.apply(this,arguments);};}"
+                + "var m=document.querySelectorAll('video,audio');for(var i=0;i<m.length;i++){m[i].volume=window.__mpVol;}})();";
     }
 
     public static void applyVolumeAll() {

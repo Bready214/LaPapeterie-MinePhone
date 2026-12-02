@@ -126,7 +126,7 @@ public class BrowserApp extends App {
     @Override
     public void tick() {
         current = this;
-        if (browser != null && ticks % 20 == 0) com.minephone.client.BackgroundMedia.applyVolume(browser);
+        if (browser != null && ticks % 5 == 0) com.minephone.client.BackgroundMedia.applyVolume(browser);
         if (browser != null && ++ticks % 10 == 0 && os.focused != url) {
             String cur = browser.getURL();
             // YouTube Music : page d'erreur (« Une erreur s'est produite », hors ligne, plantage du rendu)

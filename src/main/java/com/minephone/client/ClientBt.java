@@ -180,7 +180,9 @@ public final class ClientBt {
 
     /** Appelé à chaque tick client. */
     public static void tick() {
-        if (++ticks % 20 != 0) return;
+        // Volume du téléphone réimposé 4 fois par seconde (une page qui se recharge perd son réglage).
+        if (++ticks % 5 == 0 && Minecraft.getInstance().player != null) BackgroundMedia.applyVolumeAll();
+        if (ticks % 20 != 0) return;
         if (scanning && System.currentTimeMillis() - scanAt > 4000) scanning = false;
         var mc = Minecraft.getInstance();
         if (mc.player == null) return;
@@ -191,7 +193,6 @@ public final class ClientBt {
             for (var e : BackgroundMedia.all().values()) if (!e.paused) src = e.browser;
             if (src == null) src = com.minephone.client.gui.apps.BrowserApp.currentBrowser();
             if (src != null) src.executeJavaScript(PROBE, "", 0);
-            BackgroundMedia.applyVolumeAll();
         }
         // Auditeurs : un navigateur caché par enceinte proche.
         String dim = mc.level == null ? "" : mc.level.dimension().location().toString();
@@ -216,8 +217,9 @@ public final class ClientBt {
             }
             double target = l.paused ? l.pos : l.pos + (System.currentTimeMillis() - l.at) / 1000.0;
             float vol = (float) (base * Math.max(0, 1 - d / HEAR));
+            l.browser.executeJavaScript(BackgroundMedia.volumeJs(vol), "", 0);
             l.browser.executeJavaScript("(function(){var m=document.querySelectorAll('video,audio');for(var i=0;i<m.length;i++){var v=m[i];"
-                    + "v.volume=" + vol + ";if(Math.abs(v.currentTime-" + target + ")>3)v.currentTime=" + target + ";"
+                    + "if(Math.abs(v.currentTime-" + target + ")>3)v.currentTime=" + target + ";"
                     + (l.paused ? "v.pause();" : "if(v.paused)v.play();") + "}})();", "", 0);
         }
     }
