@@ -62,6 +62,7 @@ public final class Gps {
     private static final String CAR_ROAD = "flenixroads:road_block_fine";
     /** Vrai si au moins une route existe dans la zone du calcul (sinon on se rabat sur l'herbe et la terre). */
     private static boolean roadsHere;
+    private static final String PATH = "minecraft:dirt_path";
 
     private static String id(BlockState s) {
         return net.minecraftforge.registries.ForgeRegistries.BLOCKS.getKey(s.getBlock()).toString();
@@ -82,12 +83,14 @@ public final class Gps {
         int c;
         if (car) {
             // Voiture : la route FlenixRoads d'abord ; s'il n'y en a aucune, l'herbe et la terre.
+            // Les chemins de terre (pelle sur l'herbe) sont privilégiés pour rejoindre la route.
             if (id.equals(CAR_ROAD)) c = 1;
-            else if (grassOrDirt(id)) c = roadsHere ? 12 : 1;
-            else c = roadsHere ? 20 : 6;
+            else if (id.equals(PATH)) c = roadsHere ? 3 : 1;
+            else if (grassOrDirt(id)) c = roadsHere ? 12 : 3;
+            else c = roadsHere ? 20 : 8;
         } else {
-            // À pied : tous les blocs FlenixRoads (trottoirs, passages…), l'herbe et la terre.
-            c = id.startsWith("flenixroads:") || grassOrDirt(id) ? 1 : 4;
+            // À pied : blocs FlenixRoads et chemins d'abord, puis l'herbe et la terre.
+            c = id.startsWith("flenixroads:") || id.equals(PATH) ? 1 : grassOrDirt(id) ? 3 : 8;
         }
         return new int[]{c, y};
     }
