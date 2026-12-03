@@ -137,7 +137,9 @@ public final class ClientPhone {
 
     public static List<String> apps() {
         List<String> out = new ArrayList<>();
-        for (Tag t : phone.getList("apps", Tag.TAG_STRING)) out.add(t.getAsString());
+        // Applis supprimées du téléphone (ex. TikTok) ignorées
+        for (Tag t : phone.getList("apps", Tag.TAG_STRING))
+            if (com.minephone.client.gui.Apps.ALL.containsKey(t.getAsString())) out.add(t.getAsString());
         return out;
     }
 

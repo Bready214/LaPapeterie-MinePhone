@@ -269,8 +269,9 @@ public class BrowserApp extends App {
     @Override
     public boolean scroll(double mx, double my, double d) {
         if (!inside(mx, my) || browser == null) return false;
-        if (home.contains("tiktok")) {
-            // TikTok mobile ignore la molette : on fait défiler nous-mêmes le conteneur de la vidéo visible.
+        String cu = browser.getURL();
+        if (cu != null && cu.contains("/shorts")) {
+            // YouTube Shorts ignore la molette : on fait défiler nous-mêmes le conteneur de la vidéo visible.
             long now = System.currentTimeMillis();
             if (now - lastSwipe < 400) return true;
             lastSwipe = now;

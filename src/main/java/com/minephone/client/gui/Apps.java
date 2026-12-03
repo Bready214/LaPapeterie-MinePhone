@@ -29,8 +29,6 @@ public final class Apps {
                 "Réseaux", 84.2f, false, MineChatsApp::new);
         add("minegram", "MineGram", "Mine Inc.", "Partage tes plus belles photos, like et commente celles de tes amis, abonne-toi aux autres joueurs.",
                 "Réseaux", 196.8f, false, MineGramApp::new);
-        add("tiktok", "TikTok", "TikTok Ltd.", "Des vidéos courtes à faire défiler sans fin (molette pour passer à la suivante).",
-                "Vidéo", 238.4f, false, () -> new BrowserApp("https://www.tiktok.com/foryou", true));
         add("ytmusic", "YouTube Music", "Google", "Écoute ta musique, même téléphone rangé : la lecture continue en arrière-plan.",
                 "Musique", 118.9f, false, () -> new BrowserApp("https://music.youtube.com", true, "ytmusic"));
         add("mail", "Mail", "MineMail", "Ta boîte MineMail : lire, écrire, et ton compte MineConnect.", "Productivité", 8.5f, false, MailApp::new);
