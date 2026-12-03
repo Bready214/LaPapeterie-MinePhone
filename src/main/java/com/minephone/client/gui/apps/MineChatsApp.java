@@ -22,7 +22,8 @@ public class MineChatsApp extends App {
     private boolean story;
     private int secs = 5;
     private final TextField caption = new TextField("Ajouter une légende…").emoji();
-    private final Deque<CompoundTag> queue = new ArrayDeque<>();
+    private final List<CompoundTag> queue = new ArrayList<>();
+    private int qi = -1;
     private CompoundTag current;
     private long shownAt;
     private boolean viewingStory;
@@ -201,6 +202,14 @@ public class MineChatsApp extends App {
             endView();
             return true;
         }
+        if (page.equals("map")) {
+            page = "chats";
+            return true;
+        }
+        if (page.equals("gallery") || page.equals("memories")) {
+            page = "stories";
+            return true;
+        }
         if (page.equals("send") || page.equals("chat") || page.equals("add") || page.equals("group") || page.equals("me")) {
             page = "chats";
             chatWith = "";
@@ -256,17 +265,27 @@ public class MineChatsApp extends App {
     private void startView(List<CompoundTag> list, boolean stories) {
         queue.clear();
         queue.addAll(list);
+        qi = -1;
         viewingStory = stories;
         page = "view";
         next();
     }
 
     private void next() {
-        current = queue.pollFirst();
-        if (current == null) {
+        show(qi + 1);
+    }
+
+    private void prev() {
+        show(Math.max(0, qi - 1));
+    }
+
+    private void show(int i) {
+        if (i < 0 || i >= queue.size()) {
             endView();
             return;
         }
+        qi = i;
+        current = queue.get(i);
         shownAt = System.currentTimeMillis();
         if (com.minephone.client.VideoCache.isVideo(current.getLong("p"))) com.minephone.client.VideoCache.play(current.getLong("p"));
         if (!viewingStory) {
@@ -279,7 +298,14 @@ public class MineChatsApp extends App {
     private void endView() {
         current = null;
         queue.clear();
+        qi = -1;
         page = viewingStory ? "stories" : chatWith.isEmpty() ? "chats" : "chat";
+    }
+
+    private static void keep(long pid) {
+        CompoundTag t = ClientPhone.action("photo_keep");
+        t.putLong("pid", pid);
+        Net.toServer(t);
     }
 
     @Override
@@ -292,6 +318,14 @@ public class MineChatsApp extends App {
             case "add" -> renderAdd(g);
             case "view" -> renderView(g);
             case "send" -> renderSend(g);
+            case "gallery" -> {
+                g.fill(x, y, x + w, y + h, Ui.dark() ? 0xFF000000 : 0xFFFFFFFF);
+                navBar(g, "Story depuis la galerie", "Retour", () -> page = "stories", null, null);
+                PhotosApp.grid(this, os, g, x, y + TOP + 22, w, h - TOP - 24, scroll, pid -> openSend(pid, 1));
+                if (ClientPhone.gallery.length == 0) Ui.centered(g, "Galerie vide", x + w / 2, y + h / 2, Ui.sub());
+            }
+            case "memories" -> renderMemories(g);
+            case "map" -> renderMap(g);
             case "chat" -> renderChat(g);
             case "group" -> {
                 g.fill(x, y, x + w, y + h, Ui.dark() ? 0xFF000000 : 0xFFFFFFFF);
@@ -346,6 +380,17 @@ public class MineChatsApp extends App {
         Net.toServer(t);
         chatInput.value = "";
         scroll = 0;
+    }
+
+    private static final int VIOLET = 0xFFA05CFF, CHAT_BLUE = 0xFF0EADFF;
+
+    private static boolean isVid(CompoundTag s) {
+        return com.minephone.client.VideoCache.isVideo(s.getLong("p"));
+    }
+
+    /** Couleur Snapchat : violet = vidéo, rouge = photo, bleu = chat. */
+    private static int kindColor(CompoundTag s) {
+        return isText(s) ? CHAT_BLUE : isVid(s) ? VIOLET : Ui.RED;
     }
 
     private static boolean isText(CompoundTag s) {
@@ -444,6 +489,8 @@ public class MineChatsApp extends App {
                 manager.open("snap", chatWith);
                 page = "ginfo";
             });
+            Ui.scaled(g, "☎", x + w - 34, y + TOP + 4, 1.3f, Ui.fg(), true);
+            os.hit(x + w - 44, y + TOP, 20, 20, () -> com.minephone.client.Groups.call("snap", chatWith));
         } else {
             Ui.scaled(g, "◉", x + w - 14, y + TOP + 4, 1.3f, Ui.fg(), true);
             os.hit(x + w - 24, y + TOP, 22, 20, () -> takeSnap(chatWith));
@@ -504,18 +551,19 @@ public class MineChatsApp extends App {
                 String status;
                 int col;
                 if (!unread.isEmpty()) {
+                    boolean vid = unread.stream().anyMatch(MineChatsApp::isVid);
                     status = "■ Nouveau snap" + (unread.size() > 1 ? " (" + unread.size() + ")" : "");
-                    col = Ui.RED;
+                    col = vid ? VIOLET : Ui.RED;
                 } else if (unreadText > 0) {
                     status = "■ Nouveau chat" + (unreadText > 1 ? " (" + unreadText + ")" : "");
-                    col = 0xFF0EADFF;
+                    col = CHAT_BLUE;
                 } else if (lastAny != null && lastAny == lastSent) {
-                    boolean txt = isText(lastSent);
-                    status = lastSent.getBoolean("o") ? (txt ? "▷ Vu" : "▷ Ouvert") : "► Envoyé";
-                    col = lastSent.getBoolean("o") ? Ui.sub() : (txt ? 0xFF0EADFF : 0xFFFF3B6A);
+                    boolean opened = lastSent.getBoolean("o");
+                    status = opened ? (isText(lastSent) ? "▷ Vu" : "▷ Ouvert") : "► Envoyé";
+                    col = kindColor(lastSent);
                 } else if (lastAny != null) {
                     status = isText(lastAny) ? "□ Chat reçu" : "□ Reçu";
-                    col = Ui.sub();
+                    col = kindColor(lastAny);
                 } else {
                     status = "Touche pour discuter";
                     col = Ui.sub();
@@ -524,7 +572,7 @@ public class MineChatsApp extends App {
                 g.drawString(font, Ui.clip(font, status + when, w - 80), x + 36, ry + 15, col, false);
                 int sc = ClientPhone.scores.getInt(f);
                 if (sc > 0) {
-                    String sco = sc + " ✦";
+                    String sco = sc + "🔥" + (ClientPhone.snapWarn.getBoolean(f) ? "⌛" : "");
                     g.drawString(font, sco, x + w - 26 - font.width(sco), ry + 9, 0xFFFF9500, false);
                 }
                 // Raccourci appareil photo pour snapper directement cet ami
@@ -554,6 +602,20 @@ public class MineChatsApp extends App {
                 if (friend) friendsBy.computeIfAbsent(f, k -> new ArrayList<>()).add(s);
                 else if (s.getBoolean("pub")) publicBy.computeIfAbsent(f, k -> new ArrayList<>()).add(s);
             }
+            int hb = (w - 24) / 2;
+            Ui.roundRect(g, x + 8, ry, hb, 16, 8, Ui.dark() ? 0xFF2C2C2E : 0xFFEDEDF0);
+            Ui.centered(g, "🖼 Story galerie", x + 8 + hb / 2, ry + 4, Ui.fg());
+            os.hit(x + 8, ry, hb, 16, () -> {
+                page = "gallery";
+                scroll = 0;
+            });
+            Ui.roundRect(g, x + 16 + hb, ry, hb, 16, 8, Ui.dark() ? 0xFF2C2C2E : 0xFFEDEDF0);
+            Ui.centered(g, "⟲ Souvenirs" + (ClientPhone.snapMem.isEmpty() ? "" : " (" + ClientPhone.snapMem.size() + ")"), x + 16 + hb + hb / 2, ry + 4, Ui.fg());
+            os.hit(x + 16 + hb, ry, hb, 16, () -> {
+                page = "memories";
+                scroll = 0;
+            });
+            ry += 22;
             Ui.text(g, "Amis", x + 8, ry, Ui.fg());
             ry += 12;
             ry = storyGrid(g, friendsBy, ry, false);
@@ -647,8 +709,13 @@ public class MineChatsApp extends App {
         // Barre du bas : chats, appareil photo, stories
         int by = y + h - 52;
         g.fill(x, by, x + w, y + h, 0xFF000000);
-        Ui.scaled(g, "✉", x + w / 6f, by + 12, 1.4f, stories ? 0xFF8E8E93 : Ui.SNAP, true);
-        os.hit(x, by, w / 3, 40, () -> {
+        Ui.scaled(g, "⌖", x + w / 10f, by + 12, 1.4f, 0xFF8E8E93, true);
+        os.hit(x, by, w / 5, 40, () -> {
+            page = "map";
+            mapAt = 0;
+        });
+        Ui.scaled(g, "✉", x + w * 3 / 10f, by + 12, 1.4f, stories ? 0xFF8E8E93 : Ui.SNAP, true);
+        os.hit(x + w / 5, by, w / 5, 40, () -> {
             page = "chats";
             scroll = 0;
         });
@@ -673,7 +740,7 @@ public class MineChatsApp extends App {
             Ui.centered(g, Ui.clip(font, cap, w - 8), x + w / 2, cy + 3, 0xFFFFFFFF);
         }
         long life = life(current);
-        float left = 1 - Math.min(1, (System.currentTimeMillis() - shownAt) / (float) life);
+        float done = Math.min(1, (System.currentTimeMillis() - shownAt) / (float) life), left = 1 - done;
         String who = current.getString("f").equals(ClientPhone.snapKey) ? "Moi" : ClientPhone.snapName(current.getString("f"));
         g.drawString(font, Ui.clip(font, who, w - 50), x + 8, y + TOP + 4, 0xFFFFFFFF, true);
         g.drawString(font, Ui.gameStamp(current), x + 8, y + TOP + 14, 0xFFCCCCCC, true);
@@ -681,9 +748,26 @@ public class MineChatsApp extends App {
         int cx = x + w - 16, cy = y + TOP + 10;
         Ui.circle(g, cx, cy, 7, 0x80FFFFFF);
         Ui.centered(g, String.valueOf((int) Math.ceil(left * life / 1000)), cx, cy - 4, 0xFFFFFFFF);
-        g.fill(x, y + TOP - 2, x + w, y + TOP, 0x50FFFFFF);
-        g.fill(x, y + TOP - 2, (int) (x + w * (1 - left)), y + TOP, 0xFFFFFFFF);
+        // Barre de progression : un segment par snap de la story
+        int n = Math.max(1, queue.size()), gap = 2, bx = x + 4, bw = w - 8;
+        int seg = Math.max(2, (bw - gap * (n - 1)) / n);
+        for (int i = 0; i < n; i++) {
+            int sx0 = bx + i * (seg + gap), sx1 = i == n - 1 ? bx + bw : sx0 + seg;
+            g.fill(sx0, y + TOP - 3, sx1, y + TOP - 1, 0x50FFFFFF);
+            float f = i < qi ? 1 : i == qi ? done : 0;
+            if (f > 0) g.fill(sx0, y + TOP - 3, sx0 + Math.round((sx1 - sx0) * f), y + TOP - 1, 0xFFFFFFFF);
+        }
+        // Enregistrer dans la galerie
+        long pid = current.getLong("p");
+        int kx = x + w - 30, ky = y + h - 30;
+        Ui.circle(g, kx + 10, ky + 10, 10, 0x90000000);
+        Ui.centered(g, "⬇", kx + 10, ky + 6, 0xFFFFFFFF);
+        os.hit(kx, ky, 20, 20, () -> keep(pid));
+        Ui.scaled(g, "Clic droit : ◀ précédent · suivant ▶", x + w / 2f, y + h - 10, 0.6f, 0xA0FFFFFF, true);
+        // Clic gauche : suivant ; clic droit à gauche : précédent, à droite : suivant
         os.hit(x, y, w, h, this::next);
+        os.rhit(x, y, w / 2, h, this::prev);
+        os.rhit(x + w / 2, y, w - w / 2, h, this::next);
     }
 
     private void renderSend(GuiGraphics g) {
@@ -733,6 +817,159 @@ public class MineChatsApp extends App {
             page = "chats";
             ClientPhone.notify("minechats", "MineChats", "Snap envoyé !");
         });
+    }
+
+    private long mapAt;
+    private int mapZoom = 1;
+    private String mapSel = "";
+
+    /** Carte Snap : toi au centre, tes amis connectés (hors mode fantôme) ; toucher un ami pour discuter ou s'y rendre. */
+    private void renderMap(GuiGraphics g) {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc.player == null) return;
+        if (System.currentTimeMillis() - mapAt > 2000) {
+            mapAt = System.currentTimeMillis();
+            AppLogin.send("snap_map", new CompoundTag());
+        }
+        int top = y + TOP, mh = h - TOP;
+        double px = mc.player.getX(), pz = mc.player.getZ();
+        os.pushClip(g, x, top, x + w, y + h);
+        GpsApp.drawMap(g, x, top, w, mh, mapZoom, px, pz);
+        int cx = x + w / 2, cy = top + mh / 2;
+        // Moi
+        Ui.circle(g, cx, cy, 8, 0xFFFFFFFF);
+        Ui.circle(g, cx, cy, 7, ClientPhone.snapGhost ? 0xFF8E8E93 : Ui.SNAP);
+        Ui.centered(g, "☺", cx, cy - 4, 0xFF000000);
+        // Amis
+        for (CompoundTag f : ClientPhone.snapMap) {
+            String k = f.getString("k");
+            int fx = cx + (int) ((f.getInt("x") + 0.5 - px) * mapZoom), fz = cy + (int) ((f.getInt("z") + 0.5 - pz) * mapZoom);
+            boolean out = fx < x + 10 || fx > x + w - 10 || fz < top + 10 || fz > y + h - 40;
+            fx = Math.max(x + 10, Math.min(x + w - 10, fx));
+            fz = Math.max(top + 10, Math.min(y + h - 40, fz));
+            String nm = ClientPhone.snapName(k);
+            Ui.circle(g, fx, fz, 9, 0xFFFFFFFF);
+            MessagesApp.avatar(g, nm, fx - 8, fz - 8, 16);
+            int dist = (int) Math.sqrt(Math.pow(f.getInt("x") - px, 2) + Math.pow(f.getInt("z") - pz, 2));
+            String lab = Ui.clip(font, nm, 70) + (out ? " · " + dist + " m" : "");
+            int lw = font.width(lab) + 6;
+            Ui.roundRect(g, fx - lw / 2, fz + 10, lw, 11, 5, 0xE0FFFFFF);
+            Ui.centered(g, lab, fx, fz + 12, 0xFF000000);
+            int sx = fx, sz = fz;
+            os.hit(sx - 10, sz - 10, 20, 32, () -> mapSel = k);
+        }
+        os.popClip(g);
+        // En-tête
+        Ui.roundRect(g, x + 6, top + 4, 22, 18, 9, 0xE0FFFFFF);
+        Ui.centered(g, "‹", x + 17, top + 9, 0xFF000000);
+        os.hit(x + 6, top + 4, 22, 18, () -> page = "chats");
+        Ui.roundRect(g, x + w / 2 - 34, top + 4, 68, 18, 9, 0xE0FFFFFF);
+        Ui.centered(g, "Snap Map", x + w / 2, top + 9, 0xFF000000);
+        String gh = ClientPhone.snapGhost ? "👻 Fantôme" : "👁 Visible";
+        int gw = font.width(gh) + 10;
+        Ui.roundRect(g, x + w - gw - 6, top + 4, gw, 18, 9, ClientPhone.snapGhost ? 0xE0303034 : 0xE0FFFFFF);
+        Ui.centered(g, gh, x + w - gw / 2 - 6, top + 9, ClientPhone.snapGhost ? 0xFFFFFFFF : 0xFF000000);
+        os.hit(x + w - gw - 6, top + 4, gw, 18, () -> {
+            CompoundTag t = new CompoundTag();
+            t.putBoolean("on", !ClientPhone.snapGhost);
+            ClientPhone.snapGhost = !ClientPhone.snapGhost;
+            AppLogin.send("snap_ghost", t);
+        });
+        // Zoom
+        Ui.roundRect(g, x + w - 22, top + 28, 16, 30, 6, 0xE0FFFFFF);
+        Ui.centered(g, "+", x + w - 14, top + 32, 0xFF333333);
+        Ui.centered(g, "−", x + w - 14, top + 46, 0xFF333333);
+        os.hit(x + w - 22, top + 28, 16, 15, () -> mapZoom = Math.min(3, mapZoom + 1));
+        os.hit(x + w - 22, top + 43, 16, 15, () -> mapZoom = Math.max(1, mapZoom - 1));
+        // Ami sélectionné
+        CompoundTag sel = null;
+        for (CompoundTag f : ClientPhone.snapMap) if (f.getString("k").equals(mapSel)) sel = f;
+        int cardY = y + h - 34;
+        Ui.roundRect(g, x + 6, cardY, w - 12, 28, 10, Ui.dark() ? 0xF01C1C1E : 0xF0FFFFFF);
+        if (sel == null) {
+            String s = ClientPhone.snapMap.isEmpty() ? "Aucun ami visible sur la carte" : ClientPhone.snapMap.size() + " ami(s) sur la carte · touche un ami";
+            Ui.centered(g, Ui.clip(font, s, w - 20), x + w / 2, cardY + 10, Ui.sub());
+        } else {
+            CompoundTag f = sel;
+            String k = f.getString("k");
+            g.drawString(font, Ui.clip(font, ClientPhone.snapName(k), w / 2 - 10), x + 12, cardY + 4, Ui.fg(), false);
+            Ui.scaled(g, f.getInt("x") + " " + f.getInt("y") + " " + f.getInt("z"), x + 12, cardY + 16, 0.7f, Ui.sub(), false);
+            int bx = x + w - 92;
+            Ui.roundRect(g, bx, cardY + 6, 40, 16, 8, 0xFF0EADFF);
+            Ui.centered(g, "Chat", bx + 20, cardY + 10, 0xFFFFFFFF);
+            os.hit(bx, cardY + 6, 40, 16, () -> openChat(k));
+            Ui.roundRect(g, bx + 44, cardY + 6, 40, 16, 8, 0xFF34C759);
+            Ui.centered(g, "Y aller", bx + 64, cardY + 10, 0xFFFFFFFF);
+            os.hit(bx + 44, cardY + 6, 40, 16, () -> {
+                com.minephone.client.Gps.start(f.getInt("x"), f.getInt("y"), f.getInt("z"), ClientPhone.snapName(k));
+                os.launch("gps", "");
+            });
+        }
+    }
+
+    private void openSend(long pid, int mode) {
+        sendPid = pid;
+        targets.clear();
+        storyMode = mode;
+        caption.value = "";
+        scroll = 0;
+        page = "send";
+    }
+
+    /** Souvenirs : snaps et stories envoyés il y a quelques jours. */
+    private void renderMemories(GuiGraphics g) {
+        g.fill(x, y, x + w, y + h, Ui.dark() ? 0xFF000000 : 0xFFFFFFFF);
+        navBar(g, "Souvenirs", "Retour", () -> page = "stories", null, null);
+        int top = y + TOP + 22;
+        List<CompoundTag> mem = new ArrayList<>(ClientPhone.snapMem);
+        Collections.reverse(mem);
+        if (mem.isEmpty()) {
+            Ui.centered(g, "Pas encore de souvenirs", x + w / 2, top + 30, Ui.sub());
+            for (String l : Ui.wrap(font, "Tes snaps et stories reviennent ici " + com.minephone.server.SnapStreaks.MEM_DAYS + " jours après leur envoi.", w - 30))
+                Ui.centered(g, l, x + w / 2, top += 12, Ui.sub());
+            return;
+        }
+        os.pushClip(g, x, top, x + w, y + h);
+        int cols = 3, cw = (w - 16) / cols, ch = cw * 4 / 3, ry = top + 2 - scroll;
+        long today = com.minephone.WorldCalendar.today(net.minecraft.client.Minecraft.getInstance().level).index()
+                - com.minephone.WorldCalendar.cfg.offsetDays;
+        String lastHead = "";
+        int i = 0;
+        for (CompoundTag m : mem) {
+            long day = Math.floorDiv(m.getLong("gt"), 24000);
+            long ago = today - day;
+            String head = ago < 7 ? "Il y a " + ago + " jours" : com.minephone.WorldCalendar.ofTime(m.getLong("gt")).full();
+            if (!head.equals(lastHead)) {
+                if (i % cols != 0) ry += ch + 4;
+                i = 0;
+                Ui.text(g, head, x + 8, ry + 2, Ui.fg());
+                ry += 14;
+                lastHead = head;
+            }
+            int sx = x + 6 + (i % cols) * (cw + 2), sy = ry;
+            PhotosApp.fit(g, m.getLong("p"), sx, sy, cw, ch);
+            if (isVid(m)) Ui.text(g, "▶", sx + 3, sy + 3, 0xFFFFFFFF);
+            long pid = m.getLong("p");
+            String cap = m.getString("cap");
+            os.hit(sx, sy, cw, ch, () -> {
+                CompoundTag v = m.copy();
+                v.putString("f", ClientPhone.snapKey);
+                startView(List.of(v), true);
+                page = "view";
+            });
+            os.rhit(sx, sy, cw, ch, () -> os.openMenu(
+                    new com.minephone.client.gui.PhoneScreen.MenuItem("Republier en story", () -> {
+                        openSend(pid, 1);
+                        caption.value = cap;
+                    }),
+                    new com.minephone.client.gui.PhoneScreen.MenuItem("Envoyer à un ami", () -> openSend(pid, 0)),
+                    new com.minephone.client.gui.PhoneScreen.MenuItem("Enregistrer dans la galerie", () -> keep(pid))));
+            if (++i % cols == 0) ry += ch + 4;
+        }
+        if (i % cols != 0) ry += ch + 4;
+        int contentH = ry + scroll - top;
+        os.popClip(g);
+        scroll = Math.max(0, Math.min(scroll, contentH - (y + h - top)));
     }
 
     private int check(GuiGraphics g, int ry, String label, boolean on, Runnable r) {

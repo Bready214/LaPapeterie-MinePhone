@@ -481,7 +481,7 @@ public class ComputerScreen extends Screen {
         if (mc.level != null) {
             long dt = (mc.level.getDayTime() + 6000) % 24000;
             time = String.format("%02d:%02d", dt / 1000, dt % 1000 * 60 / 1000);
-            date = "Jour " + (mc.level.getDayTime() / 24000 + 1);
+            date = com.minephone.WorldCalendar.today(mc.level).numeric();
         }
         int rx = width - 6;
         Pc.text(g, time, rx - Pc.font().width(time), ty + 3, fg());

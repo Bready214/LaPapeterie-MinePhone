@@ -13,7 +13,7 @@ public class CallView extends App {
         g.fillGradient(x, y, x + w, y + h, 0xFF3A3A40, 0xFF0E0E10);
         String st = ClientPhone.callState;
         String num = ClientPhone.callNum;
-        String name = ClientPhone.name(num);
+        String name = ClientPhone.callName();
         int cx = x + w / 2;
         // Avatar
         if (ClientPhone.contactPics.getLong(num) > 0) MessagesApp.contactAvatar(g, num, name, cx - 20, y + 38, 40, 0xFF36363C);
@@ -24,12 +24,16 @@ public class CallView extends App {
         }
         Ui.scaled(g, Ui.clip(font, name, (int) ((w - 16) / 1.4f)), cx, y + 86, 1.4f, 0xFFFFFFFF, true);
         String sub = switch (st) {
-            case "in" -> "Appel MinePhone…";
+            case "in" -> ClientPhone.callLabel.isEmpty() ? "Appel MinePhone…" : "Appel de groupe…";
             case "out" -> "Appel…";
             default -> Ui.duration(System.currentTimeMillis() - ClientPhone.callSince);
         };
         Ui.centered(g, sub, cx, y + 102, 0xFFC8C8CC);
-        if (st.equals("active") && !VoiceClient.micError.isEmpty()) Ui.centered(g, VoiceClient.micError, cx, y + 114, Ui.RED);
+        if (st.equals("active") && !ClientPhone.callLabel.isEmpty())
+            Ui.centered(g, ClientPhone.callPeople + " participant" + (ClientPhone.callPeople > 1 ? "s" : ""), cx, y + 114, 0xFFC8C8CC);
+        if (st.equals("active") && ClientPhone.callSvc)
+            Ui.scaled(g, "Voix : Simple Voice Chat", cx, y + 126, 0.7f, 0xFF8E8E93, true);
+        else if (st.equals("active") && !VoiceClient.micError.isEmpty()) Ui.centered(g, VoiceClient.micError, cx, y + 114, Ui.RED);
 
         int bs = Math.min(34, w / 5);
         int by = y + h - bs - 30;
@@ -37,7 +41,7 @@ public class CallView extends App {
             round(g, x + w / 4, by, bs, Ui.RED, "✆", "Refuser", () -> ClientPhone.send("call_hangup"));
             round(g, x + w * 3 / 4, by, bs, Ui.GREEN, "✆", "Accepter", () -> ClientPhone.send("call_answer"));
         } else {
-            if (st.equals("active")) {
+            if (st.equals("active") && !ClientPhone.callSvc) {
                 int ry = by - bs - 28;
                 round(g, x + w / 4, ry, bs, VoiceClient.muted ? 0xFFFFFFFF : 0x50FFFFFF, "✕",
                         VoiceClient.muted ? "Muet activé" : "Muet", () -> VoiceClient.muted = !VoiceClient.muted);

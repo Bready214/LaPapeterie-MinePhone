@@ -312,6 +312,23 @@ public class GpsApp extends App {
     }
 
     /** Mini-carte du trajet en bas à gauche de l'écran de jeu (téléphone rangé). */
+    /**
+     * Dessine la carte du monde autour du joueur (nord en haut). Renvoie le facteur pixels/bloc utilisé ;
+     * le centre de la zone correspond au point (cx, cz) du monde.
+     */
+    public static void drawMap(GuiGraphics g, int x, int y, int w, int h, int ppb, double cx, double cz) {
+        updateMap();
+        if (texId == null) return;
+        float u0 = (float) (cx - centerX + SIZE / 2.0 - (w / 2.0) / ppb), v0 = (float) (cz - centerZ + SIZE / 2.0 - (h / 2.0) / ppb);
+        g.fill(x, y, x + w, y + h, 0xFF2A2420);
+        g.pose().pushPose();
+        g.pose().translate(x, y, 0);
+        g.pose().scale(ppb, ppb, 1);
+        int vw = (int) Math.ceil(w / (double) ppb) + 1, vh = (int) Math.ceil(h / (double) ppb) + 1;
+        g.blit(texId, 0, 0, vw, vh, u0, v0, vw, vh, SIZE, SIZE);
+        g.pose().popPose();
+    }
+
     public static void renderMini(GuiGraphics g, int x, int y, int s) {
         var mc = Minecraft.getInstance();
         if (mc.player == null) return;

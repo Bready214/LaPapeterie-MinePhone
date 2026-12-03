@@ -30,9 +30,9 @@ public final class Banners {
         // Bandeau d'appel permanent si le téléphone est rangé.
         if (!ClientPhone.callState.isEmpty() && !(mc.screen instanceof PhoneScreen)) {
             String txt = switch (ClientPhone.callState) {
-                case "in" -> "Appel entrant : " + ClientPhone.name(ClientPhone.callNum);
-                case "out" -> "Appel de " + ClientPhone.name(ClientPhone.callNum) + "…";
-                default -> ClientPhone.name(ClientPhone.callNum) + "  " + Ui.duration(System.currentTimeMillis() - ClientPhone.callSince);
+                case "in" -> "Appel entrant : " + ClientPhone.callName();
+                case "out" -> "Appel de " + ClientPhone.callName() + "…";
+                default -> ClientPhone.callName() + "  " + Ui.duration(System.currentTimeMillis() - ClientPhone.callSince);
             };
             int y = 6;
             Ui.roundRect(g, bx, y, bw, 26, 13, 0xF0101012);

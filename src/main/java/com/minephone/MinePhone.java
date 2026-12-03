@@ -112,6 +112,7 @@ public class MinePhone {
                     .mapColor(net.minecraft.world.level.material.MapColor.COLOR_BLACK).strength(1f).noOcclusion()));
     public static final RegistryObject<Item> SPEAKER_ITEM = ITEMS.register("enceinte_bluetooth",
             () -> new net.minecraft.world.item.BlockItem(SPEAKER.get(), new Item.Properties()));
+    public static final RegistryObject<Item> AIRPODS = ITEMS.register("airpods", () -> new Item(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> SIM = ITEMS.register("sim_card", () -> new SimCardItem(new Item.Properties().stacksTo(1)));
 
     public static final RegistryObject<CreativeModeTab> TAB = TABS.register("main", () -> CreativeModeTab.builder()
@@ -125,6 +126,7 @@ public class MinePhone {
                 out.accept(PRINTER_ITEM.get());
                 out.accept(ZONE_TOOL.get());
                 out.accept(SPEAKER_ITEM.get());
+                out.accept(AIRPODS.get());
             }).build());
 
     public MinePhone() {
@@ -137,12 +139,15 @@ public class MinePhone {
         MinecraftForge.EVENT_BUS.addListener(this::serverTick);
         MinecraftForge.EVENT_BUS.addListener(this::logout);
         MinecraftForge.EVENT_BUS.addListener(this::commands);
+        MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.server.ServerStartingEvent e) -> com.minephone.server.ServerCalendar.start());
         MinecraftForge.EVENT_BUS.addListener(this::prefecture);
         MinecraftForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent e) -> {
             if (e.getEntity() instanceof net.minecraft.server.level.ServerPlayer p) {
                 com.minephone.server.ServerPermit.refreshCards(p);
                 com.minephone.server.ServerWeather.send(p);
                 com.minephone.server.ServerGps.send(p);
+                com.minephone.server.ServerCalendar.send(p);
+                com.minephone.server.ServerAirPods.sendAll(p);
                 com.minephone.compat.Names.of(p); // mémorise le nom RP pour l'affichage hors ligne
             }
         });
@@ -157,6 +162,7 @@ public class MinePhone {
             CallManager.tick(e.getServer());
             com.minephone.server.ServerPermit.tick(e.getServer());
             com.minephone.server.ServerSpeaker.tick(e.getServer());
+            com.minephone.server.ServerCalendar.tick(e.getServer());
         }
     }
 
@@ -180,8 +186,10 @@ public class MinePhone {
     /** /creditcraft donner <joueur> <montant> : pour tester la banque en attendant le mod d'économie. */
     private void commands(net.minecraftforge.event.RegisterCommandsEvent e) {
         businessCommands(e.getDispatcher());
+        com.minephone.server.ServerCalendar.register(e.getDispatcher());
         e.getDispatcher().register(net.minecraft.commands.Commands.literal("minephone")
                 .requires(src -> src.hasPermission(2))
+                .then(com.minephone.server.ServerCalendar.adminNode())
                 .then(net.minecraft.commands.Commands.literal("mail")
                         .then(net.minecraft.commands.Commands.argument("adresse", com.mojang.brigadier.arguments.StringArgumentType.string())
                                 .suggests((c, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
@@ -297,6 +305,7 @@ public class MinePhone {
 
     private void logout(PlayerEvent.PlayerLoggedOutEvent e) {
         CallManager.playerLeft(e.getEntity().getUUID(), e.getEntity().getServer());
+        if (e.getEntity() instanceof net.minecraft.server.level.ServerPlayer sp) com.minephone.server.ServerAirPods.left(sp);
         ServerPhone.playerLeft(e.getEntity().getUUID());
         com.minephone.server.ServerMail.playerLeft(e.getEntity().getUUID());
         com.minephone.server.ServerApps.playerLeft(e.getEntity().getUUID());

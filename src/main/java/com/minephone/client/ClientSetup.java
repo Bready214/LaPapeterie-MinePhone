@@ -37,6 +37,11 @@ public final class ClientSetup {
         }
 
         @SubscribeEvent
+        public static void layers(net.minecraftforge.client.event.EntityRenderersEvent.AddLayers e) {
+            AirPods.addLayers(e);
+        }
+
+        @SubscribeEvent
         public static void overlays(RegisterGuiOverlaysEvent e) {
             e.registerAboveAll("camera", (gui, g, pt, w, h) -> CameraMode.render(g, w, h));
             e.registerAbove(VanillaGuiOverlay.CHAT_PANEL.id(), "banners", (gui, g, pt, w, h) -> Banners.render(g, w, h));
@@ -54,6 +59,7 @@ public final class ClientSetup {
             if (++volTick % 40 == 0) BackgroundMedia.applyVolumeAll();
             if (volTick % 5 == 0) Gps.tick();
             ClientBt.tick();
+            AirPods.tick();
             var mc = Minecraft.getInstance();
             if (mc.player == null) return;
             while (OPEN.consumeClick()) {
@@ -128,6 +134,7 @@ public final class ClientSetup {
             VoiceClient.stop();
             BackgroundMedia.stopAll();
             ClientBt.reset();
+            AirPods.reset();
             CameraMode.active = false;
             ClientPhone.callState = "";
             ClientPhone.id = null;

@@ -1,0 +1,80 @@
+package com.minephone.server;
+
+import com.minephone.WorldCalendar;
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+
+/** Calendrier côté serveur : chargement, envoi aux joueurs, annonce du nouveau jour, commandes. */
+public final class ServerCalendar {
+    private static long lastDay = Long.MIN_VALUE;
+
+    private ServerCalendar() {}
+
+    public static void start() {
+        WorldCalendar.load();
+        lastDay = Long.MIN_VALUE;
+    }
+
+    public static void send(ServerPlayer p) {
+        ServerPhone.send(p, "cal", WorldCalendar.toTag());
+    }
+
+    private static void sendAll(MinecraftServer s) {
+        for (ServerPlayer p : s.getPlayerList().getPlayers()) send(p);
+    }
+
+    public static void tick(MinecraftServer s) {
+        if (s.getTickCount() % 20 != 0) return;
+        long day = Math.floorDiv(s.overworld().getDayTime(), 24000);
+        if (lastDay != Long.MIN_VALUE && day != lastDay && WorldCalendar.cfg.announce) {
+            var d = WorldCalendar.of(day);
+            String extra = d.day() == 1 ? (d.month() == 1 ? " §6— Bonne année " + d.year() + " !" : " §7— Nouveau mois") : "";
+            s.getPlayerList().broadcastSystemMessage(Component.literal("§b📅 " + d.full() + extra), false);
+        }
+        lastDay = day;
+    }
+
+    public static void register(CommandDispatcher<CommandSourceStack> disp) {
+        disp.register(Commands.literal("date").executes(c -> {
+            var d = WorldCalendar.ofTime(c.getSource().getServer().overworld().getDayTime());
+            c.getSource().sendSuccess(() -> Component.literal("§b📅 " + d.full()), false);
+            return 1;
+        }));
+    }
+
+    /** Sous-commandes de /minephone : date set &lt;jour&gt; &lt;mois&gt; &lt;année&gt; et date reload. */
+    public static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> adminNode() {
+        return Commands.literal("date")
+                .then(Commands.literal("reload").executes(c -> {
+                    WorldCalendar.load();
+                    sendAll(c.getSource().getServer());
+                    c.getSource().sendSuccess(() -> Component.literal("Calendrier rechargé : "
+                            + WorldCalendar.ofTime(c.getSource().getServer().overworld().getDayTime()).full()), true);
+                    return 1;
+                }))
+                .then(Commands.literal("set")
+                        .then(Commands.argument("jour", IntegerArgumentType.integer(1))
+                                .then(Commands.argument("mois", IntegerArgumentType.integer(1))
+                                        .then(Commands.argument("annee", IntegerArgumentType.integer())
+                                                .executes(c -> {
+                                                    int dd = IntegerArgumentType.getInteger(c, "jour"), mm = IntegerArgumentType.getInteger(c, "mois"),
+                                                            yy = IntegerArgumentType.getInteger(c, "annee");
+                                                    if (dd > WorldCalendar.cfg.daysPerMonth || mm > WorldCalendar.cfg.monthsPerYear) {
+                                                        c.getSource().sendFailure(Component.literal("Date invalide"));
+                                                        return 0;
+                                                    }
+                                                    MinecraftServer s = c.getSource().getServer();
+                                                    long now = Math.floorDiv(s.overworld().getDayTime(), 24000);
+                                                    WorldCalendar.cfg.offsetDays = WorldCalendar.dayIndexOf(dd, mm, yy) - now;
+                                                    WorldCalendar.save();
+                                                    sendAll(s);
+                                                    c.getSource().sendSuccess(() -> Component.literal("Nous sommes le " + WorldCalendar.of(now).full()), true);
+                                                    return 1;
+                                                })))));
+    }
+}

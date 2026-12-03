@@ -35,6 +35,12 @@ public final class ClientPhone {
     public static final List<CompoundTag> snaps = new ArrayList<>();
     public static final List<CompoundTag> stories = new ArrayList<>();
     public static CompoundTag scores = new CompoundTag();
+    /** MineChats : sabliers (flammes en danger) et souvenirs. */
+    public static CompoundTag snapWarn = new CompoundTag();
+    public static final List<CompoundTag> snapMem = new ArrayList<>();
+    /** Carte Snap : amis visibles et mode fantôme. */
+    public static final List<CompoundTag> snapMap = new ArrayList<>();
+    public static boolean snapGhost;
     public static CompoundTag online = new CompoundTag();
     /** Accusés de lecture : numéro → {id, ts} du dernier de mes messages qu'il a lu. */
     public static CompoundTag reads = new CompoundTag();
@@ -90,6 +96,15 @@ public final class ClientPhone {
 
     // Appel en cours
     public static String callState = "", callNum = "";
+    /** Appel de groupe : nom du groupe ; svc = la voix passe par Simple Voice Chat. */
+    public static String callLabel = "";
+    public static boolean callSvc;
+    public static int callPeople;
+
+    /** Nom affiché de l'appel en cours. */
+    public static String callName() {
+        return callLabel.isEmpty() ? name(callNum) : "👥 " + callLabel;
+    }
     public static long callSince;
 
     /** Incrémenté à chaque changement : les écrans se rafraîchissent. */
@@ -327,17 +342,24 @@ public final class ClientPhone {
                 String st = t.getString("state");
                 String num = t.getString("num");
                 if (st.equals("end")) {
-                    if (callState.equals("in") && !num.isEmpty()) notify("phone", "Appel manqué", name(num));
+                    if (callState.equals("in") && !num.isEmpty()) notify("phone", "Appel manqué", callName());
                     callState = "";
+        callLabel = "";
+                    callLabel = "";
                     VoiceClient.stop();
                 } else {
+                    boolean wasActive = callState.equals("active");
                     callState = st;
                     callNum = num;
-                    if (st.equals("active")) {
+                    callLabel = t.getString("label");
+                    callSvc = t.getBoolean("svc");
+                    callPeople = t.getInt("people");
+                    if (st.equals("active") && !wasActive) {
                         callSince = System.currentTimeMillis();
-                        VoiceClient.start();
+                        // Avec Simple Voice Chat, c'est lui qui transporte la voix (groupe d'appel).
+                        if (!callSvc) VoiceClient.start();
                     }
-                    if (st.equals("in")) notify("phone", "Appel entrant", name(num) + " — touche " + ClientSetup.keyName() + " pour répondre");
+                    if (st.equals("in")) notify("phone", callLabel.isEmpty() ? "Appel entrant" : "Appel de groupe", callName() + " — touche " + ClientSetup.keyName() + " pour répondre");
                 }
                 if (mc.screen instanceof PhoneScreen ps) ps.onCall();
             }
@@ -346,6 +368,9 @@ public final class ClientPhone {
                 fill(snaps, t.getList("snaps", Tag.TAG_COMPOUND));
                 fill(stories, t.getList("stories", Tag.TAG_COMPOUND));
                 scores = t.getCompound("scores");
+                snapWarn = t.getCompound("warn");
+                snapMem.clear();
+                for (Tag x : t.getList("mem", Tag.TAG_COMPOUND)) snapMem.add((CompoundTag) x);
                 CompoundTag acc = t.getCompound("snapacc");
                 snapMe = snapKey.isEmpty() ? "" : acc.getString("me");
                 snapUsers = acc.getCompound("users");
@@ -371,6 +396,13 @@ public final class ClientPhone {
             }
             case "eco" -> ClientEco.update(t);
             case "wx_zones" -> ClientWeather.receive(t);
+            case "cal" -> com.minephone.WorldCalendar.fromTag(t);
+            case "airpods" -> AirPods.handle(t);
+            case "snap_map" -> {
+                snapMap.clear();
+                for (Tag x : t.getList("l", Tag.TAG_COMPOUND)) snapMap.add((CompoundTag) x);
+                snapGhost = t.getBoolean("ghost");
+            }
             case "grp", "grp_open" -> Groups.handle(a, t);
             case "bt_list", "bt_state", "bt_play", "bt_stop" -> ClientBt.handle(a, t);
             case "gps_places" -> {
@@ -501,6 +533,7 @@ public final class ClientPhone {
         stories.clear();
         scores = new CompoundTag();
         callState = "";
+        callLabel = "";
     }
 
     public static void notify(String app, String title, String text) {

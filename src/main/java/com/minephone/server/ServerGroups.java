@@ -123,6 +123,7 @@ public final class ServerGroups {
                 d.setDirty();
                 sendListAll(p.server, app, before);
             }
+            case "grp_call" -> GroupCalls.start(p, app, t.getString("id"), me);
             // Renommer : n'importe quel membre.
             case "grp_rename" -> {
                 CompoundTag g = get(d, app, t.getString("id"));
@@ -148,11 +149,12 @@ public final class ServerGroups {
                 d.setDirty();
                 sendListAll(p.server, app, members(g));
             }
-            // Retirer : réservé au créateur du groupe.
+            // Retirer : n'importe quel membre.
             case "grp_kick" -> {
                 CompoundTag g = get(d, app, t.getString("id"));
                 String who = t.getString("who");
-                if (g == null || !g.getString("o").equals(me) || who.equals(me)) return;
+                if (g == null || !members(g).contains(me) || who.equals(me)) return;
+                ServerPhone.toast(p, "Retiré du groupe");
                 List<String> before = members(g);
                 g.getList("m", Tag.TAG_STRING).removeIf(x -> x.getAsString().equals(who));
                 d.setDirty();

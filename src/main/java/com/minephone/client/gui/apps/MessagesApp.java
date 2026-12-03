@@ -452,10 +452,14 @@ public class MessagesApp extends App {
         com.minephone.client.gui.ItemList.tooltip(g, font, hovered, mouseX, mouseY);
         // Barre de navigation
         g.fill(x, y, x + w, y + TOP, Ui.dark() ? 0xF0121212 : 0xF0F7F7F9);
-        if (com.minephone.client.Groups.is(conv)) navBar(g, ClientPhone.name(conv), "", this::back, "ⓘ", () -> {
-            manager.open("msg", conv);
-            page = "ginfo";
-        });
+        if (com.minephone.client.Groups.is(conv)) {
+            navBar(g, ClientPhone.name(conv), "", this::back, "ⓘ", () -> {
+                manager.open("msg", conv);
+                page = "ginfo";
+            });
+            Ui.text(g, "☎", x + w - 30, y + TOP + 5, Ui.BLUE);
+            os.hit(x + w - 34, y + TOP, 14, 18, () -> com.minephone.client.Groups.call("msg", conv));
+        }
         else navBar(g, ClientPhone.name(conv), "", this::back, "☎", () -> {
             com.minephone.client.gui.apps.PhoneApp.call(conv);
         });

@@ -23,6 +23,18 @@ public final class CallManager {
         UUID fromPlayer, toPlayer;
         boolean active, virtFrom, virtTo;
         int started, answered;
+        final String id = "c" + (++seq);
+
+        boolean svc() {
+            return !virtFrom && !virtTo && com.minephone.compat.PhoneVoice.available();
+        }
+    }
+
+    private static int seq;
+
+    public static boolean inCallPlayer(UUID u) {
+        for (Call c : CALLS) if (u.equals(c.fromPlayer) || u.equals(c.toPlayer)) return true;
+        return false;
     }
 
     private static final List<Call> CALLS = new ArrayList<>();
@@ -35,7 +47,12 @@ public final class CallManager {
     }
 
     private static void state(MinecraftServer s, String num, String state, String other, int since) {
+        state(s, num, state, other, since, false);
+    }
+
+    private static void state(MinecraftServer s, String num, String state, String other, int since, boolean svc) {
         CompoundTag t = new CompoundTag();
+        t.putBoolean("svc", svc);
         t.putString("state", state);
         t.putString("num", other);
         t.putInt("since", since);
@@ -50,7 +67,7 @@ public final class CallManager {
             state(s, me, "end", to, 0);
             return;
         }
-        if (find(me) != null) return;
+        if (find(me) != null || GroupCalls.busy(p.getUUID())) return;
         if (find(to) != null) {
             ServerPhone.toast(p, "La ligne est occupée");
             state(s, me, "end", to, 0);
@@ -111,7 +128,11 @@ public final class CallManager {
                 c.active = true;
                 c.toPlayer = p.getUUID();
                 c.answered = p.server.getTickCount();
-                if (!c.virtFrom) state(p.server, c.from, "active", c.to, c.answered);
+                if (c.svc()) {
+                    com.minephone.compat.PhoneVoice.join(c.id, "Appel", c.fromPlayer);
+                    com.minephone.compat.PhoneVoice.join(c.id, "Appel", c.toPlayer);
+                }
+                if (!c.virtFrom) state(p.server, c.from, "active", c.to, c.answered, c.svc());
                 // Les autres téléphones de la même ligne arrêtent de sonner.
                 for (ServerPlayer o : ServerPhone.owners(p.server, me)) {
                     if (o != p) {
@@ -125,6 +146,7 @@ public final class CallManager {
                 t.putString("state", "active");
                 t.putString("num", c.from);
                 t.putInt("since", c.answered);
+                t.putBoolean("svc", c.svc());
                 ServerPhone.send(p, "call", t);
                 if (c.virtFrom && VirtualLines.handler() != null) VirtualLines.handler().onCallActive(p.server, c.from, me, p);
                 return;
@@ -140,6 +162,7 @@ public final class CallManager {
 
     private static void end(MinecraftServer s, Call c, String status) {
         CALLS.remove(c);
+        com.minephone.compat.PhoneVoice.end(c.id);
         int secs = c.active ? (s.getTickCount() - c.answered) / 20 : 0;
         PhoneData.get(s).addCall(c.from, c.to, status, secs);
         state(s, c.from, "end", c.to, 0);
@@ -154,6 +177,7 @@ public final class CallManager {
 
     public static void playerLeft(UUID id, MinecraftServer s) {
         if (s == null) return;
+        GroupCalls.playerLeft(id, s);
         for (Call c : new ArrayList<>(CALLS)) {
             if (id.equals(c.fromPlayer) || id.equals(c.toPlayer)) end(s, c, c.active ? "ok" : "missed");
         }
@@ -161,6 +185,7 @@ public final class CallManager {
 
     public static void voice(ServerPlayer p, byte[] data) {
         if (data.length > 2048) return;
+        if (GroupCalls.voice(p, data)) return;
         for (Call c : CALLS) {
             if (!c.active) continue;
             if ((c.virtTo && p.getUUID().equals(c.fromPlayer)) || (c.virtFrom && p.getUUID().equals(c.toPlayer))) {
@@ -207,6 +232,7 @@ public final class CallManager {
     }
 
     public static void tick(MinecraftServer s) {
+        GroupCalls.tick(s);
         if (CALLS.isEmpty()) return;
         int now = s.getTickCount();
         for (Call c : new ArrayList<>(CALLS)) {

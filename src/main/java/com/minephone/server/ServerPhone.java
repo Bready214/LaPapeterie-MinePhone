@@ -22,7 +22,7 @@ public final class ServerPhone {
     private static final Map<UUID, Integer> SPAM = new HashMap<>();
 
     public static final List<String> DEFAULT_APPS = List.of("messages", "phone", "internet", "camera", "photos",
-            "settings", "store", "calculator", "notes", "mail");
+            "settings", "store", "calculator", "notes", "mail", "calendrier");
 
     private ServerPhone() {}
 
@@ -171,6 +171,10 @@ public final class ServerPhone {
         PhoneData data = PhoneData.get(server);
         if (a.startsWith("gps_")) {
             ServerGps.handle(p, t);
+            return;
+        }
+        if (a.equals("airpods")) {
+            ServerAirPods.set(p, t.getBoolean("on"));
             return;
         }
         if (a.startsWith("bt_")) {
@@ -325,9 +329,9 @@ public final class ServerPhone {
             } else if (a.equals("photo_keep")) {
                 // Photo reçue (message, discussion) enregistrée dans la galerie de ce téléphone
                 long pid = t.getLong("pid");
-                if (pid <= 0 || data.photo(pid) == null) return;
+                if (pid <= 0 || data.photo(pid) == null && !ServerVideo.isVideo(pid)) return;
                 if (java.util.Arrays.stream(data.galleryOf(gk)).noneMatch(x -> x == pid)) data.addToGallery(gk, pid);
-                toast(p, "Photo enregistrée dans la galerie");
+                toast(p, (ServerVideo.isVideo(pid) ? "Vidéo" : "Photo") + " enregistrée dans la galerie");
             } else data.removeFromGallery(gk, t.getLong("pid"));
             CompoundTag g = new CompoundTag();
             g.putLongArray("gallery", data.galleryOf(gk));
@@ -552,8 +556,12 @@ public final class ServerPhone {
                 sync(p, me);
             }
             case "call" -> CallManager.start(p, me, t.getString("to").replaceAll("\\D", ""));
-            case "call_answer" -> CallManager.answer(p, me);
-            case "call_hangup" -> CallManager.hangupNumber(server, me);
+            case "call_answer" -> {
+                if (!GroupCalls.answer(p)) CallManager.answer(p, me);
+            }
+            case "call_hangup" -> {
+                if (!GroupCalls.hangup(p)) CallManager.hangupNumber(server, me);
+            }
             case "typing" -> {
                 // « est en train d'écrire » : simplement relayé au correspondant.
                 String to = t.getString("to");
@@ -621,11 +629,16 @@ public final class ServerPhone {
                     s.putLong("gt", p.level().getDayTime()); // heure Minecraft
                     data.snaps.add(s);
                     data.addScore(me, to);
+                    if (SnapStreaks.sent(server, data, me, to)) {
+                        for (ServerPlayer o : ServerApps.online(server, me)) if (me.equals(ServerApps.session(o, "snap"))) ServerSnap.syncSnap(o, me);
+                        for (ServerPlayer o : ServerApps.online(server, to)) if (to.equals(ServerApps.session(o, "snap"))) ServerSnap.syncSnap(o, to);
+                    }
                     CompoundTag r = new CompoundTag();
                     r.put("s", s);
                     ServerSnap.sendToKey(server, to, "snap", r);
                     ServerSnap.sendToKey(server, me, "snap", r.copy());
                 }
+                if (t.getBoolean("story") || !t.getList("to", Tag.TAG_STRING).isEmpty()) SnapStreaks.remember(server, data, me, pid, cap);
                 if (t.getBoolean("story")) {
                     CompoundTag st = new CompoundTag();
                     st.putLong("id", data.id());

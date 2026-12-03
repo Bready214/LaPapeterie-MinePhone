@@ -16,5 +16,6 @@
   "item.minephone.feuille_imprimee": "Document imprimé",
   "item.minephone.photo_imprimee": "Photo imprimée",
   "item.minephone.zone_meteo": "Outil zone météo",
-  "block.minephone.enceinte_bluetooth": "Enceinte Bluetooth"
+  "block.minephone.enceinte_bluetooth": "Enceinte Bluetooth",
+  "item.minephone.airpods": "AirPods"
 }

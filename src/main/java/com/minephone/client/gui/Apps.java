@@ -42,6 +42,7 @@ public final class Apps {
         add("serpent", "Serpent", "Pixel Studio", "Mange les pommes, grandis, et ne te mords pas la queue.", "Jeux", 12.1f, false, SnakeApp::new);
         add("fusion", "Fusion", "Pixel Studio", "Fais glisser les tuiles et fusionne-les jusqu'à 2048.", "Jeux", 9.8f, false, FusionApp::new);
         add("envol", "Envol", "Pixel Studio", "Tape pour voler entre les tuyaux. Combien de points ?", "Jeux", 15.4f, false, FlyApp::new);
+        add("calendrier", "Calendrier", "Apple", "La date du monde, les mois et tes événements.", "Productivité", 4.2f, false, CalendarApp::new);
         add("meteo", "Météo", "Apple", "La météo de ton monde Minecraft.", "Utilitaires", 6.3f, false, WeatherApp::new);
         add("gps", "GPS", "MineMaps", "Itinéraire jusqu'à des coordonnées : durée, distance, heure d'arrivée et guidage vocal.",
                 "Navigation", 54.7f, false, GpsApp::new);
@@ -197,6 +198,13 @@ public final class Apps {
                 g.fill(x + (int) (21 * k), y + (int) (14 * k), x + (int) (29 * k), y + (int) (17 * k), 0xFF4A9E2C);
                 Ui.roundRect(g, x + (int) (7 * k), y + (int) (11 * k), (int) (9 * k), (int) (8 * k), (int) (3 * k), 0xFFFFD60A);
                 g.fill(x + (int) (13 * k), y + (int) (13 * k), x + (int) (14 * k) + 1, y + (int) (14 * k) + 1, 0xFF000000);
+            }
+            case "calendrier" -> {
+                Ui.roundRect(g, x, y, s, s, r, 0xFFFFFFFF);
+                var cd = com.minephone.WorldCalendar.today(net.minecraft.client.Minecraft.getInstance().level);
+                String wn = cd.weekdayName();
+                Ui.scaled(g, wn.length() > 3 ? wn.substring(0, 3) : wn, x + s / 2f, y + 3 * k, 0.55f * k, 0xFFFF3B30, true);
+                Ui.scaled(g, String.valueOf(cd.day()), x + s / 2f, y + 11 * k, 1.5f * k, 0xFF000000, true);
             }
             case "meteo" -> {
                 Ui.roundRectV(g, x, y, s, s, r, 0xFF4FA3F7, 0xFF1D6FD6);

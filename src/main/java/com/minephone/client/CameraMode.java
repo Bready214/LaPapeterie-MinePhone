@@ -29,7 +29,7 @@ public final class CameraMode {
     // ---------- Vidéo ----------
     public static boolean videoMode, recording;
     private static long recStart, lastFrame;
-    private static final int FPS = 5, MAX_SECONDS = 10;
+    private static final int FPS = 5, MAX_SECONDS = 30 * 60; // pratiquement illimité (30 min)
     private static java.util.concurrent.ExecutorService encoder;
     private static final java.util.List<java.util.concurrent.Future<byte[]>> frames = new java.util.ArrayList<>();
     private static final java.io.ByteArrayOutputStream audio = new java.io.ByteArrayOutputStream();
@@ -269,7 +269,7 @@ public final class CameraMode {
         if (recording) {
             long s = (System.currentTimeMillis() - recStart) / 1000;
             g.fill(w / 2 - 34, band / 2 - 6, w / 2 + 34, band / 2 + 6, 0xC0E0242A);
-            g.drawCenteredString(font, "● " + String.format("%02d:%02d", s / 60, s % 60) + " / 00:" + MAX_SECONDS, w / 2, band / 2 - 4, 0xFFFFFFFF);
+            g.drawCenteredString(font, "● " + String.format("%02d:%02d", s / 60, s % 60), w / 2, band / 2 - 4, 0xFFFFFFFF);
         }
         int cx = w / 2, cy = h - band + 2, r = Math.min(band - 6, 22);
         Ui.circle(g, cx, cy, r, 0xFFFFFFFF);

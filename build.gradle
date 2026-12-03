@@ -117,6 +117,11 @@ repositories {
     // Jars locaux de test (Économie, Véhicules, Immersive Vehicles) : jamais inclus dans le jar.
     flatDir { dirs 'libs', 'testmods' }
     maven {
+        name = 'Henkelmax'
+        url = 'https://maven.maxhenkel.de/repository/public'
+        content { includeGroup 'de.maxhenkel.voicechat' }
+    }
+    maven {
         name = 'Modrinth'
         url = 'https://api.modrinth.com/maven'
         content { includeGroup 'maven.modrinth' }
@@ -132,6 +137,8 @@ dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
     // MCEF (navigateur Chromium) - Forge 1.20.1, version 2.1.6
     implementation fg.deobf("maven.modrinth:mcef:x91l6OKB")
+    // Simple Voice Chat (facultatif) : les appels passent par ses groupes s'il est installé.
+    compileOnly "de.maxhenkel.voicechat:voicechat-api:2.5.0"
     // Instance de test complète : tous les mods du modpack client copiés dans testmods/ (jamais publiés).
     if (file('testmods').exists()) {
         fileTree('testmods').matching { include '*-0.jar' }.each { f ->

@@ -7,7 +7,7 @@
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.20.1-62B47A)
 ![Forge](https://img.shields.io/badge/Forge-47.x-E04E14)
 ![Java](https://img.shields.io/badge/Java-17-007396)
-![Version](https://img.shields.io/badge/version-2.6.3-6C5CE7)
+![Version](https://img.shields.io/badge/version-2.10.0-6C5CE7)
 ![Licence](https://img.shields.io/badge/licence-All%20Rights%20Reserved-lightgrey)
 
 </div>
@@ -34,8 +34,10 @@
 - **Fiches contact** : dans une conversation, « + » → **Contact** pour envoyer une fiche, ou « Partager la fiche » sur la fiche d'un contact. Toucher une fiche reçue l'ajoute à tes contacts (nom et numéro préremplis).
 - **Enregistrer une photo reçue** : clic droit sur une photo dans Messages (ou une publication partagée sur MineGram) → « Enregistrer la photo » : elle va dans la galerie.
 - **Propriétaire** : le premier joueur qui déverrouille un téléphone (ou qui s'en sert, s'il n'a pas de code) en devient le propriétaire ; son nom s'affiche en haut des Réglages et sur « Ma fiche ». Il peut y choisir sa **photo de profil** dans la galerie.
-- Photos, galerie, envoi de photos, snaps et stories MineChats/MineGram. Dans MineChats, l'heure affichée est l'**heure Minecraft** (« 14:05 », ou « Jour 12 · 14:05 » les jours d'avant).
-- **Groupes de discussion** dans iMessage, MineChats et MineGram (« 👥 Nouveau groupe » : nom + membres). Bouton **ⓘ** dans la conversation : renommer le groupe, ajouter des membres (tout membre), retirer un membre (le créateur), quitter.
+- Photos, galerie, envoi de photos, snaps et stories MineChats/MineGram. Dans MineChats, l'heure affichée est l'**heure Minecraft** (« 14:05 », ou « Mar. 22 Mars · 14:05 » les jours d'avant).
+- **Groupes de discussion** dans iMessage, MineChats et MineGram (« 👥 Nouveau groupe » : nom + membres). Bouton **ⓘ** dans la conversation : renommer le groupe, ajouter ou retirer des membres (tout membre), quitter. Bouton **☎** : **appel de groupe** (tous les membres connectés sonnent, chacun décroche quand il veut).
+- **Appels via Simple Voice Chat** : si le mod [Simple Voice Chat](https://modrinth.com/plugin/simple-voice-chat) est installé, chaque appel (à deux ou en groupe) passe par un groupe Voice Chat caché ; sinon MinePhone utilise son propre micro.
+- **AirPods** : quand le téléphone joue du son (musique, vidéo, appel) sans enceinte Bluetooth, le joueur porte automatiquement des AirPods, visibles par tous.
 - Connexion MineChats / MineGram par **nom d'utilisateur + mot de passe** (l'adresse mail ne sert qu'à l'inscription).
 - **Mot de passe oublié** (MineChats, MineGram, aussi sur le PC) : un mot de passe provisoire arrive par mail sur l'adresse MineMail du compte.
 - **Changer son @** et son mot de passe : MineGram → *Modifier le profil* ; MineChats → l'avatar en haut à gauche. Le profil MineGram affiche toujours l'@ choisi.
@@ -65,6 +67,20 @@
 - Destination ajoutée en point de passage temporaire sur Xaero's Minimap si le mod est installé.
 - **Partage** d'une destination (bouton ⇪) par iMessage, MineChats ou MineGram : le destinataire touche le message pour lancer le GPS.
 - Appli PC **Gestion GPS** (admins) : adresses nommées partagées avec tous les joueurs.
+
+### 👻 MineChats
+- **Stories** : barre de progression découpée en segments (un par snap), clic gauche ou **clic droit à droite** = suivant, **clic droit à gauche** = précédent.
+- Bouton **⬇** pendant la lecture : enregistre le snap (photo ou vidéo) dans la galerie.
+- **Vidéos** sans limite de durée (envoyées en plusieurs morceaux).
+- **Story depuis la galerie** (onglet Stories → 🖼) et **Souvenirs** (⟲) : tes snaps et stories reviennent 3 jours après leur envoi (republier, envoyer, enregistrer).
+- **Flammes 🔥** : 3 jours d'affilée où les deux amis s'envoient chacun au moins un snap photo/vidéo = 3 flammes, puis +1 par jour. Un jour manqué remet la série à zéro (⌛ = série en danger).
+- Couleurs façon Snapchat : **violet** = vidéo, **rouge** = photo, **bleu** = chat.
+- **Snap Map** (bouton ⌖) : tes amis connectés sur la carte, avec « Chat » et « Y aller » (GPS). Mode **fantôme** pour te cacher.
+
+### 📅 Calendrier du monde
+- Date commune à tout le serveur : 1 jour Minecraft = 1 jour, mois de 30 jours, 12 mois, semaines du lundi au dimanche, à partir de **2010**.
+- Téléphone, PC et horodatage des messages affichent la vraie date (« Mardi 22 Mars 2010 »). Appli **Calendrier** (vue du mois, événements personnels). Annonce dans le chat à chaque nouveau jour, commande `/date`.
+- Réglable dans `config/minephone-calendrier.json` : année de départ, nombre de mois, jours par mois, noms des mois et des jours, annonce. `/minephone date reload` pour recharger.
 
 ### 🔊 Enceinte Bluetooth
 - Bloc **Enceinte Bluetooth** : clic droit pour l'allumer ou l'éteindre.
@@ -98,10 +114,11 @@ Le catalogue et les fonctions disponibles dépendent des applications installée
 | La Papeterie - Économie | Non | Intégration facultative si le mod est installé. |
 | La Papeterie - Véhicules | Non | Intégration facultative pour les fonctions liées aux permis/amendes. |
 | La Papeterie - FlenixRoads | Non | Routes reconnues par le GPS en mode voiture. |
+| Simple Voice Chat | Non | Les appels passent par Voice Chat s'il est installé (serveur + clients). |
 | Xaero's Minimap | Non | Balises utilisables comme destinations GPS, destination affichée sur la minimap. |
 
 1. Installez Minecraft 1.20.1 avec Forge 47.x.
-2. Téléchargez [`lapapeterie_minephone-2.6.3.jar`](../../releases/latest) depuis les [Releases](../../releases).
+2. Téléchargez [`lapapeterie_minephone-2.10.0.jar`](../../releases/latest) depuis les [Releases](../../releases).
 3. Installez MinePhone sur le serveur et les clients du serveur moddé.
 4. Installez **MCEF sur les clients** : MinePhone le déclare comme dépendance client obligatoire.
 5. Installez les mods facultatifs de la suite si vous souhaitez utiliser leurs intégrations.
@@ -146,6 +163,9 @@ Ces mods ne sont **pas** requis pour installer ou utiliser le téléphone et les
 | `/creditcraft amende <joueur> <montant> <motif>` | 2 | Ajoute une amende au joueur. |
 | `/minebusiness mairie ajouter <joueur>` / `retirer <joueur>` | 2 | Donne ou retire le rôle mairie (valide les demandes d’entreprise). |
 | `/minephone sim <numéro> [joueur]` | 2 | Redonne une carte SIM déjà attribuée (même numéro, PIN et PUK), par exemple après la perte du téléphone. |
+| `/date` | 0 | Affiche la date du monde. |
+| `/minephone date set <jour> <mois> <année>` | 2 | Change la date du monde (ex. `22 3 2010`). |
+| `/minephone date reload` | 2 | Recharge `config/minephone-calendrier.json`. |
 | `/minephone revoquer <joueur>` | 2 | Révoque l'identité (comme « Révoquer » sur Info.gouv). |
 
 Les adresses GPS partagées se gèrent dans l'appli PC **Gestion GPS**, et les zones météo avec l'objet **Zone météo** (réservés aux admins).

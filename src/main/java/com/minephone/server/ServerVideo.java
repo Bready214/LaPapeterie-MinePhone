@@ -15,7 +15,9 @@ import java.util.*;
  */
 public final class ServerVideo {
     public static final long BASE = 10_000_000_000_000L;
-    private static final int MAX_FRAMES = 80, MAX_BYTES = 3_000_000;
+    private static final int MAX_FRAMES = 5 * 60 * 30, MAX_BYTES = 200_000_000;
+    /** Taille d'un envoi vers le client (les paquets sont limités à 1 Mo). */
+    private static final int CHUNK = 700_000;
 
     private static final class Upload {
         long uid;
@@ -88,15 +90,53 @@ public final class ServerVideo {
             }
             case "vid_get" -> {
                 long pid = t.getLong("pid");
-                CompoundTag r = new CompoundTag();
-                r.putLong("pid", pid);
+                CompoundTag v = null;
                 try {
                     Path f = dir(p).resolve(pid + ".dat");
-                    if (Files.exists(f)) r.put("v", NbtIo.readCompressed(f.toFile()));
+                    if (Files.exists(f)) v = NbtIo.readCompressed(f.toFile());
                 } catch (Exception e) {
                     MinePhone.LOGGER.warn("Vidéo illisible {}", pid);
                 }
-                ServerPhone.send(p, "vid", r);
+                if (v == null) {
+                    CompoundTag r = new CompoundTag();
+                    r.putLong("pid", pid);
+                    ServerPhone.send(p, "vid", r);
+                    return;
+                }
+                // Envoi en plusieurs paquets : images puis son, par morceaux de CHUNK octets.
+                List<CompoundTag> parts = new ArrayList<>();
+                for (String key : new String[]{"frames", "audio"}) {
+                    ListTag cur = new ListTag();
+                    int size = 0;
+                    for (Tag x : v.getList(key, Tag.TAG_BYTE_ARRAY)) {
+                        int n = ((ByteArrayTag) x).getAsByteArray().length;
+                        if (size + n > CHUNK && !cur.isEmpty()) {
+                            CompoundTag c = new CompoundTag();
+                            c.put(key, cur);
+                            parts.add(c);
+                            cur = new ListTag();
+                            size = 0;
+                        }
+                        cur.add(x);
+                        size += n;
+                    }
+                    if (!cur.isEmpty()) {
+                        CompoundTag c = new CompoundTag();
+                        c.put(key, cur);
+                        parts.add(c);
+                    }
+                }
+                if (parts.isEmpty()) parts.add(new CompoundTag());
+                for (int i = 0; i < parts.size(); i++) {
+                    CompoundTag r = new CompoundTag();
+                    r.putLong("pid", pid);
+                    CompoundTag part = parts.get(i);
+                    part.putInt("fps", v.getInt("fps"));
+                    r.put("v", part);
+                    r.putInt("part", i);
+                    r.putInt("parts", parts.size());
+                    ServerPhone.send(p, "vid", r);
+                }
             }
             default -> {}
         }

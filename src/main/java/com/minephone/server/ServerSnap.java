@@ -131,12 +131,8 @@ public final class ServerSnap {
         ListTag stories = new ListTag();
         for (Tag x : d.stories) if (canSee(d, (CompoundTag) x, key)) stories.add(x.copy());
         r.put("stories", stories);
-        CompoundTag scores = new CompoundTag();
-        for (String k : d.scores.getAllKeys()) {
-            String[] ab = k.split("\\|");
-            if (ab.length == 2 && (ab[0].equals(key) || ab[1].equals(key))) scores.putInt(ab[0].equals(key) ? ab[1] : ab[0], d.scores.getInt(k));
-        }
-        r.put("scores", scores);
+        SnapStreaks.fill(p.server, d, key, r);
+        r.put("mem", SnapStreaks.memories(p.server, d, key));
         fill(r, d, key);
         ServerPhone.send(p, "snap_sync", r);
         ServerGroups.sendList(p.server, "snap", key);
@@ -221,6 +217,32 @@ public final class ServerSnap {
                 d.setDirty();
                 refresh(s, me);
                 refresh(s, who);
+            }
+            // Carte Snap : position des amis connectés (sauf mode fantôme), même dimension.
+            case "snap_map" -> {
+                CompoundTag ghosts = sub(d, "snapGhost");
+                ListTag l = new ListTag();
+                for (ServerPlayer o : s.getPlayerList().getPlayers()) {
+                    String k = ServerApps.session(o, "snap");
+                    if (k == null || k.equals(me) || !friends(d, me, k) || ghosts.getBoolean(k)) continue;
+                    if (!o.level().dimension().equals(p.level().dimension())) continue;
+                    CompoundTag e = new CompoundTag();
+                    e.putString("k", k);
+                    e.putInt("x", o.getBlockX());
+                    e.putInt("y", o.getBlockY());
+                    e.putInt("z", o.getBlockZ());
+                    e.putString("u", user(d, k));
+                    l.add(e);
+                }
+                CompoundTag r = new CompoundTag();
+                r.put("l", l);
+                r.putBoolean("ghost", ghosts.getBoolean(me));
+                ServerPhone.send(p, "snap_map", r);
+            }
+            case "snap_ghost" -> {
+                sub(d, "snapGhost").putBoolean(me, t.getBoolean("on"));
+                d.setDirty();
+                ServerPhone.toast(p, t.getBoolean("on") ? "Mode fantôme activé : tes amis ne te voient plus sur la carte" : "Tes amis te voient sur la carte");
             }
             default -> {
                 return false;

@@ -1386,6 +1386,8 @@ public class MineGramApp extends App {
                 manager.open("gram", dmWith);
                 page = "ginfo";
             });
+            Ui.scaled(g, "☎", x + w - 32, y + TOP + 5, 1.3f, Ui.fg(), true);
+            os.hit(x + w - 42, y + TOP, 20, 20, () -> com.minephone.client.Groups.call("gram", dmWith));
         } else os.hit(x + 18, y + TOP, w - 40, 20, () -> openProfile(dmWith));
         g.fill(x, top - 1, x + w, top, Ui.sep());
         List<CompoundTag> conv = new ArrayList<>();

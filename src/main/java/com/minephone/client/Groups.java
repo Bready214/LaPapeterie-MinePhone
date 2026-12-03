@@ -97,6 +97,14 @@ public final class Groups {
         Net.toServer(t);
     }
 
+    /** Lance (ou rejoint) l'appel de groupe. */
+    public static void call(String app, String id) {
+        CompoundTag t = ClientPhone.action("grp_call");
+        t.putString("app", app);
+        t.putString("id", id);
+        Net.toServer(t);
+    }
+
     public static void kick(String app, String id, String who) {
         CompoundTag t = ClientPhone.action("grp_kick");
         t.putString("app", app);
@@ -171,7 +179,7 @@ public final class Groups {
                         String n = k.equals(me) ? "Toi" : label.apply(k);
                         if (k.equals(owner(app, gid))) n += " · créateur";
                         g.drawString(font, Ui.clip(font, n, w - 70), x + 12, ry + 5, Ui.fg(), false);
-                        if (boss && !k.equals(me)) {
+                        if (!k.equals(me)) {
                             Ui.text(g, "Retirer", x + w - 8 - font.width("Retirer"), ry + 5, Ui.RED);
                             os.hit(x + w - 50, Math.max(ry, top), 46, 18, () -> kick(app, gid, k));
                         }

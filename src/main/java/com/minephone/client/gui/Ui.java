@@ -192,7 +192,7 @@ public final class Ui {
         long dt = (gt + 6000) % 24000;
         String hm = String.format("%02d:%02d", dt / 1000, dt % 1000 * 60 / 1000);
         long dayOf = gt / 24000, today = now / 24000; // même « Jour N » que l'écran du téléphone
-        return dayOf == today ? hm : "Jour " + (gt / 24000 + 1) + " · " + hm;
+        return dayOf == today ? hm : com.minephone.WorldCalendar.ofTime(gt).shortText() + " · " + hm;
     }
 
     public static String day(long ts) {

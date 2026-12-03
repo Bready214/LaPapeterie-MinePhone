@@ -27,6 +27,10 @@ public final class VideoCache {
     private static final Map<Long, Video> CACHE = new HashMap<>();
     private static final Set<Long> ASKED = new HashSet<>();
     private static volatile long playing;
+
+    public static boolean isPlaying() {
+        return playing != 0;
+    }
     private static final Map<Long, Long> START = new HashMap<>();
 
     private VideoCache() {}
@@ -58,9 +62,31 @@ public final class VideoCache {
         return v == null ? 5 : Math.max(1, v.frames.size() / (float) v.fps);
     }
 
+    private static final Map<Long, CompoundTag> PARTIAL = new HashMap<>();
+
+    /** Une vidéo arrive en un ou plusieurs paquets (« part » / « parts ») : on les assemble. */
     static void receive(CompoundTag t) {
         long pid = t.getLong("pid");
-        CompoundTag v = t.getCompound("v");
+        int parts = Math.max(1, t.getInt("parts"));
+        if (parts > 1) {
+            CompoundTag acc = PARTIAL.computeIfAbsent(pid, k -> new CompoundTag());
+            CompoundTag v = t.getCompound("v");
+            acc.putInt("fps", v.getInt("fps"));
+            for (String key : new String[]{"frames", "audio"}) {
+                ListTag l = acc.getList(key, Tag.TAG_BYTE_ARRAY);
+                l.addAll(v.getList(key, Tag.TAG_BYTE_ARRAY));
+                acc.put(key, l);
+            }
+            acc.putInt("got", acc.getInt("got") + 1);
+            if (acc.getInt("got") < parts) return;
+            PARTIAL.remove(pid);
+            build(pid, acc);
+            return;
+        }
+        build(pid, t.getCompound("v"));
+    }
+
+    private static void build(long pid, CompoundTag v) {
         List<PhotoCache.Photo> frames = new ArrayList<>();
         ListTag fr = v.getList("frames", Tag.TAG_BYTE_ARRAY);
         for (int i = 0; i < fr.size(); i++) {
