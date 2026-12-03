@@ -131,6 +131,8 @@ public class MinePhone {
 
     public MinePhone() {
         IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
+        // La pose du bras doit exister avant le premier rendu d'un joueur (sinon plantage de HumanoidModel)
+        if (net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) com.minephone.client.PhonePose.init();
         BLOCKS.register(bus);
         BLOCK_ENTITIES.register(bus);
         ITEMS.register(bus);

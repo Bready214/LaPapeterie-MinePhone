@@ -14,4 +14,7 @@ public final class PhonePose {
     });
 
     private PhonePose() {}
+
+    /** Crée la pose dès le chargement du mod. */
+    public static void init() {}
 }

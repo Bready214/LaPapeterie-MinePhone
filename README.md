@@ -7,7 +7,7 @@
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.20.1-62B47A)
 ![Forge](https://img.shields.io/badge/Forge-47.x-E04E14)
 ![Java](https://img.shields.io/badge/Java-17-007396)
-![Version](https://img.shields.io/badge/version-2.14.0-6C5CE7)
+![Version](https://img.shields.io/badge/version-2.14.1-6C5CE7)
 ![Licence](https://img.shields.io/badge/licence-All%20Rights%20Reserved-lightgrey)
 
 </div>
@@ -105,6 +105,9 @@
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
 
+### Nouveautés 2.14.1
+- Correctif : plantage au rendu d'un joueur qui tient un téléphone (vue 3ᵉ personne).
+
 ### Nouveautés 2.14.0
 - **CréditCraft** : connexion avec l'e-mail et le mot de passe du personnage (PersoManager), session gardée. Liste de bénéficiaires avec ✕ pour changer de destinataire sans retaper le montant.
 - **Appareils** : chaque téléphone (UUID) et chaque PC a sa propre mémoire (comptes, banque, photos, applis). Le propriétaire est le premier qui équipe le téléphone ou ouvre le PC. Un téléphone copié en créatif est vierge.
@@ -145,7 +148,7 @@ Le catalogue et les fonctions disponibles dépendent des applications installée
 | Xaero's Minimap | Non | Balises utilisables comme destinations GPS, destination affichée sur la minimap. |
 
 1. Installez Minecraft 1.20.1 avec Forge 47.x.
-2. Téléchargez [`lapapeterie_minephone-2.14.0.jar`](../../releases/latest) depuis les [Releases](../../releases).
+2. Téléchargez [`lapapeterie_minephone-2.14.1.jar`](../../releases/latest) depuis les [Releases](../../releases).
 3. Installez MinePhone sur le serveur et les clients du serveur moddé.
 4. Installez **MCEF sur les clients** : MinePhone le déclare comme dépendance client obligatoire.
 5. Installez les mods facultatifs de la suite si vous souhaitez utiliser leurs intégrations.
