@@ -22,7 +22,7 @@ public final class ServerPhone {
     private static final Map<UUID, Integer> SPAM = new HashMap<>();
 
     public static final List<String> DEFAULT_APPS = List.of("messages", "phone", "internet", "camera", "photos",
-            "settings", "store", "calculator", "notes", "mail", "calendrier");
+            "settings", "store", "calculator", "notes", "mail", "calendrier", "torch");
 
     private ServerPhone() {}
 
@@ -39,6 +39,15 @@ public final class ServerPhone {
             ListTag apps = new ListTag();
             for (String a : DEFAULT_APPS) apps.add(StringTag.valueOf(a));
             t.put("apps", apps);
+        }
+        // Lampe torche ajoutée aux téléphones existants (une seule fois)
+        if (!t.getBoolean("torchApp")) {
+            ListTag apps = t.getList("apps", Tag.TAG_STRING);
+            boolean has = false;
+            for (Tag x : apps) has |= x.getAsString().equals("torch");
+            if (!has) apps.add(StringTag.valueOf("torch"));
+            t.put("apps", apps);
+            t.putBoolean("torchApp", true);
         }
         // Calendrier ajouté aux téléphones existants (une seule fois)
         if (!t.getBoolean("calApp")) {

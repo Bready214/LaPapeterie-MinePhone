@@ -376,17 +376,6 @@ public class PhoneScreen extends Screen {
                     if (ob != null) ((FitGraphics) g).restore(ob);
                     lightStatus = app.lightStatus();
                     renderEmojis(g);
-                    if (app.landscapeOk()) {
-                        // Bouton de rotation (portrait ⇄ paysage)
-                        int rx = sx + sw - 16, ry = sy + sh - 26;
-                        Ui.circle(g, rx, ry, 9, 0xB0303035);
-                        Ui.centered(g, "⟲", rx, ry - 4, 0xFFFFFFFF);
-                        hit(rx - 10, ry - 10, 20, 20, () -> {
-                            playClick();
-                            landscape = !landscape;
-                            init();
-                        });
-                    }
                 }
             }
         }
@@ -605,19 +594,28 @@ public class PhoneScreen extends Screen {
             });
         }
         lastNotifs = list;
-        // Lampe torche et appareil photo
-        Ui.circle(g, sx + 26, sy + sh - 28, 12, ClientPhone.torch ? 0xFFF2F2F7 : 0x80303035);
-        Ui.circle(g, sx + sw - 26, sy + sh - 28, 12, 0x80303035);
-        Ui.centered(g, "◐", sx + 26, sy + sh - 32, ClientPhone.torch ? 0xFF1C1C1E : 0xFFFFFFFF);
-        Ui.centered(g, "◉", sx + sw - 26, sy + sh - 32, 0xFFFFFFFF);
+        // Déverrouillage (enregistré d'abord : les ronds, ajoutés après, sont prioritaires)
+        hit(sx, sy, sw, sh, () -> {
+            pendingApp = null;
+            unlockFlow();
+        });
+        // Gauche : appareil photo (code demandé s'il est activé). Droite : lampe torche.
+        int ly = sy + sh - 28, lxl = sx + 26, lxr = sx + sw - 26;
+        Ui.circle(g, lxl, ly, 12, 0x80303035);
+        Ui.circle(g, lxr, ly, 12, ClientPhone.torch ? 0xFFF2F2F7 : 0x80303035);
+        // appareil photo
+        g.fill(lxl - 6, ly - 3, lxl + 6, ly + 5, 0xFFFFFFFF);
+        g.fill(lxl - 2, ly - 5, lxl + 3, ly - 3, 0xFFFFFFFF);
+        Ui.circle(g, lxl, ly + 1, 3, 0xFF303035);
+        Ui.circle(g, lxl, ly + 1, 1, 0xFFFFFFFF);
+        // lampe torche
+        int tc = ClientPhone.torch ? 0xFF1C1C1E : 0xFFFFFFFF;
+        g.fill(lxr - 4, ly - 7, lxr + 4, ly - 3, tc);
+        g.fill(lxr - 2, ly - 3, lxr + 2, ly + 7, tc);
+        g.fill(lxr - 1, ly - 1, lxr + 1, ly + 2, ClientPhone.torch ? 0xFFFFD60A : 0xFF303035);
         Ui.centered(g, (System.currentTimeMillis() / 600) % 2 == 0 ? "Clique pour déverrouiller" : "", lx, sy + sh - 14, 0xFFE0E0E0);
         g.fill(sx + sw / 3, sy + sh - 5, sx + sw * 2 / 3, sy + sh - 3, 0xFFFFFFFF);
-        // Gauche : lampe torche (sans déverrouiller). Droite : appareil photo (code demandé s'il est activé).
-        hit(sx + 12, sy + sh - 42, 28, 28, () -> {
-            playClick();
-            ClientPhone.send("torch");
-        });
-        hit(sx + sw - 40, sy + sh - 42, 28, 28, () -> {
+        hit(lxl - 14, ly - 14, 28, 28, () -> {
             pendingApp = "camera";
             pendingArg = "";
             unlockFlow();
@@ -626,9 +624,9 @@ public class PhoneScreen extends Screen {
                 launch("camera", "");
             }
         });
-        hit(sx, sy, sw, sh, () -> {
-            pendingApp = null;
-            unlockFlow();
+        hit(lxr - 14, ly - 14, 28, 28, () -> {
+            playClick();
+            ClientPhone.send("torch");
         });
     }
 
@@ -1228,6 +1226,12 @@ public class PhoneScreen extends Screen {
 
     @Override
     public boolean keyPressed(int key, int scan, int mods) {
+        // R : tourner le téléphone (paysage ⇄ portrait) sur les vidéos et les photos
+        if (key == GLFW.GLFW_KEY_R && mods == 0 && focused == null && "app".equals(mode) && app != null && app.landscapeOk()) {
+            landscape = !landscape;
+            init();
+            return true;
+        }
         if (key == GLFW.GLFW_KEY_ESCAPE) {
             if (focused != null) {
                 focused = null;
