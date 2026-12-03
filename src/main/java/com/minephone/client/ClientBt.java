@@ -161,6 +161,10 @@ public final class ClientBt {
         MCEF.getClient().addDisplayHandler(new CefDisplayHandlerAdapter() {
             @Override
             public boolean onConsoleMessage(CefBrowser b, org.cef.CefSettings.LogSeverity level, String msg, String src, int line) {
+                if (msg != null && msg.startsWith("MPOWN|")) {
+                    if (msg.equals("MPOWN|1")) ownAt = System.currentTimeMillis();
+                    return true;
+                }
                 if (msg != null && msg.startsWith("MPBT|")) {
                     String[] p = msg.split("\\|", 4);
                     if (p.length == 4) Minecraft.getInstance().execute(() -> report(p[3], Double.parseDouble(p[1]), p[2].equals("1")));
@@ -186,6 +190,19 @@ public final class ClientBt {
         Net.toServer(t);
     }
 
+    /** Dernière fois que la musique du téléphone du joueur jouait (sonde 1 fois par seconde). */
+    private static volatile long ownAt;
+    private static final String OWN_PROBE = "(function(){var m=document.querySelectorAll('video,audio');for(var i=0;i<m.length;i++)"
+            + "{if(!m[i].paused&&!m[i].ended&&m[i].currentTime>0){console.log('MPOWN|1');return;}}})();";
+
+    /**
+     * Le joueur écoute sa propre musique : les enceintes des autres se taisent pour lui (pas de superposition),
+     * et reprennent, synchronisées, dès qu'il la met en pause ou l'arrête.
+     */
+    public static boolean ownPlaying() {
+        return System.currentTimeMillis() - ownAt < 3000;
+    }
+
     private static final String PROBE = "(function(){var m=document.querySelector('video,audio');"
             + "if(!m)return;console.log('MPBT|'+m.currentTime+'|'+(m.paused?1:0)+'|'+location.href);})();";
 
@@ -198,6 +215,11 @@ public final class ClientBt {
         var mc = Minecraft.getInstance();
         if (mc.player == null) return;
         hook();
+        // Musique du téléphone du joueur : joue-t-elle ?
+        for (var e : BackgroundMedia.all().values()) e.browser.executeJavaScript(OWN_PROBE, "", 0);
+        var cur = com.minephone.client.gui.apps.BrowserApp.currentBrowser();
+        if (cur != null) cur.executeJavaScript(OWN_PROBE, "", 0);
+        boolean own = ownPlaying();
         // Propriétaire : on sonde le navigateur qui joue la musique.
         if (connected != null) {
             MCEFBrowser src = null;
@@ -231,7 +253,7 @@ public final class ClientBt {
             l.browser.executeJavaScript(BackgroundMedia.volumeJs(vol), "", 0);
             l.browser.executeJavaScript("(function(){var m=document.querySelectorAll('video,audio');for(var i=0;i<m.length;i++){var v=m[i];"
                     + "if(Math.abs(v.currentTime-" + target + ")>3)v.currentTime=" + target + ";"
-                    + (l.paused ? "v.pause();" : "if(v.paused)v.play();") + "}})();", "", 0);
+                    + (l.paused || own ? "v.pause();" : "if(v.paused)v.play();") + "}})();", "", 0);
         }
     }
 }

@@ -66,6 +66,7 @@
 - Bloc **Enceinte Bluetooth** : clic droit pour l'allumer ou l'éteindre.
 - *Réglages → Bluetooth* : recherche des enceintes allumées à **50 blocs** et connexion.
 - La musique du téléphone (YouTube Music, vidéos…) sort sur l'enceinte : **tous les joueurs proches l'entendent**, plus faible avec la distance. Les auditeurs rejouent le titre sur youtube.com : leur propre musique YouTube Music n'est plus mise en pause.
+- Chaque téléphone reste indépendant : si tu écoutes ta propre musique, les enceintes des autres se taisent pour toi (pas de superposition) et reprennent, synchronisées, dès que tu la mets en pause ou l'arrêtes.
 
 ### 🌦️ Météo par zones
 - Outil **Zone météo** (admins) : sélection A/B façon WorldEdit, nommée « ville, pays ». L'appli Météo affiche la ville, le pays et la température de la zone où l'on se trouve.
