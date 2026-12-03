@@ -23,6 +23,11 @@ public class PhoneScreen extends Screen {
     public static final List<String> DOCK = List.of("phone", "internet", "messages", "camera");
 
     private final List<Hit> hits = new ArrayList<>();
+    /** Zones de clic droit (menu contextuel) et menu ouvert. */
+    private final List<Hit> rhits = new ArrayList<>();
+    public record MenuItem(String label, Runnable r) {}
+    private List<MenuItem> menu;
+    private int menuX, menuY, lastMx, lastMy;
     private final List<DragHit> dragHits = new ArrayList<>();
     private final List<int[]> clips = new ArrayList<>();
     private DragHit dragging;
@@ -186,6 +191,48 @@ public class PhoneScreen extends Screen {
 
     // ---------- Zones cliquables ----------
 
+    /** Zone qui réagit au clic droit (ouvre en général un menu avec {@link #openMenu}). */
+    public void rhit(int x, int y, int w, int h, Runnable r) {
+        int[] c = clips.isEmpty() ? null : clips.get(clips.size() - 1);
+        if (c != null) {
+            int x0 = Math.max(x, c[0]), y0 = Math.max(y, c[1]), x1 = Math.min(x + w, c[2]), y1 = Math.min(y + h, c[3]);
+            if (x1 <= x0 || y1 <= y0) return;
+            x = x0;
+            y = y0;
+            w = x1 - x0;
+            h = y1 - y0;
+        }
+        rhits.add(new Hit(x, y, w, h, r));
+    }
+
+    /** Menu contextuel à l'endroit du dernier clic. */
+    public void openMenu(MenuItem... items) {
+        menu = List.of(items);
+        menuX = lastMx;
+        menuY = lastMy;
+    }
+
+    private void renderMenu(GuiGraphics g) {
+        if (menu == null) return;
+        int mw = 0;
+        for (MenuItem m : menu) mw = Math.max(mw, font.width(m.label()));
+        mw += 16;
+        int mh = menu.size() * 16 + 4;
+        int x0 = Math.min(menuX, sx + sw - mw - 2), y0 = Math.min(menuY, sy + sh - mh - 2);
+        Ui.roundRect(g, x0 - 1, y0 - 1, mw + 2, mh + 2, 7, 0x40000000);
+        Ui.roundRect(g, x0, y0, mw, mh, 6, Ui.dark() ? 0xF02C2C2E : 0xF8FFFFFF);
+        for (int i = 0; i < menu.size(); i++) {
+            MenuItem m = menu.get(i);
+            int iy = y0 + 2 + i * 16;
+            if (i > 0) g.fill(x0 + 4, iy, x0 + mw - 4, iy + 1, Ui.sep());
+            g.drawString(font, m.label(), x0 + 8, iy + 4, Ui.fg(), false);
+            hit(x0, iy, mw, 16, () -> {
+                menu = null;
+                m.r().run();
+            });
+        }
+    }
+
     public void hit(int x, int y, int w, int h, Runnable r) {
         int[] c = clips.isEmpty() ? null : clips.get(clips.size() - 1);
         if (c != null) {
@@ -247,6 +294,7 @@ public class PhoneScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mx, int my, float pt) {
         hits.clear();
+        rhits.clear();
         dragHits.clear();
         clips.clear();
         g.fill(0, 0, width, height, 0x80000000);
@@ -282,6 +330,8 @@ public class PhoneScreen extends Screen {
             callView.render(g, mx, my, pt);
             lightStatus = true;
         }
+        if (showCall) menu = null;
+        else renderMenu(g);
         renderStatus(g, lightStatus);
         // Barre d'accueil
         if (!mode.equals("lock") && !mode.equals("pin") && !mode.equals("puk") && !mode.equals("code")) {
@@ -936,6 +986,29 @@ public class PhoneScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
+        lastMx = (int) mx;
+        lastMy = (int) my;
+        // Menu contextuel ouvert : un clic dessus choisit, ailleurs le ferme.
+        if (menu != null) {
+            for (int i = hits.size() - 1; i >= 0 && button == 0; i--) {
+                Hit h = hits.get(i);
+                if (Ui.in(mx, my, h.x(), h.y(), h.w(), h.h())) {
+                    h.r().run();
+                    return true;
+                }
+            }
+            menu = null;
+            return true;
+        }
+        if (button == 1 && mode.equals("app")) {
+            for (int i = rhits.size() - 1; i >= 0; i--) {
+                Hit h = rhits.get(i);
+                if (Ui.in(mx, my, h.x(), h.y(), h.w(), h.h())) {
+                    h.r().run();
+                    return true;
+                }
+            }
+        }
         if (button == 1 && mode.equals("home") && Ui.in(mx, my, sx, sy, sw, sh)) {
             editing = !editing;
             return true;

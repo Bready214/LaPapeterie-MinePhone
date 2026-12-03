@@ -282,7 +282,7 @@ public final class ServerPhone {
             return;
         }
         // Galerie : liée au téléphone (pas à la SIM), marche sans carte SIM.
-        if (a.equals("photo_up") || a.equals("photo_del")) {
+        if (a.equals("photo_up") || a.equals("photo_del") || a.equals("photo_keep")) {
             if (!deviceOk(p, phone)) {
                 send(p, "device_locked", new CompoundTag());
                 return;
@@ -299,6 +299,12 @@ public final class ServerPhone {
                 r.putLong("pid", pid);
                 r.put("ctx", t.getCompound("ctx"));
                 send(p, "photo_saved", r);
+            } else if (a.equals("photo_keep")) {
+                // Photo reçue (message, discussion) enregistrée dans la galerie de ce téléphone
+                long pid = t.getLong("pid");
+                if (pid <= 0 || data.photo(pid) == null) return;
+                if (java.util.Arrays.stream(data.galleryOf(gk)).noneMatch(x -> x == pid)) data.addToGallery(gk, pid);
+                toast(p, "Photo enregistrée dans la galerie");
             } else data.removeFromGallery(gk, t.getLong("pid"));
             CompoundTag g = new CompoundTag();
             g.putLongArray("gallery", data.galleryOf(gk));
@@ -485,7 +491,8 @@ public final class ServerPhone {
                     String gid = t.getString("to");
                     if (!ServerGroups.member(data, "msg", gid, me)) return;
                     String type = t.getString("type");
-                    if (!type.equals("text") && !type.equals("photo") && !type.equals("link")) return;
+                    if (!type.equals("text") && !type.equals("photo") && !type.equals("link") && !type.equals("contact")) return;
+                    if (type.equals("contact") && !t.getString("text").matches("\\d{10}\\|.{1,32}")) return; // fiche contact : numéro|nom
                     String text = t.getString("text");
                     if (text.length() > 512) text = text.substring(0, 512);
                     CompoundTag r = new CompoundTag();
@@ -499,7 +506,8 @@ public final class ServerPhone {
                     return;
                 }
                 String type = t.getString("type");
-                if (!type.equals("text") && !type.equals("photo") && !type.equals("link")) return;
+                if (!type.equals("text") && !type.equals("photo") && !type.equals("link") && !type.equals("contact")) return;
+                if (type.equals("contact") && !t.getString("text").matches("\\d{10}\\|.{1,32}")) return; // fiche contact : numéro|nom
                 String text = t.getString("text");
                 if (text.length() > 512) text = text.substring(0, 512);
                 CompoundTag m = data.addMsg(me, to, type, text, t.getLong("pid"));

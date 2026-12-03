@@ -1440,6 +1440,8 @@ public class MineGramApp extends App {
                 } else g.fill(tx0, ty0, tx0 + thumb, ty0 + thumb, 0xFF2C2C2E);
                 long sid = shared.getLong("id");
                 os.hit(bx, py, bw, bh, () -> openPost(sid));
+                long spid = shared.contains("img") || shared.contains("item") ? 0 : shared.getLong("p");
+                if (spid > 0) os.rhit(bx, py, bw, bh, () -> ClientPhone.keepPhotoMenu(os, spid));
             }
             if (i == conv.size() - 1 && mine)
                 Ui.scaled(g, m.getBoolean("r") ? "Vu" : "Envoyé", x + w - 8, py + bh + 1, 0.6f, Ui.sub(), false);

@@ -144,6 +144,15 @@ public final class ClientPhone {
         Net.toServer(t);
     }
 
+    /** Menu « Enregistrer la photo » (clic droit sur une photo reçue) : la photo est ajoutée à la galerie. */
+    public static void keepPhotoMenu(com.minephone.client.gui.PhoneScreen os, long pid) {
+        os.openMenu(new com.minephone.client.gui.PhoneScreen.MenuItem("Enregistrer la photo", () -> {
+            CompoundTag t = action("photo_keep");
+            t.putLong("pid", pid);
+            com.minephone.network.Net.toServer(t);
+        }));
+    }
+
     public static CompoundTag action(String a) {
         CompoundTag t = new CompoundTag();
         t.putString("a", a);

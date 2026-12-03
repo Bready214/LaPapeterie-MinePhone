@@ -38,6 +38,20 @@ public class PhoneApp extends App {
         ClientPhone.settings().putLong("seenCalls", System.currentTimeMillis());
         ClientPhone.saveSettings();
         if (!ClientPhone.calls.isEmpty()) tab = "recents";
+        if (arg.startsWith("card:")) {
+            // Fiche contact reçue par message : la fiche si le numéro est connu, sinon l'ajout prérempli.
+            String[] cd = arg.substring(5).split("\\|", 2);
+            if (cd[0].length() != 10) return;
+            detail = cd[0];
+            fromRecents = false;
+            tab = "contacts";
+            if (ClientPhone.contacts.contains(detail)) page = "detail";
+            else {
+                num.value = cd[0];
+                name.value = cd.length > 1 ? cd[1] : "";
+                page = "add";
+            }
+        }
     }
 
     @Override
@@ -302,7 +316,9 @@ public class PhoneApp extends App {
             int bw = (w - 18) / 2;
             button(g, "Rappeler", x + 6, by, bw, 26, Ui.GREEN, () -> call(detail));
             button(g, "Message", x + 12 + bw, by, bw, 26, Ui.BLUE, () -> os.launch("messages", "conv:" + detail));
-            button(g, "Supprimer le contact", x + 6, by + 40, w - 12, 18, Ui.RED, () -> {
+            String shareName = ClientPhone.name(detail);
+            button(g, "Partager la fiche", x + 6, by + 32, w - 12, 18, Ui.BLUE, () -> os.launch("messages", "card:" + detail + "|" + shareName));
+            button(g, "Supprimer le contact", x + 6, by + 54, w - 12, 18, Ui.RED, () -> {
                 CompoundTag t = ClientPhone.action("contact_del");
                 t.putString("num", detail);
                 Net.toServer(t);
@@ -322,7 +338,7 @@ public class PhoneApp extends App {
         // Fiche entreprise (colonie, metier, grade...) fournie par un autre mod
         var card = ClientPhone.cards.getCompound(detail).getList("f", net.minecraft.nbt.Tag.TAG_COMPOUND);
         if (!card.isEmpty()) {
-            int fy = by + 66;
+            int fy = by + (known ? 80 : 66);
             Ui.text(g, "Fiche entreprise", x + 8, fy, Ui.sub());
             fy += 11;
             Ui.roundRect(g, x + 6, fy, w - 12, card.size() * 13 + 6, 6, Ui.dark() ? 0xFF1C1C1E : 0xFFF2F2F2);
