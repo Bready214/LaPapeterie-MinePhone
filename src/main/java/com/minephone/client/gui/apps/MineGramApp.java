@@ -213,6 +213,7 @@ public class MineGramApp extends App {
             os.focused = null;
             ClientPhone.notify("minegram", "MineGram", storyPub ? "Story publique partagée !" : "Story partagée à tes abonnés !");
         });
+        tagSuggest(g, caption, x + 6, y + TOP + 28 + ih, w - 12, true);
     }
 
     @Override
@@ -291,6 +292,50 @@ public class MineGramApp extends App {
             g.blit(ph.tex(), ax, ay, s, s, (ph.w() - side) / 2f, (ph.h() - side) / 2f, side, side, ph.w(), ph.h());
             Ui.cornerMask(g, ax, ay, s, s, s / 2, Ui.dark() ? 0xFF000000 : 0xFFFFFFFF);
         } else MessagesApp.avatar(g, fallback == null ? name(num) : fallback, ax, ay, s);
+    }
+
+    private static final java.util.regex.Pattern TYPING_TAG = java.util.regex.Pattern.compile("(?:^|\\s)@([A-Za-z0-9._]{1,16})$");
+
+    /**
+     * Identification : dès qu'on écrit « @ » suivi d'une lettre, les comptes correspondants (identifiant ou nom)
+     * s'affichent au-dessus ou en dessous du champ ; toucher un compte complète « @identifiant ».
+     */
+    private void tagSuggest(GuiGraphics g, TextField f, int fx, int fy, int fw, boolean above) {
+        if (os.focused != f) return;
+        var m = TYPING_TAG.matcher(f.value);
+        if (!m.find()) return;
+        String q = m.group(1).toLowerCase();
+        List<String[]> hits = new ArrayList<>();
+        for (String k : ClientPhone.gramUsers.getAllKeys()) {
+            String u = ClientPhone.gramUsers.getString(k);
+            if (u.isEmpty() || k.equals(ClientPhone.gramKey)) continue;
+            String n = name(k);
+            boolean starts = u.startsWith(q) || n.toLowerCase().startsWith(q);
+            if (!starts && !u.contains(q) && !n.toLowerCase().contains(q)) continue;
+            // Tri : début de mot d'abord, puis les comptes suivis, puis l'ordre alphabétique
+            int rank = (starts ? 0 : 2) + (ClientPhone.gramFollowing.contains(k) ? 0 : 1);
+            hits.add(new String[]{k, u, n, String.valueOf(rank)});
+        }
+        if (hits.isEmpty()) return;
+        hits.sort((a, b) -> a[3].equals(b[3]) ? a[1].compareTo(b[1]) : a[3].compareTo(b[3]));
+        int rows = Math.min(4, hits.size()), rh = 20, bh = rows * rh + 4;
+        int by = above ? fy - bh - 2 : fy;
+        int bg = Ui.dark() ? 0xFF1C1C1E : 0xFFFFFFFF;
+        Ui.roundRect(g, fx - 1, by - 1, fw + 2, bh + 2, 7, Ui.sep());
+        Ui.roundRect(g, fx, by, fw, bh, 6, bg);
+        int start = m.start(1) - 1;
+        for (int i = 0; i < rows; i++) {
+            String[] h = hits.get(i);
+            int ry = by + 2 + i * rh;
+            avatar(g, h[0], h[2], fx + 4, ry + 2, 16);
+            g.drawString(font, "§l" + Ui.clip(font, h[1], fw - 30), fx + 24, ry + 1, Ui.fg(), false);
+            Ui.scaled(g, Ui.clip(font, h[2], (int) ((fw - 30) / 0.75f)), fx + 24, ry + 11, 0.75f, Ui.sub(), false);
+            String handle = h[1];
+            os.hit(fx, ry, fw, rh, () -> {
+                f.value = f.value.substring(0, start) + "@" + handle + " ";
+                os.focused = f;
+            });
+        }
     }
 
     /** Met en bleu les identifications « @pseudo » d'un texte (base = code couleur à reprendre après). */
@@ -826,6 +871,7 @@ public class MineGramApp extends App {
         caption.render(os, g, x + 6, y + TOP + 24 + ih, w - 12, 18, Ui.dark() ? 0xFF262626 : 0xFFEFEFEF);
         caption.onEnter = v -> publish();
         button(g, "Partager", x + 8, y + TOP + 48 + ih, w - 16, 18, 0xFF0095F6, this::publish);
+        tagSuggest(g, caption, x + 6, y + TOP + 24 + ih, w - 12, true);
     }
 
     private void publish() {
@@ -901,6 +947,7 @@ public class MineGramApp extends App {
         comment.render(os, g, x + 6, bot + 4, w - 46, 16, Ui.dark() ? 0xFF262626 : 0xFFEFEFEF);
         Ui.text(g, "Publier", x + w - 38, bot + 8, comment.value.isBlank() ? 0xFF7FC8F8 : 0xFF0095F6);
         os.hit(x + w - 40, bot + 4, 38, 16, this::sendComment);
+        tagSuggest(g, comment, x + 6, bot - (replyTs > 0 ? 13 : 0), w - 12, true);
     }
 
     /**

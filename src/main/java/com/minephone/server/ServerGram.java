@@ -446,6 +446,7 @@ public final class ServerGram {
     static void sync(ServerPlayer p, String me, PhoneData d) {
         CompoundTag r = new CompoundTag();
         r.putString("me", sub(d, "gramUsers").getString(me));
+        r.put("users", sub(d, "gramUsers").copy());
         r.putString("num", me);
         long now = System.currentTimeMillis();
         stories(d).removeIf(x -> now - ((CompoundTag) x).getLong("ts") > PhoneData.STORY_LIFE);
