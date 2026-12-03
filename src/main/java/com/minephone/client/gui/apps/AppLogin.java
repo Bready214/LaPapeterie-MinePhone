@@ -65,7 +65,13 @@ public class AppLogin {
         cy += 24;
         Ui.centered(g, create ? "J'ai déjà un compte" : "Créer un compte", x + w / 2, cy, accent);
         os.hit(x + 8, cy - 3, w - 16, 14, () -> create = !create);
-        cy += 16;
+        cy += 14;
+        if (!create) {
+            Ui.scaled(g, "Mot de passe oublié ?", x + w / 2f, cy, 0.75f, sub, true);
+            os.hit(x + 8, cy - 3, w - 16, 12, this::forgot);
+            cy += 12;
+        }
+        cy += 2;
         for (String l : Ui.wrap(font, create ? "L'adresse MineMail (appli Mail) sert uniquement à l'inscription." : "Connecte-toi avec ton identifiant et ton mot de passe, ici ou sur l'ordinateur.", w - 16)) {
             Ui.scaled(g, l, x + 8, cy, 0.7f, sub, false);
             cy += 8;
@@ -86,6 +92,86 @@ public class AppLogin {
             send("app_register", t);
         } else send("app_login", t);
         pass.value = pass2.value = "";
+    }
+
+    /** Mot de passe oublié : un mot de passe provisoire est envoyé sur l'adresse MineMail du compte. */
+    private void forgot() {
+        if (user.value.isBlank()) {
+            ClientPhone.notify(app.equals("gram") ? "minegram" : "minechats", "Mot de passe oublié", "Écris d'abord ton identifiant");
+            return;
+        }
+        CompoundTag t = new CompoundTag();
+        t.putString("app", app);
+        t.putString("user", user.value.trim());
+        send("app_forgot", t);
+    }
+
+    /** Réglages du compte connecté : changer d'identifiant (@) et de mot de passe. */
+    public static final class Settings {
+        private final String app;
+        private final TextField handle = new TextField("nouvel_identifiant"), old = new TextField("Mot de passe actuel"),
+                neu = new TextField("Nouveau mot de passe");
+
+        public Settings(String app) {
+            this.app = app;
+            handle.maxLen = 16;
+            old.maxLen = neu.maxLen = 30;
+            old.secret = neu.secret = true;
+        }
+
+        public void open(String current) {
+            handle.value = current;
+            old.value = neu.value = "";
+        }
+
+        public int render(PhoneScreen os, GuiGraphics g, Font font, int x, int y, int w, int accent, int sub, int field) {
+            int cy = y;
+            Ui.scaled(g, "IDENTIFIANT", x + 10, cy, 0.7f, sub, false);
+            cy += 9;
+            Ui.text(g, "@", x + 8, cy + 4, sub);
+            handle.onEnter = v -> saveHandle();
+            handle.render(os, g, x + 16, cy, w - 64, 16, field);
+            Ui.roundRect(g, x + w - 46, cy, 38, 16, 8, accent);
+            Ui.centered(g, "OK", x + w - 27, cy + 4, 0xFFFFFFFF);
+            os.hit(x + w - 46, cy, 38, 16, this::saveHandle);
+            cy += 20;
+            Ui.scaled(g, "3 à 16 caractères : a-z, 0-9, point et _", x + 10, cy, 0.65f, sub, false);
+            cy += 14;
+            Ui.scaled(g, "MOT DE PASSE", x + 10, cy, 0.7f, sub, false);
+            cy += 9;
+            old.render(os, g, x + 8, cy, w - 16, 16, field);
+            cy += 20;
+            neu.onEnter = v -> savePass();
+            neu.render(os, g, x + 8, cy, w - 16, 16, field);
+            cy += 20;
+            Ui.roundRect(g, x + 8, cy, w - 16, 16, 8, accent);
+            Ui.centered(g, "Changer le mot de passe", x + w / 2, cy + 4, 0xFFFFFFFF);
+            os.hit(x + 8, cy, w - 16, 16, this::savePass);
+            return cy + 20 - y;
+        }
+
+        private void saveHandle() {
+            String u = handle.value.trim().toLowerCase();
+            if (u.startsWith("@")) u = u.substring(1);
+            if (!u.matches("[a-z0-9._]{3,16}")) {
+                ClientPhone.notify(app.equals("gram") ? "minegram" : "minechats", "Identifiant", "3 à 16 caractères (a-z, 0-9, . _)");
+                return;
+            }
+            CompoundTag t = new CompoundTag();
+            t.putString("app", app);
+            t.putString("user", u);
+            send("app_user", t);
+        }
+
+        private void savePass() {
+            if (old.value.isEmpty() || neu.value.isEmpty()) return;
+            CompoundTag t = new CompoundTag();
+            t.putString("app", app);
+            t.putString("old", old.value);
+            t.putString("pass", neu.value);
+            send("app_pass", t);
+            old.value = neu.value = "";
+        }
     }
 
     @SuppressWarnings("unused")

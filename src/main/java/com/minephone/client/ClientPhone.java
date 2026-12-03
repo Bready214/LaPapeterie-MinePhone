@@ -60,7 +60,7 @@ public final class ClientPhone {
     public static final List<CompoundTag> gramPosts = new ArrayList<>();
     public static final java.util.Set<String> gramFollowing = new java.util.HashSet<>();
     public static CompoundTag gramFollowers = new CompoundTag(), gramFollowingCount = new CompoundTag(),
-            gramNames = new CompoundTag(), gramBios = new CompoundTag();
+            gramNames = new CompoundTag(), gramBios = new CompoundTag(), gramPfp = new CompoundTag();
     public static final List<CompoundTag> gramActivity = new ArrayList<>();
     public static String gramMe = "";
     /** Messages privés MineGram (directs). */
@@ -403,6 +403,7 @@ public final class ClientPhone {
                 gramFollowingCount = t.getCompound("followingCount");
                 gramNames = t.getCompound("names");
                 gramBios = t.getCompound("bios");
+                gramPfp = t.getCompound("pfp");
                 fill(gramActivity, t.getList("activity", Tag.TAG_COMPOUND));
                 gramMe = t.getString("me");
                 gramKey = gramMe.isEmpty() ? "" : t.getString("num");

@@ -155,7 +155,7 @@ public final class ServerEco {
         PhoneData d = PhoneData.get(p.server);
         CompoundTag r = new CompoundTag();
         r.putString("a", "eco");
-        if (com.minephone.compat.EcoBridge.present()) com.minephone.compat.EcoBridge.ensure(p.getUUID(), p.getGameProfile().getName());
+        if (com.minephone.compat.EcoBridge.present()) com.minephone.compat.EcoBridge.ensure(p.getUUID(), null); // nom RP géré par Économie
         r.put("bank", view(d, p.getUUID()));
         r.put("vfines", com.minephone.compat.FinesBridge.list(p.server, p.getUUID()));
         r.putBoolean("eco", com.minephone.compat.EcoBridge.present());

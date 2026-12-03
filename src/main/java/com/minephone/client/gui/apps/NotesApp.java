@@ -65,7 +65,7 @@ public class NotesApp extends App {
     public boolean key(int key, int scan, int mods) {
         if (editing < 0) return false;
         if (key == GLFW.GLFW_KEY_BACKSPACE && !text.isEmpty()) text = text.substring(0, text.length() - 1);
-        else if (key == GLFW.GLFW_KEY_ENTER) text += "\n";
+        else if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) text += "\n";
         return true;
     }
 

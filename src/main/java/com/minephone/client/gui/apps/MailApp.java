@@ -18,7 +18,7 @@ public class MailApp extends App {
     private int scroll;
     private final TextField email = new TextField("adresse@minemail.fr"), pass = new TextField("Mot de passe"),
             user = new TextField("prenom.nom"), pass1 = new TextField("Mot de passe (4 min.)"),
-            to = new TextField("À"), subj = new TextField("Objet"), body = new TextField("Message");
+            to = new TextField("À"), subj = new TextField("Objet"), body = new TextField("Message").emoji();
 
     @Override
     public void open(String arg) {

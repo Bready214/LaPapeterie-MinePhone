@@ -33,6 +33,13 @@ public class PhoneScreen extends Screen {
     private CallView callView;
     private boolean callHidden, editing;
     public TextField focused;
+    /** Champ pour lequel le clavier d'émojis est ouvert (ou null). */
+    public TextField emojiFor;
+    private static final String[] EMOJIS = {
+            "😀", "😂", "🤣", "😊", "😍", "😘", "😎", "🤔", "😅", "🙄", "😢", "😭", "😡", "😱", "🥰", "😴",
+            "👍", "👎", "👏", "🙏", "💪", "👋", "✌", "👀", "❤", "💔", "🔥", "💯", "🎉", "✨", "⭐", "💀",
+            "😇", "🤩", "😏", "😬", "🤯", "🥳", "😋", "🤗", "🍕", "🍔", "🍺", "☕", "🎵", "⚽", "🚗", "💸",
+            "☀", "☁", "☂", "❄", "⚡", "🌙", "🌹", "🍀", "🐶", "🐱", "✔", "❌", "❓", "❗", "☎", "✉"};
     private String pendingApp, pendingArg = "";
     private final TextField pin = new TextField("").digits(8);
     private String pinMsg = "";
@@ -206,6 +213,35 @@ public class PhoneScreen extends Screen {
         g.disableScissor();
     }
 
+    /** Clavier d'émojis : au-dessus du champ s'il est en bas de l'écran, sinon en dessous. */
+    private void renderEmojis(GuiGraphics g) {
+        if (emojiFor == null) return;
+        if (focused != emojiFor) {
+            emojiFor = null;
+            return;
+        }
+        TextField f = emojiFor;
+        int cols = 8, cell = Math.max(14, (sw - 8) / cols), rows = (EMOJIS.length + cols - 1) / cols;
+        int pw0 = cols * cell + 6, ph0 = rows * cell + 6;
+        int px0 = sx + (sw - pw0) / 2;
+        int py0 = f.ry > sy + sh / 2 ? f.ry - ph0 - 2 : f.ry + f.rh + 2;
+        py0 = Math.max(sy + App.TOP, Math.min(py0, sy + sh - ph0 - 8));
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 200);
+        Ui.roundRect(g, px0, py0, pw0, ph0, 8, Ui.dark() ? 0xF02C2C2E : 0xF0F2F2F7);
+        hit(px0, py0, pw0, ph0, () -> focused = f); // un clic entre deux émojis ne ferme pas le clavier
+        for (int i = 0; i < EMOJIS.length; i++) {
+            int cx = px0 + 3 + (i % cols) * cell, cy = py0 + 3 + (i / cols) * cell;
+            String e = EMOJIS[i];
+            Ui.centered(g, e, cx + cell / 2, cy + (cell - 8) / 2, Ui.fg());
+            hit(cx, cy, cell, cell, () -> {
+                focused = f;
+                f.insert(e);
+            });
+        }
+        g.pose().popPose();
+    }
+
     // ---------- Rendu ----------
 
     @Override
@@ -234,6 +270,7 @@ public class PhoneScreen extends Screen {
                     g.fill(sx, sy, sx + sw, sy + sh, Ui.bg());
                     app.render(g, mx, my, pt);
                     lightStatus = app.lightStatus();
+                    renderEmojis(g);
                 }
             }
         }

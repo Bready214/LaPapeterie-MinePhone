@@ -130,6 +130,15 @@ public class GramSite implements BrowserWin.Site {
             Sites.btn(os, g, create ? "S'inscrire" : "Se connecter", fx + 8, ly, 80, 14, 0xFF0095F6, 0xFFFFFFFF, this::submit);
             Pc.scaled(g, "§n" + (create ? "J'ai un compte" : "Créer un compte"), fx + 96, ly + 4, 0.75f, 0xFF0095F6);
             os.hit(fx + 92, ly, 80, 14, () -> create = !create);
+            if (!create) {
+                Pc.scaled(g, "§nMot de passe oublié ?", fx + 8, ly + 20, 0.75f, 0xFF8E8E93);
+                os.hit(fx + 4, ly + 16, 110, 12, () -> {
+                    CompoundTag t = new CompoundTag();
+                    t.putString("app", "gram");
+                    t.putString("user", lUser.value.trim());
+                    if (!lUser.value.isBlank()) act("app_forgot", t);
+                });
+            }
             return cy - y + 140;
         }
         List<CompoundTag> feed = new ArrayList<>();

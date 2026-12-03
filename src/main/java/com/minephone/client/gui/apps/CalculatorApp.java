@@ -91,7 +91,7 @@ public class CalculatorApp extends App {
 
     @Override
     public boolean key(int key, int scan, int mods) {
-        if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER) {
+        if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER || key == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER) {
             press("=");
             return true;
         }

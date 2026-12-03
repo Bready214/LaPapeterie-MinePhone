@@ -54,7 +54,7 @@ public class NotepadWin extends Win {
         if (key == GLFW.GLFW_KEY_BACKSPACE && !text().isEmpty()) {
             text = text.substring(0, text.length() - 1);
             persist();
-        } else if (key == GLFW.GLFW_KEY_ENTER) {
+        } else if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
             text = text() + "\n";
             persist();
         }

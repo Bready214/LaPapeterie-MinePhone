@@ -32,8 +32,13 @@
 - Téléphones avec **carte SIM**, numéro, code PIN et code PUK.
 - Contacts, appels vocaux, SMS, historique et notifications.
 - Photos, galerie, envoi de photos, snaps et stories MineChats/MineGram.
-- **Groupes de discussion** dans iMessage, MineChats et MineGram (« 👥 Nouveau groupe » : nom + membres).
+- **Groupes de discussion** dans iMessage, MineChats et MineGram (« 👥 Nouveau groupe » : nom + membres). Bouton **ⓘ** dans la conversation : renommer le groupe, ajouter des membres (tout membre), retirer un membre (le créateur), quitter.
 - Connexion MineChats / MineGram par **nom d'utilisateur + mot de passe** (l'adresse mail ne sert qu'à l'inscription).
+- **Mot de passe oublié** (MineChats, MineGram, aussi sur le PC) : un mot de passe provisoire arrive par mail sur l'adresse MineMail du compte.
+- **Changer son @** et son mot de passe : MineGram → *Modifier le profil* ; MineChats → l'avatar en haut à gauche. Le profil MineGram affiche toujours l'@ choisi.
+- **MineGram** : photo de profil (choisie dans la galerie), j'aime sur les commentaires, **partage** d'une publication en message privé (bouton ➤), **identification** @pseudo dans une légende ou un commentaire (en bleu, la personne est notifiée).
+- **Émojis** : bouton ☺ dans les champs de message, commentaire, légende et bio.
+- Le **pavé numérique** fonctionne partout, y compris dans le navigateur.
 - Messages privés MineGram directement dans l'appli, notifications classées par application.
 - Ouvrez le téléphone au clic droit ou avec la touche **Y** (modifiable dans les contrôles Minecraft).
 
@@ -60,7 +65,7 @@
 ### 🔊 Enceinte Bluetooth
 - Bloc **Enceinte Bluetooth** : clic droit pour l'allumer ou l'éteindre.
 - *Réglages → Bluetooth* : recherche des enceintes allumées à **50 blocs** et connexion.
-- La musique du téléphone (YouTube Music, vidéos…) sort sur l'enceinte : **tous les joueurs proches l'entendent**, plus faible avec la distance.
+- La musique du téléphone (YouTube Music, vidéos…) sort sur l'enceinte : **tous les joueurs proches l'entendent**, plus faible avec la distance. Les auditeurs rejouent le titre sur youtube.com : leur propre musique YouTube Music n'est plus mise en pause.
 
 ### 🌦️ Météo par zones
 - Outil **Zone météo** (admins) : sélection A/B façon WorldEdit, nommée « ville, pays ». L'appli Météo affiche la ville, le pays et la température de la zone où l'on se trouve.
@@ -122,7 +127,7 @@ Certaines fonctions nécessitent un autre mod de la suite :
 |---|---|
 | [La Papeterie - Économie](https://github.com/Yahiito/LaPapeterie-Economie) | Services économiques et paiements ; comptes bancaires des entreprises MineBusiness. |
 | [La Papeterie - Véhicules](https://github.com/Yahiito/LaPapeterie-Vehicules) | Fonctions liées aux amendes et aux permis. |
-| [PersoManager](https://github.com/Bready214/LaPapeterie-PersoManager) | Intégration d’identité ; partout où une personne est nommée (banque, sites, virements, contacts…), le téléphone affiche son **prénom + nom RP** (repli sur le pseudo si le personnage n’est pas créé). |
+| [PersoManager](https://github.com/Bready214/LaPapeterie-PersoManager) | Intégration d’identité ; un **changement de nom** change l'adresse mail perso (prenom.nom@minemail.fr) partout (comptes MineChats/MineGram, messages, carte d'identité), mots de passe inchangés ; partout où une personne est nommée (banque, sites, virements, contacts…), le téléphone affiche son **prénom + nom RP** (repli sur le pseudo si le personnage n’est pas créé). |
 
 Ces mods ne sont **pas** requis pour installer ou utiliser le téléphone et les applications de base.
 
@@ -135,10 +140,14 @@ Ces mods ne sont **pas** requis pour installer ou utiliser le téléphone et les
 | `/creditcraft donner <joueur> <montant>` | 2 | Crédite le compte CréditCraft du joueur. |
 | `/creditcraft amende <joueur> <montant> <motif>` | 2 | Ajoute une amende au joueur. |
 | `/minebusiness mairie ajouter <joueur>` / `retirer <joueur>` | 2 | Donne ou retire le rôle mairie (valide les demandes d’entreprise). |
+| `/minephone sim <numéro> [joueur]` | 2 | Redonne une carte SIM déjà attribuée (même numéro, PIN et PUK), par exemple après la perte du téléphone. |
+| `/minephone revoquer <joueur>` | 2 | Révoque l'identité (comme « Révoquer » sur Info.gouv). |
 
 Les adresses GPS partagées se gèrent dans l'appli PC **Gestion GPS**, et les zones météo avec l'objet **Zone météo** (réservés aux admins).
 
 Certaines fonctions et intégrations téléphoniques sont accessibles par les applications plutôt que par une commande.
+
+**Révocation d'identité** (Info.gouv ou commande) : tout ce qui concerne la personne est supprimé : boîtes mail, comptes MineChats/MineGram et tout leur contenu (publications, messages, j'aime, commentaires, stories, scores), compte bancaire, entreprises dont elle est propriétaire (et leur compte), rôle pro. Avec PersoManager, son personnage est effacé : elle en recrée un (à sa prochaine connexion si elle est absente).
 
 ## 💾 Données et sécurité
 

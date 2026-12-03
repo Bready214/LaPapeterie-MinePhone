@@ -47,6 +47,25 @@ public final class ServerBusiness {
         return UUID.nameUUIDFromBytes(("minephone:entreprise:" + id).getBytes(StandardCharsets.UTF_8));
     }
 
+    /** Révocation d'identité : ses entreprises sont fermées (compte bancaire compris) ; elle quitte les autres. */
+    static void removeOwnedBy(MinecraftServer s, PhoneData d, UUID player) {
+        CompoundTag l = list(d);
+        for (String id : new ArrayList<>(l.getAllKeys())) {
+            CompoundTag b = l.getCompound(id);
+            if (isOwner(b, player)) {
+                UUID acc = accountId(id);
+                if (EcoBridge.present()) EcoBridge.close(acc);
+                else ServerEco.bankRoot(d).remove(acc.toString());
+                l.remove(id);
+            } else {
+                Tag m = b.get("members");
+                if (m instanceof ListTag ml) ml.removeIf(x -> x.getAsString().equals(player.toString())
+                        || (x instanceof CompoundTag c && c.getString("uuid").equals(player.toString())));
+            }
+        }
+        d.setDirty();
+    }
+
     // ---------- Rôle « mairie » ----------
 
     private static ListTag mairie(PhoneData d) {

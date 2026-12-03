@@ -108,18 +108,41 @@ public final class ServerMail {
         return n.replaceAll("[^a-z0-9]+", "-").replaceAll("(^-|-$)", "");
     }
 
+    /** Partie locale d'une adresse particulière : prénom.nom (sans accents), 20 caractères au plus. */
+    static String base(String first, String last) {
+        String base = slug(first) + "." + slug(last);
+        if (base.length() > 20) base = base.substring(0, 20);
+        return base;
+    }
+
+    /** Première adresse libre base@, base2@… ({@code keep} : adresse actuelle, considérée comme libre). */
+    static String freeAddress(PhoneData d, String base, String keep) {
+        String email = base + "@" + DOMAIN;
+        for (int i = 2; sub(d, "acc").contains(email) && !email.equals(keep); i++) email = base + i + "@" + DOMAIN;
+        return email;
+    }
+
+    /** Une adresse a été renommée : les sessions ouvertes suivent. */
+    static void renameSessions(String old, String neu) {
+        SESSIONS.replaceAll((k, v) -> v.equals(old) ? neu : v);
+    }
+
+    /** Ferme les sessions ouvertes sur ces adresses. */
+    static void dropSessions(java.util.Set<String> emails) {
+        SESSIONS.values().removeIf(emails::contains);
+    }
+
     /** Crée la boîte particulière prénom.nom@minemail.fr (numéro ajouté si déjà prise) et ouvre la session. */
     public static String createPersonal(ServerPlayer p, String first, String last, String pass) {
         PhoneData d = PhoneData.get(p.server);
-        String base = slug(first) + "." + slug(last);
+        String base = base(first, last);
         if (base.length() < 3) base = p.getGameProfile().getName().toLowerCase();
-        if (base.length() > 20) base = base.substring(0, 20);
-        String email = base + "@" + DOMAIN;
-        for (int i = 2; sub(d, "acc").contains(email); i++) email = base + i + "@" + DOMAIN;
+        String email = freeAddress(d, base, null);
         CompoundTag acc = new CompoundTag();
         acc.putString("pass", hash(email, pass));
         acc.putString("uuid", p.getUUID().toString());
         acc.putString("name", (first + " " + last).trim());
+        acc.putBoolean("perso", true);
         acc.putString("role", "");
         sub(d, "acc").put(email, acc);
         d.setDirty();
@@ -233,7 +256,7 @@ public final class ServerMail {
                 String email = t.getString("email").trim().toLowerCase();
                 if (!email.contains("@")) email = email + "@" + DOMAIN;
                 CompoundTag acc = sub(d, "acc").getCompound(email);
-                if (acc.isEmpty() || !acc.getString("pass").equals(hash(email, t.getString("pass")))) {
+                if (acc.isEmpty() || !acc.getString("pass").equals(hash(People.hashKey(acc, email), t.getString("pass")))) {
                     msg(p, "Adresse ou mot de passe incorrect");
                     return;
                 }
@@ -332,9 +355,9 @@ public final class ServerMail {
                 case "pro_vfine_cancel" -> msg(p, FinesBridge.cancel(s, t.getLong("id")) ? "Avis annulé" : "Annulation impossible");
                 case "pro_vfine_extend" -> msg(p, FinesBridge.extend(s, t.getLong("id"), 72) ? "Délai prolongé de 3 jours" : "Impossible");
                 case "pro_id_revoke" -> {
-                    ServerEco.identityRoot(d).remove(t.getString("uuid"));
-                    d.setDirty();
-                    msg(p, "Carte d'identité révoquée");
+                    // Tout ce qui concerne la personne disparait (comptes, banque, entreprises, personnage).
+                    People.revoke(s, UUID.fromString(t.getString("uuid")));
+                    msg(p, "Identité révoquée : toutes les données de la personne ont été supprimées");
                 }
                 default -> {}
             }

@@ -24,12 +24,17 @@ public class MineGramApp extends App {
     private long postId, composePid, lastClickPost, lastClickAt;
     private long heartPost, heartAt;
     private int scroll;
-    private final TextField caption = new TextField("Écris une légende…");
-    private final TextField comment = new TextField("Ajouter un commentaire…");
+    private final TextField caption = new TextField("Écris une légende…").emoji();
+    private final TextField comment = new TextField("Ajouter un commentaire…").emoji();
     private final TextField search = new TextField("Rechercher un joueur");
-    private final TextField bio = new TextField("Ta bio");
+    private final TextField bio = new TextField("Ta bio").emoji();
 
     private final com.minephone.client.Groups.Picker picker = new com.minephone.client.Groups.Picker();
+    private final com.minephone.client.Groups.Manager manager = new com.minephone.client.Groups.Manager();
+    private final AppLogin.Settings account = new AppLogin.Settings("gram");
+    /** Publication en cours de partage (page « share »). */
+    private long shareId;
+    private String shareReturn = "";
 
     @Override
     public void open(String arg) {
@@ -213,6 +218,18 @@ public class MineGramApp extends App {
     @Override
     public boolean back() {
         os.focused = null;
+        if (page.equals("ginfo")) {
+            page = "dm";
+            return true;
+        }
+        if (page.equals("pfp")) {
+            page = "bio";
+            return true;
+        }
+        if (page.equals("share")) {
+            page = shareReturn;
+            return true;
+        }
         if (page.equals("comments")) {
             page = "post";
             return true;
@@ -241,6 +258,10 @@ public class MineGramApp extends App {
             dmScroll = Math.max(0, dmScroll + (int) (d * 16));
             return true;
         }
+        if (page.equals("ginfo")) {
+            manager.scroll(d);
+            return true;
+        }
         scroll = Math.max(0, scroll - (int) (d * 16));
         return true;
     }
@@ -256,12 +277,69 @@ public class MineGramApp extends App {
         return n.isEmpty() ? ClientPhone.name(num) : n;
     }
 
-    /** Avatar : image de la star, ou initiale colorée pour un joueur. */
+    /** Avatar : image de la star, photo de profil choisie, ou initiale colorée. */
     private static void avatar(GuiGraphics g, String num, String fallback, int ax, int ay, int s) {
         if (GramStars.isStar(num) && GramStars.star(num) != null) {
             g.blit(GramStars.star(num).avatar(), ax, ay, s, s, 0, 0, 32, 32, 32, 32);
             Ui.cornerMask(g, ax, ay, s, s, s / 2, Ui.dark() ? 0xFF000000 : 0xFFFFFFFF);
+            return;
+        }
+        long pid = ClientPhone.gramPfp.getLong(num);
+        var ph = pid > 0 ? PhotoCache.get(pid) : null;
+        if (ph != null) {
+            int side = Math.min(ph.w(), ph.h());
+            g.blit(ph.tex(), ax, ay, s, s, (ph.w() - side) / 2f, (ph.h() - side) / 2f, side, side, ph.w(), ph.h());
+            Ui.cornerMask(g, ax, ay, s, s, s / 2, Ui.dark() ? 0xFF000000 : 0xFFFFFFFF);
         } else MessagesApp.avatar(g, fallback == null ? name(num) : fallback, ax, ay, s);
+    }
+
+    /** Met en bleu les identifications « @pseudo » d'un texte (base = code couleur à reprendre après). */
+    private static String mentions(String text, String base) {
+        return text.replaceAll("(?i)(@[a-z0-9._]{3,16})", "§9$1§r" + base);
+    }
+
+    private void openShare(long id) {
+        shareId = id;
+        shareReturn = page;
+        page = "share";
+        scroll = 0;
+    }
+
+    /** Envoie la publication dans une conversation (personne ou groupe). */
+    private void share(String to) {
+        CompoundTag t = ClientPhone.action("gram_dm");
+        t.putString("to", to);
+        t.putString("tx", "📷 Publication partagée");
+        t.putLong("post", shareId);
+        Net.toServer(t);
+        ClientPhone.notify("minegram", "MineGram", "Publication envoyée à " + name(to));
+        page = shareReturn;
+    }
+
+    private void renderShare(GuiGraphics g) {
+        navBar(g, "Partager", "Annuler", this::back, null, null);
+        int top = y + TOP + 20;
+        os.pushClip(g, x, top, x + w, y + h);
+        int py = top + 4 - scroll;
+        java.util.LinkedHashSet<String> who = new java.util.LinkedHashSet<>();
+        String me = ClientPhone.gramKey;
+        for (CompoundTag m : threads())
+            who.add(com.minephone.client.Groups.is(m.getString("t")) || m.getString("f").equals(me) ? m.getString("t") : m.getString("f"));
+        for (CompoundTag gr : com.minephone.client.Groups.of("gram")) who.add(gr.getString("id"));
+        who.addAll(ClientPhone.gramFollowing);
+        who.removeIf(k -> GramStars.isStar(k) || k.equals(me));
+        for (String k : who) {
+            avatar(g, k, null, x + 8, py + 2, 22);
+            Ui.text(g, Ui.clip(font, name(k), w - 90), x + 36, py + 9, Ui.fg());
+            Ui.roundRect(g, x + w - 52, py + 5, 46, 14, 7, 0xFF0095F6);
+            Ui.centered(g, "Envoyer", x + w - 29, py + 8, 0xFFFFFFFF);
+            os.hit(x, py, w, 26, () -> share(k));
+            py += 28;
+        }
+        if (who.isEmpty()) Ui.centered(g, "Abonne-toi à quelqu'un pour partager", x + w / 2, py + 20, Ui.sub());
+        int content = py + scroll - top;
+        os.popClip(g);
+        scroll = Math.max(0, Math.min(scroll, content - (y + h - top)));
     }
 
     /** Badge « compte certifié » bleu après le nom. */
@@ -384,6 +462,17 @@ public class MineGramApp extends App {
                         MineGramApp::name, 0xFF0095F6, () -> page = "inbox");
             }
             case "dm" -> renderDm(g);
+            case "share" -> renderShare(g);
+            case "pfp" -> renderPfp(g);
+            case "ginfo" -> {
+                g.fill(x, y, x + w, y + h, Ui.dark() ? 0xFF000000 : 0xFFFFFFFF);
+                navBar(g, "Infos du groupe", "‹", this::back, null, null);
+                manager.render(os, g, "gram", x, y + TOP + 20, w, h - TOP - 20, ClientPhone.gramKey,
+                        new ArrayList<>(ClientPhone.gramFollowing), MineGramApp::name, 0xFF0095F6, () -> {
+                            ClientPhone.viewing = "";
+                            page = "inbox";
+                        });
+            }
             default -> {
                 switch (tab) {
                     case "explore" -> renderExplore(g);
@@ -493,14 +582,15 @@ public class MineGramApp extends App {
                 os.focused = comment;
             });
             Ui.scaled(g, "➤", x + 52, py, 1.2f, Ui.fg(), true);
-            os.hit(x + 44, py - 2, 18, 16, () -> openInbox());
+            if (p.getBoolean("star")) os.hit(x + 44, py - 2, 18, 16, () -> openInbox());
+            else os.hit(x + 44, py - 2, 18, 16, () -> openShare(id));
         }
         py += 15;
         if (draw) Ui.text(g, GramStars.count(likeCount(p)) + " J'aime", x + 8, py, Ui.fg());
         py += 11;
         String cap = p.getString("cap");
         if (!cap.isEmpty()) {
-            List<String> lines = Ui.wrap(font, "§l" + name(author) + "§r " + cap, w - 16);
+            List<String> lines = Ui.wrap(font, "§l" + name(author) + "§r " + mentions(cap, ""), w - 16);
             for (String l : lines) {
                 if (draw) g.drawString(font, l, x + 8, py, Ui.fg(), false);
                 py += 10;
@@ -763,13 +853,14 @@ public class MineGramApp extends App {
         os.pushClip(g, x, top, x + w, bot);
         int py = top + 4 - scroll;
         String cap = p.getString("cap");
-        if (!cap.isEmpty()) py = comment(g, p.getString("f"), p.getString("name"), cap, p.getLong("ts"), py);
+        if (!cap.isEmpty()) py = comment(g, p.getString("f"), p.getString("name"), cap, p.getLong("ts"), py, null, 0);
         g.fill(x, py, x + w, py + 1, Ui.sep());
         py += 4;
         var list = p.getList("com", Tag.TAG_COMPOUND);
+        boolean star = p.getBoolean("star");
         for (int i = 0; i < list.size(); i++) {
             CompoundTag c = list.getCompound(i);
-            py = comment(g, c.getString("f"), c.getString("name"), c.getString("tx"), c.getLong("ts"), py);
+            py = comment(g, c.getString("f"), c.getString("name"), c.getString("tx"), c.getLong("ts"), py, star ? null : c, p.getLong("id"));
         }
         if (list.isEmpty()) Ui.centered(g, "Aucun commentaire. Lance la discussion !", x + w / 2, py + 10, Ui.sub());
         int content = py + scroll - top;
@@ -782,7 +873,8 @@ public class MineGramApp extends App {
         os.hit(x + w - 40, bot + 4, 38, 16, this::sendComment);
     }
 
-    private int comment(GuiGraphics g, String num, String fallback, String text, long ts, int py) {
+    /** Commentaire ; {@code c} non nul = commentaire d'un joueur, avec son cœur « J'aime ». */
+    private int comment(GuiGraphics g, String num, String fallback, String text, long ts, int py, CompoundTag c, long post) {
         String n = num.isEmpty() ? fallback : name(num);
         if (n.isEmpty()) n = fallback;
         // Commentaire d'une star : on retrouve son compte par son nom.
@@ -790,13 +882,29 @@ public class MineGramApp extends App {
         if (num.isEmpty()) for (var st : GramStars.STARS) if (st.name().equals(fallback)) who = st.num();
         avatar(g, who, n, x + 6, py, 14);
         if (!who.equals(num)) num = who;
-        List<String> lines = Ui.wrap(font, "§l" + n + "§r " + text, w - 32);
+        List<String> lines = Ui.wrap(font, "§l" + n + "§r " + mentions(text, ""), w - (c == null ? 32 : 48));
         int ly = py;
         for (String l : lines) {
             g.drawString(font, l, x + 24, ly + 2, Ui.fg(), false);
             ly += 10;
         }
-        g.drawString(font, ago(ts), x + 24, ly + 2, Ui.sub(), false);
+        String info = ago(ts);
+        if (c != null) {
+            var likes = c.getList("likes", Tag.TAG_STRING);
+            boolean mine = false;
+            for (Tag t : likes) if (t.getAsString().equals(ClientPhone.gramKey)) mine = true;
+            if (!likes.isEmpty()) info += "   " + likes.size() + " J'aime";
+            Ui.scaled(g, mine ? "❤" : "♡", x + w - 12, py + 3, 0.9f, mine ? PINK : Ui.sub(), true);
+            String f = c.getString("f");
+            os.hit(x + w - 20, py, 18, 14, () -> {
+                CompoundTag t = ClientPhone.action("gram_com_like");
+                t.putLong("post", post);
+                t.putLong("ts", ts);
+                t.putString("f", f);
+                Net.toServer(t);
+            });
+        }
+        g.drawString(font, info, x + 24, ly + 2, Ui.sub(), false);
         String target = num;
         if (!target.isEmpty()) os.hit(x, py, 22, 16, () -> openProfile(target));
         return ly + 16;
@@ -976,7 +1084,8 @@ public class MineGramApp extends App {
         }
         os.pushClip(g, x, top, x + w, bottom());
         int py = top + 4 - scroll;
-        String n = me ? net.minecraft.client.Minecraft.getInstance().getUser().getName() : name(num);
+        // Nom affiché : l'identifiant (@) MineGram choisi, jamais le pseudo Minecraft.
+        String n = me ? ClientPhone.gramMe : name(num);
         avatar(g, num, n, x + 8, py, 40);
         String[][] stats = {{String.valueOf(mine.size()), "publications"}, {GramStars.count(followers(num)), "abonnés"},
                 {String.valueOf(star && st != null ? st.following() : ClientPhone.gramFollowingCount.getInt(num)), "abonnements"}};
@@ -1003,8 +1112,9 @@ public class MineGramApp extends App {
             Ui.centered(g, "Modifier le profil", x + w / 2, py + 3, Ui.fg());
             os.hit(x + 8, py, w - 16, 14, () -> {
                 bio.value = ClientPhone.gramBios.getString(ClientPhone.gramKey);
+                account.open(ClientPhone.gramMe);
                 page = "bio";
-                os.focused = bio;
+                scroll = 0;
             });
         } else if (star) {
             followButton(g, num, x + 8, py, w - 16);
@@ -1037,7 +1147,7 @@ public class MineGramApp extends App {
 
     private String dmWith = "";
     private int dmScroll;
-    private final TextField dmInput = new TextField("Votre message…");
+    private final TextField dmInput = new TextField("Votre message…").emoji();
 
     private void openInbox() {
         page = "inbox";
@@ -1145,7 +1255,13 @@ public class MineGramApp extends App {
         os.hit(x, y + TOP, 16, 20, this::back);
         avatar(g, dmWith, null, x + 18, y + TOP + 3, 16);
         Ui.text(g, Ui.clip(font, name(dmWith), w - 50), x + 38, y + TOP + 7, Ui.fg());
-        os.hit(x + 18, y + TOP, w - 40, 20, () -> openProfile(dmWith));
+        if (com.minephone.client.Groups.is(dmWith)) {
+            Ui.scaled(g, "ⓘ", x + w - 12, y + TOP + 5, 1.3f, Ui.fg(), true);
+            os.hit(x + w - 22, y + TOP, 22, 20, () -> {
+                manager.open("gram", dmWith);
+                page = "ginfo";
+            });
+        } else os.hit(x + 18, y + TOP, w - 40, 20, () -> openProfile(dmWith));
         g.fill(x, top - 1, x + w, top, Ui.sep());
         List<CompoundTag> conv = new ArrayList<>();
         for (CompoundTag m : ClientPhone.gramDms)
@@ -1165,10 +1281,18 @@ public class MineGramApp extends App {
             boolean gpsMsg = com.minephone.client.GpsShare.parse(mtx) != null;
             if (!mine && com.minephone.client.Groups.is(dmWith)) lines.add(0, "§l" + Ui.clip(font, name(m.getString("f")), w * 2 / 3));
             if (gpsMsg) lines.add("§n▶ Y aller avec le GPS");
+            // Publication partagée : vignette + auteur, cliquable.
+            CompoundTag shared = m.getLong("post") != 0 ? find(m.getLong("post")) : null;
+            if (m.getLong("post") != 0) {
+                lines.clear();
+                if (!mine && com.minephone.client.Groups.is(dmWith)) lines.add("§l" + Ui.clip(font, name(m.getString("f")), w * 2 / 3));
+                lines.add(shared == null ? "§oPublication supprimée" : "§l" + Ui.clip(font, name(shared.getString("f")), w / 2 - 10));
+            }
+            int thumb = shared != null ? w / 2 : 0;
             int bw = 0;
             for (String l : lines) bw = Math.max(bw, font.width(l));
-            bw += 12;
-            int bh = lines.size() * 10 + 6;
+            bw = Math.max(bw, thumb) + 12;
+            int bh = lines.size() * 10 + 6 + (thumb > 0 ? thumb + 4 : 0);
             py -= bh + 3;
             int bx = mine ? x + w - 6 - bw : x + 22;
             if (!mine && (i == conv.size() - 1 || conv.get(i + 1).getString("f").equals(me))) avatar(g, dmWith, null, x + 4, py + bh - 14, 14);
@@ -1179,6 +1303,18 @@ public class MineGramApp extends App {
             for (String l : lines) {
                 g.drawString(font, l, bx + 6, ly + 1, mine ? 0xFFFFFFFF : Ui.fg(), false);
                 ly += 10;
+            }
+            if (shared != null) {
+                int tx0 = bx + 6, ty0 = ly + 1;
+                var ph = shared.contains("img") ? null : PhotoCache.get(shared.getLong("p"));
+                if (shared.contains("img")) g.blit(GramStars.tex(shared.getString("img")), tx0, ty0, thumb, thumb, 0, 10, 80, 80, 80, 100);
+                else if (shared.contains("item")) itemCard(g, shared, tx0, ty0, thumb, thumb);
+                else if (ph != null) {
+                    int side = Math.min(ph.w(), ph.h());
+                    g.blit(ph.tex(), tx0, ty0, thumb, thumb, (ph.w() - side) / 2f, (ph.h() - side) / 2f, side, side, ph.w(), ph.h());
+                } else g.fill(tx0, ty0, tx0 + thumb, ty0 + thumb, 0xFF2C2C2E);
+                long sid = shared.getLong("id");
+                os.hit(bx, py, bw, bh, () -> openPost(sid));
             }
             if (i == conv.size() - 1 && mine)
                 Ui.scaled(g, m.getBoolean("r") ? "Vu" : "Envoyé", x + w - 8, py + bh + 1, 0.6f, Ui.sub(), false);
@@ -1205,9 +1341,39 @@ public class MineGramApp extends App {
 
     private void renderBio(GuiGraphics g) {
         navBar(g, "Modifier le profil", "Annuler", () -> page = "", "OK", this::saveBio);
-        Ui.text(g, "Bio", x + 8, y + TOP + 28, Ui.sub());
-        bio.render(os, g, x + 6, y + TOP + 40, w - 12, 18, Ui.dark() ? 0xFF262626 : 0xFFEFEFEF);
+        int field = Ui.dark() ? 0xFF262626 : 0xFFEFEFEF;
+        int cy = y + TOP + 24;
+        // Photo de profil
+        avatar(g, ClientPhone.gramKey, ClientPhone.gramMe, x + w / 2 - 18, cy, 36);
+        cy += 40;
+        Ui.centered(g, "Modifier la photo", x + w / 2, cy, 0xFF0095F6);
+        os.hit(x + 8, cy - 2, w - 16, 12, () -> {
+            page = "pfp";
+            scroll = 0;
+        });
+        cy += 14;
+        Ui.scaled(g, "BIO", x + 10, cy, 0.7f, Ui.sub(), false);
+        cy += 9;
+        bio.render(os, g, x + 6, cy, w - 12, 16, field);
         bio.onEnter = v -> saveBio();
+        cy += 22;
+        account.render(os, g, font, x, cy, w, 0xFF0095F6, Ui.sub(), field);
+    }
+
+    /** Choix de la photo de profil dans la galerie. */
+    private void renderPfp(GuiGraphics g) {
+        navBar(g, "Photo de profil", "‹", this::back, ClientPhone.gramPfp.getLong(ClientPhone.gramKey) > 0 ? "Retirer" : null, () -> setPfp(0));
+        PhotosApp.grid(this, os, g, x, y + TOP + 22, w, h - TOP - 24, scroll, this::setPfp);
+        if (ClientPhone.gallery.length == 0) Ui.centered(g, "Galerie vide : prends une photo d'abord", x + w / 2, y + h / 2, Ui.sub());
+    }
+
+    private void setPfp(long pid) {
+        CompoundTag t = ClientPhone.action("gram_pfp");
+        t.putLong("pid", pid);
+        Net.toServer(t);
+        if (pid > 0) ClientPhone.gramPfp.putLong(ClientPhone.gramKey, pid);
+        else ClientPhone.gramPfp.remove(ClientPhone.gramKey);
+        page = "bio";
     }
 
     private void saveBio() {

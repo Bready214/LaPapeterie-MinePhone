@@ -112,7 +112,7 @@ public final class ClientBt {
                 l.pos = t.getDouble("pos");
                 l.paused = t.getBoolean("paused");
                 l.at = System.currentTimeMillis();
-                String url = t.getString("url");
+                String url = listenUrl(t.getString("url"));
                 if (!url.equals(l.url)) {
                     l.url = url;
                     close(l);
@@ -124,6 +124,17 @@ public final class ClientBt {
             }
             default -> {}
         }
+    }
+
+    /**
+     * YouTube Music ne laisse jouer qu'un seul onglet à la fois par profil de navigateur : la page cachée de
+     * l'enceinte et la musique du téléphone de l'auditeur se mettaient mutuellement en pause. L'auditeur rejoue
+     * donc le même titre sur youtube.com (autre site, pas de conflit).
+     */
+    static String listenUrl(String url) {
+        if (!url.contains("music.youtube.com")) return url;
+        var m = java.util.regex.Pattern.compile("[?&]v=([A-Za-z0-9_-]{6,})").matcher(url);
+        return m.find() ? "https://www.youtube.com/watch?v=" + m.group(1) : url;
     }
 
     private static void close(Listener l) {

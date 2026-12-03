@@ -59,6 +59,22 @@ public final class EcoBridge {
         call("openAccount", new Class[]{UUID.class, String.class, long.class}, account, name, 0L);
     }
 
+    /** Changement de nom (PersoManager) : l'intitulé du compte suit. Sans effet avec une ancienne Économie. */
+    public static void rename(UUID player, String name) {
+        if (hasMethod("renameAccount")) call("renameAccount", new Class[]{UUID.class, String.class}, player, name);
+    }
+
+    /** Identité révoquée : le compte est fermé (solde perdu). Sans effet avec une ancienne Économie. */
+    public static void close(UUID account) {
+        if (hasMethod("closeAccount")) call("closeAccount", new Class[]{UUID.class}, account);
+    }
+
+    private static boolean hasMethod(String name) {
+        for (Method m : api.getMethods()) if (m.getName().equals(name)) return true;
+        MinePhone.LOGGER.warn("La Papeterie - Économie trop ancienne : {} indisponible", name);
+        return false;
+    }
+
     public static long balance(UUID player) {
         Object r = call("getBalance", new Class[]{UUID.class}, player);
         return r instanceof Long l ? l : 0;

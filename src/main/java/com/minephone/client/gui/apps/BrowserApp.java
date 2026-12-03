@@ -257,14 +257,34 @@ public class BrowserApp extends App {
     @Override
     public boolean key(int key, int scan, int mods) {
         if (browser == null) return false;
-        browser.sendKeyPress(key, scan, mods);
+        int k = numpad(key);
+        browser.sendKeyPress(k, k == key ? scan : org.lwjgl.glfw.GLFW.glfwGetKeyScancode(k), mods);
         return true;
     }
 
     public boolean keyReleased(int key, int scan, int mods) {
         if (browser == null) return false;
-        browser.sendKeyRelease(key, scan, mods);
+        int k = numpad(key);
+        browser.sendKeyRelease(k, k == key ? scan : org.lwjgl.glfw.GLFW.glfwGetKeyScancode(k), mods);
         return true;
+    }
+
+    /**
+     * MCEF ne reconnaît pas les touches du pavé numérique : on les envoie comme les touches
+     * équivalentes du clavier principal (le caractère, lui, arrive par chr()).
+     */
+    public static int numpad(int key) {
+        if (key >= org.lwjgl.glfw.GLFW.GLFW_KEY_KP_0 && key <= org.lwjgl.glfw.GLFW.GLFW_KEY_KP_9)
+            return org.lwjgl.glfw.GLFW.GLFW_KEY_0 + key - org.lwjgl.glfw.GLFW.GLFW_KEY_KP_0;
+        return switch (key) {
+            case org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER -> org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER;
+            case org.lwjgl.glfw.GLFW.GLFW_KEY_KP_DECIMAL -> org.lwjgl.glfw.GLFW.GLFW_KEY_PERIOD;
+            case org.lwjgl.glfw.GLFW.GLFW_KEY_KP_DIVIDE -> org.lwjgl.glfw.GLFW.GLFW_KEY_SLASH;
+            case org.lwjgl.glfw.GLFW.GLFW_KEY_KP_SUBTRACT -> org.lwjgl.glfw.GLFW.GLFW_KEY_MINUS;
+            case org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ADD, org.lwjgl.glfw.GLFW.GLFW_KEY_KP_EQUAL -> org.lwjgl.glfw.GLFW.GLFW_KEY_EQUAL;
+            case org.lwjgl.glfw.GLFW.GLFW_KEY_KP_MULTIPLY -> org.lwjgl.glfw.GLFW.GLFW_KEY_8;
+            default -> key;
+        };
     }
 
     @Override

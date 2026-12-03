@@ -37,6 +37,101 @@ public final class ServerApps {
         SESSIONS.remove(id);
     }
 
+    /** Une adresse a été renommée : les sessions ouvertes suivent. */
+    static void renameSessions(String old, String neu) {
+        for (Map<String, String> m : SESSIONS.values()) m.replaceAll((k, v) -> v.equals(old) ? neu : v);
+    }
+
+    /** Ferme les sessions ouvertes sur ces comptes. */
+    static void dropSessions(Set<String> keys) {
+        for (Map<String, String> m : SESSIONS.values()) m.values().removeIf(keys::contains);
+    }
+
+    private static String appId(String app) {
+        return app.equals("gram") ? "minegram" : "minechats";
+    }
+
+    private static String appName(String app) {
+        return app.equals("gram") ? "MineGram" : "MineChats";
+    }
+
+    /** Clé (adresse) du compte qui porte cet identifiant (@ facultatif), ou null. */
+    static String keyOfUser(PhoneData d, String app, String user) {
+        String u = user.startsWith("@") ? user.substring(1) : user;
+        if (u.contains("@")) return accounts(d).contains(app + ":" + u) ? u : null;
+        CompoundTag us = users(d, app);
+        for (String k : us.getAllKeys()) if (us.getString(k).equalsIgnoreCase(u)) return k;
+        return null;
+    }
+
+    /** Mot de passe oublié : un mot de passe provisoire est envoyé sur l'adresse MineMail du compte. */
+    private static void forgot(ServerPlayer p, PhoneData d, String app, String user) {
+        if (!app.equals("gram") && !app.equals("snap")) return;
+        String key = user.isEmpty() ? null : keyOfUser(d, app, user);
+        // Même réponse que le compte existe ou non : on ne révèle pas quels identifiants existent.
+        ServerMail.msg(p, appId(app), "Si ce compte existe, un mot de passe provisoire a été envoyé sur son adresse MineMail");
+        if (key == null) return;
+        CompoundTag acc = accounts(d).getCompound(app + ":" + key);
+        String temp = tempPassword();
+        acc.putString("pass", ServerMail.hash(People.hashKey(acc, app + key), temp));
+        d.setDirty();
+        ServerMail.deliver(p.server, "securite@" + (app.equals("gram") ? "minegram.com" : "minechats.com"), key,
+                appName(app) + " : mot de passe oublié",
+                "Une demande de mot de passe oublié a été faite pour ton compte @" + users(d, app).getString(key) + ".\n\n"
+                        + "Ton mot de passe provisoire : " + temp + "\n\n"
+                        + "Connecte-toi avec, puis choisis un nouveau mot de passe dans les réglages du compte. "
+                        + "Ton ancien mot de passe ne fonctionne plus.");
+    }
+
+    private static String tempPassword() {
+        String chars = "abcdefghjkmnpqrstuvwxyz23456789";
+        Random r = new Random();
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < 8; i++) sb.append(chars.charAt(r.nextInt(chars.length())));
+        return sb.toString();
+    }
+
+    /** Changer son identifiant (@) : unique dans l'appli ; publications et noms affichés suivent. */
+    private static void changeUser(ServerPlayer p, PhoneData d, String app, String user) {
+        if (!app.equals("gram") && !app.equals("snap")) return;
+        String key = session(p, app);
+        if (key == null) return;
+        if (user.startsWith("@")) user = user.substring(1);
+        if (!user.matches(ServerSnap.USER_RULE)) {
+            ServerMail.msg(p, appId(app), "Identifiant invalide : 3 à 16 caractères (a-z, 0-9, . _)");
+            return;
+        }
+        String other = keyOfUser(d, app, user);
+        if (other != null && !other.equals(key)) {
+            ServerMail.msg(p, appId(app), "Cet identifiant est déjà pris");
+            return;
+        }
+        users(d, app).putString(key, user);
+        if (app.equals("gram")) ServerGram.renamed(d, key, user);
+        d.setDirty();
+        ServerMail.msg(p, appId(app), appName(app) + " : tu es maintenant @" + user);
+        reply(p, app, key);
+    }
+
+    /** Changer son mot de passe (connecté) : action app_pass {app, old, pass}. */
+    static void changePassword(ServerPlayer p, PhoneData d, String app, String old, String pass) {
+        String key = session(p, app);
+        if (key == null) return;
+        CompoundTag acc = accounts(d).getCompound(app + ":" + key);
+        String hk = People.hashKey(acc, app + key);
+        if (!acc.getString("pass").equals(ServerMail.hash(hk, old))) {
+            ServerMail.msg(p, appId(app), "Mot de passe actuel incorrect");
+            return;
+        }
+        if (pass.length() < 4) {
+            ServerMail.msg(p, appId(app), "Mot de passe : 4 caractères minimum");
+            return;
+        }
+        acc.putString("pass", ServerMail.hash(hk, pass));
+        d.setDirty();
+        ServerMail.msg(p, appId(app), "Mot de passe modifié");
+    }
+
     /** Joueurs connectés à ce compte (pour lui envoyer messages, snaps, notifications). */
     public static List<ServerPlayer> online(MinecraftServer s, String key) {
         List<ServerPlayer> out = new ArrayList<>();
@@ -76,7 +171,7 @@ public final class ServerApps {
                 }
                 if (email == null) email = "?";
                 CompoundTag acc = accounts(d).getCompound(app + ":" + email);
-                if (acc.isEmpty() || !acc.getString("pass").equals(ServerMail.hash(app + email, t.getString("pass")))) {
+                if (acc.isEmpty() || !acc.getString("pass").equals(ServerMail.hash(People.hashKey(acc, app + email), t.getString("pass")))) {
                     ServerMail.msg(p, app.equals("gram") ? "minegram" : "minechats", "Identifiant ou mot de passe incorrect");
                     reply(p, app, null);
                     return true;
@@ -84,6 +179,18 @@ public final class ServerApps {
                 SESSIONS.computeIfAbsent(p.getUUID(), k -> new HashMap<>()).put(app, email);
                 ServerMail.msg(p, app.equals("gram") ? "minegram" : "minechats", (app.equals("gram") ? "MineGram" : "MineChats") + " : connecté en tant que @" + users(d, app).getString(email));
                 reply(p, app, email);
+                return true;
+            }
+            case "app_forgot" -> {
+                forgot(p, d, t.getString("app"), t.getString("user").trim().toLowerCase());
+                return true;
+            }
+            case "app_user" -> {
+                changeUser(p, d, t.getString("app"), t.getString("user").trim().toLowerCase());
+                return true;
+            }
+            case "app_pass" -> {
+                changePassword(p, d, t.getString("app"), t.getString("old"), t.getString("pass"));
                 return true;
             }
             case "app_logout" -> {

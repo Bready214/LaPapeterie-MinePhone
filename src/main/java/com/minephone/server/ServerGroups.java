@@ -119,6 +119,42 @@ public final class ServerGroups {
                 ListTag m = g.getList("m", Tag.TAG_STRING);
                 m.removeIf(x -> x.getAsString().equals(me));
                 if (m.isEmpty()) groups(d, app).remove(g);
+                else if (g.getString("o").equals(me)) g.putString("o", m.getString(0));
+                d.setDirty();
+                sendListAll(p.server, app, before);
+            }
+            // Renommer : n'importe quel membre.
+            case "grp_rename" -> {
+                CompoundTag g = get(d, app, t.getString("id"));
+                if (g == null || !members(g).contains(me)) return;
+                String name = t.getString("n").trim();
+                if (name.length() > 30) name = name.substring(0, 30);
+                if (name.isEmpty()) return;
+                g.putString("n", name);
+                d.setDirty();
+                sendListAll(p.server, app, members(g));
+            }
+            // Ajouter : n'importe quel membre (16 membres maximum).
+            case "grp_add" -> {
+                CompoundTag g = get(d, app, t.getString("id"));
+                if (g == null || !members(g).contains(me)) return;
+                ListTag m = g.getList("m", Tag.TAG_STRING);
+                for (Tag x : t.getList("m", Tag.TAG_STRING)) {
+                    if (m.size() >= 16) break;
+                    String w = app.equals("msg") ? x.getAsString().replaceAll("\\D", "") : x.getAsString();
+                    if (exists(d, app, w) && !m.contains(StringTag.valueOf(w))) m.add(StringTag.valueOf(w));
+                }
+                g.put("m", m);
+                d.setDirty();
+                sendListAll(p.server, app, members(g));
+            }
+            // Retirer : réservé au créateur du groupe.
+            case "grp_kick" -> {
+                CompoundTag g = get(d, app, t.getString("id"));
+                String who = t.getString("who");
+                if (g == null || !g.getString("o").equals(me) || who.equals(me)) return;
+                List<String> before = members(g);
+                g.getList("m", Tag.TAG_STRING).removeIf(x -> x.getAsString().equals(who));
                 d.setDirty();
                 sendListAll(p.server, app, before);
             }

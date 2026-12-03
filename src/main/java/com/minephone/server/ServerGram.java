@@ -63,6 +63,8 @@ public final class ServerGram {
         String msg = switch (type) {
             case "like" -> who + " a aimé ta publication";
             case "comment" -> who + " a commenté : " + text;
+            case "comlike" -> who + " a aimé ton commentaire : " + text;
+            case "tag" -> who + " t'a identifié(e) : " + text;
             default -> who + " s'est abonné(e) à toi";
         };
         CompoundTag n = new CompoundTag();
@@ -242,7 +244,38 @@ public final class ServerGram {
                 post.put("com", new ListTag());
                 posts(d).add(post);
                 while (posts(d).size() > MAX_POSTS) posts(d).remove(0);
+                tags(p, d, me, cap, post.getLong("id"), "une publication");
                 broadcast(p, post, false);
+            }
+            // J'aime sur un commentaire : {post, ts, f} identifient le commentaire.
+            case "gram_com_like" -> {
+                CompoundTag post = post(d, t.getLong("post"));
+                if (post == null) return true;
+                for (Tag x : post.getList("com", Tag.TAG_COMPOUND)) {
+                    CompoundTag c = (CompoundTag) x;
+                    if (c.getLong("ts") != t.getLong("ts") || !c.getString("f").equals(t.getString("f"))) continue;
+                    ListTag likes = c.getList("likes", Tag.TAG_STRING);
+                    if (contains(likes, me)) remove(likes, me);
+                    else {
+                        likes.add(StringTag.valueOf(me));
+                        String tx = c.getString("tx");
+                        activity(p, d, me, c.getString("f"), "comlike", tx.length() > 40 ? tx.substring(0, 40) + "…" : tx, post.getLong("id"));
+                    }
+                    c.put("likes", likes);
+                    broadcast(p, post, false);
+                    break;
+                }
+            }
+            // Photo de profil : une photo de la galerie (0 = retirer).
+            case "gram_pfp" -> {
+                long pid = t.getLong("pid");
+                if (pid <= 0) sub(d, "pfp").remove(me);
+                else sub(d, "pfp").putLong(me, pid);
+                d.setDirty();
+                for (ServerPlayer o : p.server.getPlayerList().getPlayers()) {
+                    String k = ServerApps.session(o, "gram");
+                    if (k != null) sync(o, k, d);
+                }
             }
             case "gram_like" -> {
                 CompoundTag post = post(d, t.getLong("post"));
@@ -271,6 +304,7 @@ public final class ServerGram {
                 while (com.size() > 100) com.remove(0);
                 post.put("com", com);
                 activity(p, d, me, post.getString("f"), "comment", tx, post.getLong("id"));
+                tags(p, d, me, tx, post.getLong("id"), "un commentaire");
                 broadcast(p, post, false);
             }
             case "gram_del" -> {
@@ -345,9 +379,39 @@ public final class ServerGram {
         return true;
     }
 
+    /** Nom affiché : toujours l'identifiant (@) choisi, jamais le pseudo Minecraft d'un compte inscrit. */
     private static String display(PhoneData d, String me, ServerPlayer p) {
         String u = sub(d, "gramUsers").getString(me);
+        if (!u.isEmpty()) return u;
+        u = sub(d, "names").getString(me);
         return u.isEmpty() ? p.getGameProfile().getName() : u;
+    }
+
+    private static final java.util.regex.Pattern TAG = java.util.regex.Pattern.compile("@([a-z0-9._]{3,16})", java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    /** Identifications « @pseudo » d'un texte : chaque compte cité reçoit une notification. */
+    private static void tags(ServerPlayer p, PhoneData d, String me, String text, long post, String where) {
+        java.util.Set<String> done = new java.util.HashSet<>();
+        var m = TAG.matcher(text);
+        while (m.find() && done.size() < 10) {
+            String key = ServerApps.keyOfUser(d, "gram", m.group(1).toLowerCase());
+            if (key == null || key.equals(me) || !done.add(key)) continue;
+            String tx = text.length() > 50 ? text.substring(0, 50) + "…" : text;
+            activity(p, d, me, key, "tag", "dans " + where + " : " + tx, post);
+        }
+    }
+
+    /** L'identifiant d'un compte a changé : nom affiché, publications, commentaires et stories suivent. */
+    static void renamed(PhoneData d, String key, String user) {
+        sub(d, "names").putString(key, user);
+        for (Tag x : posts(d)) {
+            CompoundTag post = (CompoundTag) x;
+            if (post.getString("f").equals(key)) post.putString("name", user);
+            for (Tag c : post.getList("com", Tag.TAG_COMPOUND))
+                if (((CompoundTag) c).getString("f").equals(key)) ((CompoundTag) c).putString("name", user);
+        }
+        for (Tag x : stories(d)) if (((CompoundTag) x).getString("f").equals(key)) ((CompoundTag) x).putString("name", user);
+        d.setDirty();
     }
 
     private static ListTag stories(PhoneData d) {
@@ -387,6 +451,7 @@ public final class ServerGram {
         r.put("followingCount", followingCount);
         r.put("names", sub(d, "names").copy());
         r.put("bios", sub(d, "bios").copy());
+        r.put("pfp", sub(d, "pfp").copy());
         CompoundTag act = sub(d, "activity");
         ListTag dm = new ListTag();
         for (Tag x : dms(d)) {

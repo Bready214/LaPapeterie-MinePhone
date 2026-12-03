@@ -21,7 +21,7 @@ public class MessagesApp extends App {
     private long viewPid;
     private int scroll;
     private boolean menu;
-    private final TextField input = new TextField("iMessage");
+    private final TextField input = new TextField("iMessage").emoji();
     private final TextField to = new TextField("Numéro ou nom").digits(10);
 
     public MessagesApp() {
@@ -35,6 +35,7 @@ public class MessagesApp extends App {
     }
 
     private final com.minephone.client.Groups.Picker picker = new com.minephone.client.Groups.Picker();
+    private final com.minephone.client.Groups.Manager manager = new com.minephone.client.Groups.Manager();
 
     @Override
     public void open(String arg) {
@@ -90,6 +91,11 @@ public class MessagesApp extends App {
 
     @Override
     public boolean back() {
+        if (page.equals("ginfo")) {
+            page = "conv";
+            os.focused = null;
+            return true;
+        }
         if (page.equals("group")) {
             page = "new";
             os.focused = null;
@@ -110,6 +116,10 @@ public class MessagesApp extends App {
 
     @Override
     public boolean scroll(double mx, double my, double d) {
+        if (page.equals("ginfo")) {
+            manager.scroll(d);
+            return true;
+        }
         scroll = Math.max(0, scroll + (int) (d * 12 * (page.equals("conv") ? 1 : -1)));
         return true;
     }
@@ -132,6 +142,11 @@ public class MessagesApp extends App {
                 navBar(g, "Nouveau groupe", "Retour", () -> page = "new", null, null);
                 picker.render(os, g, "msg", x, y + TOP + 20, w, h - TOP - 20, new ArrayList<>(ClientPhone.contacts.getAllKeys()),
                         ClientPhone::name, Ui.BLUE, () -> page = "list");
+            }
+            case "ginfo" -> {
+                navBar(g, "Infos du groupe", "Retour", () -> page = "conv", null, null);
+                manager.render(os, g, "msg", x, y + TOP + 20, w, h - TOP - 20, ClientPhone.number,
+                        new ArrayList<>(ClientPhone.contacts.getAllKeys()), ClientPhone::name, Ui.BLUE, () -> page = "list");
             }
             case "pick" -> renderPick(g);
             case "photo" -> renderPhoto(g);
@@ -364,7 +379,11 @@ public class MessagesApp extends App {
         com.minephone.client.gui.ItemList.tooltip(g, font, hovered, mouseX, mouseY);
         // Barre de navigation
         g.fill(x, y, x + w, y + TOP, Ui.dark() ? 0xF0121212 : 0xF0F7F7F9);
-        navBar(g, ClientPhone.name(conv), "", this::back, "☎", () -> {
+        if (com.minephone.client.Groups.is(conv)) navBar(g, ClientPhone.name(conv), "", this::back, "ⓘ", () -> {
+            manager.open("msg", conv);
+            page = "ginfo";
+        });
+        else navBar(g, ClientPhone.name(conv), "", this::back, "☎", () -> {
             com.minephone.client.gui.apps.PhoneApp.call(conv);
         });
         // Saisie

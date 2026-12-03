@@ -21,14 +21,14 @@ public class MineChatsApp extends App {
     private final Set<String> targets = new LinkedHashSet<>();
     private boolean story;
     private int secs = 5;
-    private final TextField caption = new TextField("Ajouter une légende…");
+    private final TextField caption = new TextField("Ajouter une légende…").emoji();
     private final Deque<CompoundTag> queue = new ArrayDeque<>();
     private CompoundTag current;
     private long shownAt;
     private boolean viewingStory;
     private int scroll;
     private String chatWith = "";
-    private final TextField chatInput = new TextField("Envoyer un chat");
+    private final TextField chatInput = new TextField("Envoyer un chat").emoji();
     /** Story : 0 = non, 1 = privée (amis), 2 = publique. */
     private int storyMode;
     private final TextField userField = new TextField("nom_utilisateur");
@@ -159,6 +159,8 @@ public class MineChatsApp extends App {
     }
 
     private final com.minephone.client.Groups.Picker picker = new com.minephone.client.Groups.Picker();
+    private final com.minephone.client.Groups.Manager manager = new com.minephone.client.Groups.Manager();
+    private final AppLogin.Settings account = new AppLogin.Settings("snap");
 
     /** Le chat {@code sn} appartient à la discussion {@code f} (ami ou groupe) ; [reçu, envoyé]. */
     private static boolean[] side(CompoundTag sn, String f) {
@@ -190,11 +192,16 @@ public class MineChatsApp extends App {
 
     @Override
     public boolean back() {
+        if (page.equals("ginfo")) {
+            page = "chat";
+            os.focused = null;
+            return true;
+        }
         if (page.equals("view")) {
             endView();
             return true;
         }
-        if (page.equals("send") || page.equals("chat") || page.equals("add") || page.equals("group")) {
+        if (page.equals("send") || page.equals("chat") || page.equals("add") || page.equals("group") || page.equals("me")) {
             page = "chats";
             chatWith = "";
             ClientPhone.viewing = "";
@@ -206,6 +213,10 @@ public class MineChatsApp extends App {
 
     @Override
     public boolean scroll(double mx, double my, double d) {
+        if (page.equals("ginfo")) {
+            manager.scroll(d);
+            return true;
+        }
         scroll = Math.max(0, scroll - (int) (d * 14));
         return true;
     }
@@ -287,6 +298,23 @@ public class MineChatsApp extends App {
                 navBar(g, "Nouveau groupe", "Retour", this::back, null, null);
                 picker.render(os, g, "snap", x, y + TOP + 20, w, h - TOP - 20, new ArrayList<>(ClientPhone.snapFriends),
                         ClientPhone::snapName, 0xFF0EADFF, () -> page = "chats");
+            }
+            case "me" -> {
+                g.fill(x, y, x + w, y + h, Ui.dark() ? 0xFF000000 : 0xFFFFFFFF);
+                navBar(g, "Mon compte", "Retour", () -> page = "chats", null, null);
+                MessagesApp.avatar(g, ClientPhone.snapMe, x + w / 2 - 18, y + TOP + 24, 36);
+                Ui.centered(g, "@" + ClientPhone.snapMe, x + w / 2, y + TOP + 64, Ui.fg());
+                account.render(os, g, font, x, y + TOP + 80, w, 0xFF0EADFF, Ui.sub(), Ui.dark() ? 0xFF2C2C2E : 0xFFEFEFF4);
+            }
+            case "ginfo" -> {
+                g.fill(x, y, x + w, y + h, Ui.dark() ? 0xFF000000 : 0xFFFFFFFF);
+                navBar(g, "Infos du groupe", "Retour", this::back, null, null);
+                manager.render(os, g, "snap", x, y + TOP + 20, w, h - TOP - 20, ClientPhone.snapKey,
+                        new ArrayList<>(ClientPhone.snapFriends), ClientPhone::snapName, 0xFF0EADFF, () -> {
+                            page = "chats";
+                            chatWith = "";
+                            ClientPhone.viewing = "";
+                        });
             }
             default -> renderMain(g);
         }
@@ -411,10 +439,10 @@ public class MineChatsApp extends App {
         MessagesApp.avatar(g, fname, x + 18, y + TOP + 3, 14);
         Ui.text(g, Ui.clip(font, fname, w - 80), x + 36, y + TOP + 6, Ui.fg());
         if (com.minephone.client.Groups.is(chatWith)) {
-            Ui.scaled(g, "Quitter", x + w - 20, y + TOP + 6, 0.7f, Ui.RED, true);
-            os.hit(x + w - 34, y + TOP, 32, 20, () -> {
-                com.minephone.client.Groups.leave("snap", chatWith);
-                back();
+            Ui.scaled(g, "ⓘ", x + w - 14, y + TOP + 4, 1.3f, Ui.fg(), true);
+            os.hit(x + w - 24, y + TOP, 22, 20, () -> {
+                manager.open("snap", chatWith);
+                page = "ginfo";
             });
         } else {
             Ui.scaled(g, "◉", x + w - 14, y + TOP + 4, 1.3f, Ui.fg(), true);
@@ -600,6 +628,10 @@ public class MineChatsApp extends App {
         g.fill(x, y, x + w, top, Ui.SNAP);
         Ui.circle(g, x + 16, y + TOP + 12, 8, 0xFFFFFFFF);
         Ui.centered(g, "☺", x + 16, y + TOP + 8, 0xFF000000);
+        os.hit(x + 4, y + TOP, 24, 24, () -> {
+            account.open(ClientPhone.snapMe);
+            page = "me";
+        });
         Ui.scaled(g, stories ? "Stories" : "Discussions", x + w / 2f, y + TOP + 6, 1.3f, 0xFF000000, true);
         // Ajouter des amis (+ pastille si demandes reçues)
         Ui.circle(g, x + w - 16, y + TOP + 12, 8, 0xFFFFFFFF);

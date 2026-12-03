@@ -160,6 +160,23 @@ public class MinePhone {
         }
     }
 
+    private static int giveSim(net.minecraft.commands.CommandSourceStack src, String num, net.minecraft.server.level.ServerPlayer to) {
+        num = num.replaceAll("\\D", "");
+        var sim = com.minephone.server.PhoneData.get(src.getServer()).sim(num);
+        if (sim == null) {
+            src.sendFailure(Component.literal("Aucune ligne n'a le numéro " + num));
+            return 0;
+        }
+        var stack = new net.minecraft.world.item.ItemStack(SIM.get());
+        var tag = sim.copy();
+        tag.putString("num", num);
+        stack.setTag(tag);
+        if (!to.getInventory().add(stack)) to.drop(stack, false);
+        String n = num;
+        src.sendSuccess(() -> Component.literal("Carte SIM " + com.minephone.item.SimCardItem.format(n) + " donnée à " + to.getGameProfile().getName()), true);
+        return 1;
+    }
+
     /** /creditcraft donner <joueur> <montant> : pour tester la banque en attendant le mod d'économie. */
     private void commands(net.minecraftforge.event.RegisterCommandsEvent e) {
         businessCommands(e.getDispatcher());
@@ -193,7 +210,30 @@ public class MinePhone {
                                             c.getSource().sendSuccess(() -> Component.literal(target.getGameProfile().getName() + " : "
                                                     + (r.isEmpty() ? "plus de compte pro" : "peut créer un compte pro « " + r + " »")), true);
                                             return 1;
-                                        })))));
+                                        }))))
+                // /minephone sim <numéro> [joueur] : redonne une carte SIM déjà attribuée (téléphone perdu…).
+                .then(net.minecraft.commands.Commands.literal("sim")
+                        .then(net.minecraft.commands.Commands.argument("numero", com.mojang.brigadier.arguments.StringArgumentType.word())
+                                .suggests((c, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
+                                        com.minephone.server.PhoneData.get(c.getSource().getServer()).sims.getAllKeys(), b))
+                                .executes(c -> giveSim(c.getSource(), com.mojang.brigadier.arguments.StringArgumentType.getString(c, "numero"),
+                                        c.getSource().getPlayerOrException()))
+                                .then(net.minecraft.commands.Commands.argument("joueur", net.minecraft.commands.arguments.EntityArgument.player())
+                                        .executes(c -> giveSim(c.getSource(), com.mojang.brigadier.arguments.StringArgumentType.getString(c, "numero"),
+                                                net.minecraft.commands.arguments.EntityArgument.getPlayer(c, "joueur"))))))
+                // /minephone revoquer <joueur> : même effet que « Révoquer » sur Info.gouv.
+                .then(net.minecraft.commands.Commands.literal("revoquer")
+                        .then(net.minecraft.commands.Commands.argument("joueur", net.minecraft.commands.arguments.GameProfileArgument.gameProfile())
+                                .executes(c -> {
+                                    int n = 0;
+                                    for (var gp : net.minecraft.commands.arguments.GameProfileArgument.getGameProfiles(c, "joueur")) {
+                                        com.minephone.server.People.revoke(c.getSource().getServer(), gp.getId());
+                                        String name = gp.getName();
+                                        c.getSource().sendSuccess(() -> Component.literal("Identité de " + name + " révoquée : données supprimées"), true);
+                                        n++;
+                                    }
+                                    return n;
+                                }))));
         e.getDispatcher().register(net.minecraft.commands.Commands.literal("creditcraft")
                 .requires(src -> src.hasPermission(2))
                 .then(net.minecraft.commands.Commands.literal("donner")

@@ -72,7 +72,7 @@ public class PhoneApp extends App {
                 dial = dial.substring(0, dial.length() - 1);
                 return true;
             }
-            if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER && dial.length() == 10) {
+            if ((key == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER || key == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER) && dial.length() == 10) {
                 call(dial);
                 return true;
             }
