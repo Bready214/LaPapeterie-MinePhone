@@ -1038,13 +1038,23 @@ public class MineGramApp extends App {
         for (int i = ClientPhone.gramActivity.size() - 1; i >= 0; i--) {
             CompoundTag a = ClientPhone.gramActivity.get(i);
             String who = a.getString("name");
-            String txt = switch (a.getString("ty")) {
+            String ty = a.getString("ty");
+            // Compte qui a agi (anciennes notifications : retrouvé par son nom)
+            String fk = a.getString("f");
+            if (fk.isEmpty()) for (String k : ClientPhone.gramNames.getAllKeys()) if (ClientPhone.gramNames.getString(k).equals(who)) fk = k;
+            if (!fk.isEmpty()) who = name(fk);
+            String txt = switch (ty) {
                 case "like" -> "a aimé ta publication.";
                 case "comment" -> "a commenté : " + a.getString("tx");
+                case "comlike" -> "a aimé ton commentaire : " + a.getString("tx");
+                case "tag" -> "t'a identifié(e) " + a.getString("tx");
                 default -> "a commencé à te suivre.";
             };
-            MessagesApp.avatar(g, who, x + 6, py + 2, 18);
-            List<String> lines = Ui.wrap(font, "§l" + who + "§r " + txt, w - 60);
+            String acct = fk;
+            avatar(g, fk, who, x + 6, py + 2, 18);
+            if (!fk.isEmpty()) os.hit(x, py, 26, 22, () -> openProfile(acct));
+            boolean followNotif = ty.equals("follow") && !fk.isEmpty() && !fk.equals(ClientPhone.gramKey);
+            List<String> lines = Ui.wrap(font, "§l" + who + "§r " + txt, w - (followNotif ? 90 : 60));
             int ly = py + 2;
             for (String l : lines) {
                 g.drawString(font, l, x + 28, ly, Ui.fg(), false);
@@ -1059,7 +1069,25 @@ public class MineGramApp extends App {
                     g.blit(ph.tex(), x + w - 26, py + 2, 20, 20, (ph.w() - side) / 2f, (ph.h() - side) / 2f, side, side, ph.w(), ph.h());
                 }
                 long id = post.getLong("id");
-                os.hit(x, py, w, ly + 10 - py, () -> openPost(id));
+                os.hit(x + 26, py, w - 26, ly + 10 - py, () -> openPost(id));
+            }
+            if (followNotif) {
+                // Abonné que je ne suis pas : « Suivre en retour » ; déjà suivi : « Message ».
+                int bx = x + w - 62, by = py + 4;
+                if (ClientPhone.gramFollowing.contains(acct)) {
+                    Ui.roundRect(g, bx, by, 56, 14, 4, Ui.dark() ? 0xFF363636 : 0xFFEFEFEF);
+                    Ui.centered(g, "Message", bx + 28, by + 3, Ui.fg());
+                    os.hit(bx, by, 56, 14, () -> openDm(acct));
+                } else {
+                    Ui.roundRect(g, bx, by, 56, 14, 4, 0xFF0095F6);
+                    Ui.scaled(g, "Suivre en retour", bx + 28, by + 4, 0.65f, 0xFFFFFFFF, true);
+                    os.hit(bx, by, 56, 14, () -> {
+                        CompoundTag t = ClientPhone.action("gram_follow");
+                        t.putString("num", acct);
+                        Net.toServer(t);
+                        ClientPhone.gramFollowing.add(acct);
+                    });
+                }
             }
             py = Math.max(ly + 14, py + 26);
         }

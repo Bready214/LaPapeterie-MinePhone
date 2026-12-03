@@ -55,6 +55,7 @@ public final class ServerGram {
         CompoundTag a = new CompoundTag();
         a.putString("ty", type);
         a.putString("name", who);
+        a.putString("f", me); // compte qui a agi (photo de profil, bouton suivre / message)
         a.putString("tx", text);
         a.putLong("post", post);
         a.putLong("ts", System.currentTimeMillis());

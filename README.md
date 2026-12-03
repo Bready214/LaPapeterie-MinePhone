@@ -36,7 +36,7 @@
 - Connexion MineChats / MineGram par **nom d'utilisateur + mot de passe** (l'adresse mail ne sert qu'à l'inscription).
 - **Mot de passe oublié** (MineChats, MineGram, aussi sur le PC) : un mot de passe provisoire arrive par mail sur l'adresse MineMail du compte.
 - **Changer son @** et son mot de passe : MineGram → *Modifier le profil* ; MineChats → l'avatar en haut à gauche. Le profil MineGram affiche toujours l'@ choisi.
-- **MineGram** : photo de profil (choisie dans la galerie), j'aime sur les commentaires, **partage** d'une publication en message privé (bouton ➤), **identification** @pseudo dans une légende ou un commentaire (en bleu, la personne est notifiée).
+- **MineGram** : photo de profil (choisie dans la galerie), j'aime sur les commentaires, **partage** d'une publication en message privé (bouton ➤), **identification** @pseudo dans une légende ou un commentaire (en bleu, la personne est notifiée). Onglet ♡ : photo de profil de chacun, bouton **Suivre en retour** pour un nouvel abonné (ou **Message** si tu le suis déjà).
 - **Émojis** : bouton ☺ dans les champs de message, commentaire, légende et bio.
 - Le **pavé numérique** fonctionne partout, y compris dans le navigateur.
 - Messages privés MineGram directement dans l'appli, notifications classées par application.
