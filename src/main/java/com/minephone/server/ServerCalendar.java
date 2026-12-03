@@ -30,7 +30,7 @@ public final class ServerCalendar {
 
     public static void tick(MinecraftServer s) {
         if (s.getTickCount() % 20 != 0) return;
-        long day = Math.floorDiv(s.overworld().getDayTime(), 24000);
+        long day = WorldCalendar.dayOf(s.overworld().getDayTime());
         if (lastDay != Long.MIN_VALUE && day != lastDay && WorldCalendar.cfg.announce) {
             var d = WorldCalendar.of(day);
             String extra = d.day() == 1 ? (d.month() == 1 ? " §6— Bonne année " + d.year() + " !" : " §7— Nouveau mois") : "";
@@ -117,7 +117,7 @@ public final class ServerCalendar {
                                                         return 0;
                                                     }
                                                     MinecraftServer s = c.getSource().getServer();
-                                                    long now = Math.floorDiv(s.overworld().getDayTime(), 24000);
+                                                    long now = WorldCalendar.dayOf(s.overworld().getDayTime());
                                                     WorldCalendar.cfg.offsetDays = WorldCalendar.dayIndexOf(dd, mm, yy) - now;
                                                     WorldCalendar.save();
                                                     sendAll(s);

@@ -285,6 +285,7 @@ public class MineGramApp extends App {
             Ui.cornerMask(g, ax, ay, s, s, s / 2, Ui.dark() ? 0xFF000000 : 0xFFFFFFFF);
             return;
         }
+        if (com.minephone.client.Groups.is(num) && com.minephone.client.Groups.drawPic(g, "gram", num, ax, ay, s)) return;
         long pid = ClientPhone.gramPfp.getLong(num);
         var ph = pid > 0 ? PhotoCache.get(pid) : null;
         if (ph != null) {

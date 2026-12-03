@@ -90,9 +90,17 @@ public final class WorldCalendar {
                 (int) Math.floorMod(idx + cfg.firstWeekday, daysPerWeek()), idx);
     }
 
+    /** Le jour change à minuit (18000 ticks) et non au lever du soleil (0). */
+    public static final long DAY_SHIFT = 6000;
+
+    /** Numéro du jour d'un instant du monde (getDayTime) : un nouveau jour commence à 18000 ticks. */
+    public static long dayOf(long dayTime) {
+        return Math.floorDiv(dayTime + DAY_SHIFT, 24000);
+    }
+
     /** Date d'un instant du monde (getDayTime). */
     public static Date ofTime(long dayTime) {
-        return of(Math.floorDiv(dayTime, 24000));
+        return of(dayOf(dayTime));
     }
 
     public static Date today(Level l) {

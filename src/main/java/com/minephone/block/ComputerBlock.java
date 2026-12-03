@@ -84,6 +84,13 @@ public class ComputerBlock extends HorizontalDirectionalBlock implements EntityB
             level.playSound(null, pos, SoundEvents.WOODEN_TRAPDOOR_OPEN, SoundSource.BLOCKS, 0.4f, 1.6f);
         }
         if (level.getBlockEntity(pos) instanceof ComputerBlockEntity be && player instanceof ServerPlayer sp) {
+            // Le premier joueur qui pose et ouvre l'ordinateur en devient le propriétaire ; chaque PC a sa mémoire.
+            if (!be.data.hasUUID("owner")) {
+                be.data.putUUID("owner", sp.getUUID());
+                be.data.putString("ownerName", com.minephone.compat.Names.of(sp));
+                be.setChanged();
+            }
+            com.minephone.server.Devices.usePc(sp, pos.asLong());
             CompoundTag t = new CompoundTag();
             t.putString("a", "pc_open");
             t.putLong("pos", pos.asLong());

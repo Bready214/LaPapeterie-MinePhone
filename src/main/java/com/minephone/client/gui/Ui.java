@@ -227,7 +227,7 @@ public final class Ui {
         long gt = m.contains("gt") ? m.getLong("gt") : now - Math.max(0, System.currentTimeMillis() - m.getLong("ts")) / 50;
         if (gt < 0) gt = 0;
         String hm = hm(gt);
-        long dayOf = gt / 24000, today = now / 24000; // même « Jour N » que l'écran du téléphone
+        long dayOf = com.minephone.WorldCalendar.dayOf(gt), today = com.minephone.WorldCalendar.dayOf(now); // même « Jour N » que l'écran du téléphone
         return dayOf == today ? hm : com.minephone.WorldCalendar.ofTime(gt).shortText() + " · " + hm;
     }
 
@@ -235,7 +235,7 @@ public final class Ui {
     public static String day(long ts) {
         var l = Minecraft.getInstance().level;
         long g = gt(ts);
-        if (l != null && Math.floorDiv(g, 24000) == Math.floorDiv(l.getDayTime(), 24000)) return hm(g);
+        if (l != null && com.minephone.WorldCalendar.dayOf(g) == com.minephone.WorldCalendar.dayOf(l.getDayTime())) return hm(g);
         return com.minephone.WorldCalendar.ofTime(g).shortText();
     }
 

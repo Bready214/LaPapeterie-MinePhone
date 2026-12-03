@@ -135,6 +135,16 @@ public final class ServerGroups {
                 d.setDirty();
                 sendListAll(p.server, app, members(g));
             }
+            // Photo du groupe : n'importe quel membre (une photo de sa galerie, 0 = retirer).
+            case "grp_pic" -> {
+                CompoundTag g = get(d, app, t.getString("id"));
+                if (g == null || !members(g).contains(me)) return;
+                long pid = t.getLong("pid");
+                if (pid > 0) g.putLong("pic", pid);
+                else g.remove("pic");
+                d.setDirty();
+                sendListAll(p.server, app, members(g));
+            }
             // Ajouter : n'importe quel membre (16 membres maximum).
             case "grp_add" -> {
                 CompoundTag g = get(d, app, t.getString("id"));

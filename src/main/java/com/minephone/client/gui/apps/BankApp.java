@@ -70,6 +70,10 @@ public class BankApp extends App {
             Ui.centered(g, "Connexion sécurisée…", x + w / 2, y + h / 2 + 22, 0xFF9FB3C8);
             return;
         }
+        if (!ClientEco.logged()) {
+            login(g);
+            return;
+        }
         switch (page) {
             case "rib" -> rib(g);
             case "op" -> operation(g);
@@ -83,6 +87,40 @@ public class BankApp extends App {
                 tabBar(g);
             }
         }
+    }
+
+    private final TextField lEmail = new TextField("Adresse e-mail"), lPass = new TextField("Mot de passe");
+
+    /** Première connexion : e-mail et mot de passe créés avec le personnage (PersoManager) ; la session reste ouverte. */
+    private void login(GuiGraphics g) {
+        g.fill(x, y, x + w, y + h, NAVY);
+        Logos.creditCraftMark(g, x + w / 2 - 18, y + TOP + 20, 36, NAVY);
+        Ui.scaled(g, "§lCréditCraft", x + w / 2f, y + TOP + 62, 1.2f, 0xFFFFFFFF, true);
+        int cy = y + TOP + 84;
+        for (String l : Ui.wrap(font, "Connecte-toi avec l'adresse e-mail et le mot de passe de ton personnage.", w - 24)) {
+            Ui.scaled(g, l, x + w / 2f, cy, 0.7f, 0xFF9FB3C8, true);
+            cy += 8;
+        }
+        cy += 6;
+        lPass.secret = true;
+        lEmail.onEnter = v -> os.focused = lPass;
+        lPass.onEnter = v -> doLogin();
+        lEmail.render(os, g, x + 10, cy, w - 20, 18, 0xFFFFFFFF);
+        lPass.render(os, g, x + 10, cy + 22, w - 20, 18, 0xFFFFFFFF);
+        cy += 48;
+        Ui.roundRect(g, x + 10, cy, w - 20, 20, 10, TEAL);
+        Ui.centered(g, "§lSe connecter", x + w / 2, cy + 6, 0xFFFFFFFF);
+        os.hit(x + 10, cy, w - 20, 20, this::doLogin);
+        if (!ClientEco.lastMsg.isEmpty() && System.currentTimeMillis() - ClientEco.lastMsgAt < 5000)
+            Ui.centered(g, Ui.clip(font, ClientEco.lastMsg, w - 16), x + w / 2, cy + 28, 0xFFFFB4B4);
+    }
+
+    private void doLogin() {
+        CompoundTag t = new CompoundTag();
+        t.putString("email", lEmail.value.trim());
+        t.putString("pass", lPass.value);
+        ClientEco.send("mail_login", t);
+        lPass.value = "";
     }
 
     private int bottom() {
@@ -278,46 +316,57 @@ public class BankApp extends App {
         cy += 44;
         Ui.scaled(g, "Bénéficiaire", x + 10, cy, 0.65f, Ui.sub(), false);
         cy += 9;
-        // Bénéficiaires enregistrés : un clic remplit l'IBAN
         var bens = benefs();
-        int bx = x + 8;
-        for (int i = 0; i < bens.size(); i++) {
-            var bt = bens.getCompound(i);
-            String nm = bt.getString("n");
-            boolean sel = iban.value.replace(" ", "").equalsIgnoreCase(bt.getString("i").replace(" ", ""));
-            int bw = font.width(nm) + 22;
-            if (bx + bw > x + w - 8) {
-                bx = x + 8;
-                cy += 16;
-            }
-            Ui.roundRect(g, bx, cy, bw, 13, 6, sel ? TEAL : (Ui.dark() ? 0xFF1E2833 : 0xFFE6F6F1));
-            g.drawString(font, nm, bx + 5, cy + 3, sel ? 0xFFFFFFFF : TEAL, false);
-            g.drawString(font, "×", bx + bw - 10, cy + 3, sel ? 0xFFFFFFFF : Ui.sub(), false);
-            int k = i;
-            os.hit(bx, cy, bw - 12, 13, () -> {
-                iban.value = bt.getString("i");
-                os.focused = amount;
-            });
-            os.hit(bx + bw - 12, cy, 12, 13, () -> {
-                var l = benefs();
-                l.remove(k);
-                com.minephone.client.ClientPhone.settings().put("ccBenef", l);
-                com.minephone.client.ClientPhone.saveSettings();
-            });
-            bx += bw + 4;
-        }
-        if (!bens.isEmpty()) cy += 17;
-        iban.render(os, g, x + 8, cy, w - 16, 18, fb);
-        cy += 22;
-        boolean known = false;
+        int selIdx = -1;
         for (int i = 0; i < bens.size(); i++)
-            if (bens.getCompound(i).getString("i").replace(" ", "").equalsIgnoreCase(iban.value.replace(" ", ""))) known = true;
-        if (!known && iban.value.replace(" ", "").length() >= 15) {
-            benName.render(os, g, x + 8, cy, w - 70, 16, fb);
-            Ui.roundRect(g, x + w - 58, cy, 50, 16, 8, TEAL);
-            Ui.centered(g, "+ Ajouter", x + w - 33, cy + 4, 0xFFFFFFFF);
-            os.hit(x + w - 58, cy, 50, 16, this::addBenef);
-            cy += 20;
+            if (!iban.value.isBlank() && bens.getCompound(i).getString("i").replace(" ", "").equalsIgnoreCase(iban.value.replace(" ", ""))) selIdx = i;
+        if (selIdx >= 0) {
+            // Bénéficiaire choisi : ✕ pour en changer sans perdre le montant ni le motif
+            var bt = bens.getCompound(selIdx);
+            Ui.roundRect(g, x + 8, cy, w - 16, 26, 8, fb);
+            Ui.circle(g, x + 21, cy + 13, 8, TEAL);
+            Ui.centered(g, initials(bt.getString("n")), x + 21, cy + 9, 0xFFFFFFFF);
+            g.drawString(font, Ui.clip(font, bt.getString("n"), w - 64), x + 34, cy + 4, Ui.fg(), false);
+            Ui.scaled(g, Ui.clip(font, bt.getString("i"), (int) ((w - 64) / 0.6f)), x + 34, cy + 15, 0.6f, Ui.sub(), false);
+            Ui.text(g, "✕", x + w - 20, cy + 9, Ui.sub());
+            os.hit(x + w - 26, cy, 18, 26, () -> {
+                iban.value = "";
+                error = "";
+            });
+            cy += 30;
+        } else {
+            // Liste des bénéficiaires enregistrés
+            os.pushClip(g, x, cy, x + w, cy + 4 * 18);
+            int ly = cy;
+            for (int i = 0; i < bens.size() && i < 4; i++) {
+                var bt = bens.getCompound(i);
+                Ui.roundRect(g, x + 8, ly, w - 16, 16, 6, fb);
+                g.drawString(font, Ui.clip(font, bt.getString("n"), w - 40), x + 14, ly + 4, Ui.fg(), false);
+                g.drawString(font, "🗑", x + w - 20, ly + 4, Ui.sub(), false);
+                int k = i;
+                os.hit(x + 8, ly, w - 32, 16, () -> {
+                    iban.value = bt.getString("i");
+                    os.focused = amount;
+                });
+                os.hit(x + w - 24, ly, 16, 16, () -> {
+                    var l = benefs();
+                    l.remove(k);
+                    com.minephone.client.ClientPhone.settings().put("ccBenef", l);
+                    com.minephone.client.ClientPhone.saveSettings();
+                });
+                ly += 18;
+            }
+            os.popClip(g);
+            cy += Math.min(4, bens.size()) * 18;
+            iban.render(os, g, x + 8, cy, w - 16, 18, fb);
+            cy += 22;
+            if (iban.value.replace(" ", "").length() >= 15) {
+                benName.render(os, g, x + 8, cy, w - 70, 16, fb);
+                Ui.roundRect(g, x + w - 58, cy, 50, 16, 8, TEAL);
+                Ui.centered(g, "+ Ajouter", x + w - 33, cy + 4, 0xFFFFFFFF);
+                os.hit(x + w - 58, cy, 50, 16, this::addBenef);
+                cy += 20;
+            }
         }
         cy += 2;
         Ui.scaled(g, "Montant", x + 10, cy, 0.65f, Ui.sub(), false);
@@ -436,7 +485,7 @@ public class BankApp extends App {
         Ui.scaled(g, "§l" + m, x + w / 2f, cy, 1.8f, inc ? GREEN : Ui.fg(), true);
         cy += 24;
         var lines = Ui.wrap(font, op.getString("label").isEmpty() ? "—" : op.getString("label"), w - 32);
-        int bh = 76 + lines.size() * 10;
+        int bh = 92 + lines.size() * 10;
         Ui.roundRect(g, x + 8, cy, w - 16, bh, 10, card());
         int ly = cy + 8;
         Ui.scaled(g, "Libellé", x + 16, ly, 0.65f, Ui.sub(), false);

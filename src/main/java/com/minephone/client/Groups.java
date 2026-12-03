@@ -105,6 +105,29 @@ public final class Groups {
         Net.toServer(t);
     }
 
+    /** Photo du groupe : une photo de la galerie (0 = retirer). */
+    public static void pic(String app, String id, long pid) {
+        CompoundTag t = ClientPhone.action("grp_pic");
+        t.putString("app", app);
+        t.putString("id", id);
+        t.putLong("pid", pid);
+        Net.toServer(t);
+        CompoundTag g = get(app, id);
+        if (g != null) g.putLong("pic", pid);
+    }
+
+    /** Dessine la photo du groupe (ou rien) ; true si une photo a été dessinée. */
+    public static boolean drawPic(GuiGraphics g, String app, String id, int ax, int ay, int s) {
+        CompoundTag gr = get(app, id);
+        long pid = gr == null ? 0 : gr.getLong("pic");
+        var ph = pid > 0 ? com.minephone.client.PhotoCache.get(pid) : null;
+        if (ph == null) return false;
+        int side = Math.min(ph.w(), ph.h());
+        g.blit(ph.tex(), ax, ay, s, s, (ph.w() - side) / 2f, (ph.h() - side) / 2f, side, side, ph.w(), ph.h());
+        Ui.cornerMask(g, ax, ay, s, s, s / 2, Ui.bg());
+        return true;
+    }
+
     public static void kick(String app, String id, String who) {
         CompoundTag t = ClientPhone.action("grp_kick");
         t.putString("app", app);
@@ -125,7 +148,7 @@ public final class Groups {
     public static final class Manager {
         public final TextField name = new TextField("Nom du groupe");
         private final Set<String> picked = new LinkedHashSet<>();
-        private boolean adding;
+        private boolean adding, picking;
         private String gid = "";
         private int scroll;
 
@@ -139,6 +162,7 @@ public final class Groups {
             name.value = Groups.name(app, id);
             picked.clear();
             adding = false;
+            picking = false;
             scroll = 0;
         }
 
@@ -160,10 +184,37 @@ public final class Groups {
                 return;
             }
             List<String> members = members(app, gid);
-            boolean boss = owner(app, gid).equals(me);
+            if (picking) {
+                // Choix de la photo du groupe dans la galerie
+                Ui.text(g, "‹ Photo du groupe", x + 8, y + 6, accent);
+                os.hit(x, y, w / 2, 18, () -> picking = false);
+                if (get(app, gid).getLong("pic") > 0) {
+                    Ui.text(g, "Retirer", x + w - 8 - font.width("Retirer"), y + 6, Ui.RED);
+                    os.hit(x + w - 50, y, 50, 18, () -> {
+                        pic(app, gid, 0);
+                        picking = false;
+                    });
+                }
+                com.minephone.client.gui.apps.PhotosApp.grid(null, os, g, x, y + 22, w, h - 24, scroll, pid -> {
+                    pic(app, gid, pid);
+                    picking = false;
+                });
+                if (ClientPhone.gallery.length == 0) Ui.centered(g, "Galerie vide : prends une photo d'abord", x + w / 2, y + h / 2, Ui.sub());
+                return;
+            }
+            // Photo du groupe
+            int ps = 22;
+            if (!drawPic(g, app, gid, x + 8, y + 2, ps)) {
+                Ui.circle(g, x + 8 + ps / 2, y + 2 + ps / 2, ps / 2, accent);
+                Ui.centered(g, "📷", x + 8 + ps / 2, y + 2 + ps / 2 - 4, 0xFFFFFFFF);
+            }
+            os.hit(x + 8, y + 2, ps, ps, () -> {
+                picking = true;
+                scroll = 0;
+            });
             // Nom
             name.onEnter = v -> saveName(app);
-            name.render(os, g, x + 8, y + 4, w - 56, 16, field);
+            name.render(os, g, x + 8 + ps + 4, y + 4, w - 56 - ps - 4, 16, field);
             boolean changed = !name.value.trim().isEmpty() && !name.value.trim().equals(Groups.name(app, gid));
             Ui.roundRect(g, x + w - 46, y + 4, 38, 16, 8, changed ? accent : 0xFF8E8E93);
             Ui.centered(g, "OK", x + w - 27, y + 8, 0xFFFFFFFF);

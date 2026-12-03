@@ -36,6 +36,36 @@ public class PhoneItem extends Item {
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
     }
 
+    @Override
+    public void inventoryTick(ItemStack stack, Level level, net.minecraft.world.entity.Entity e, int slot, boolean selected) {
+        if (level.isClientSide || !(e instanceof ServerPlayer sp) || (level.getGameTime() + slot) % 10 != 0) return;
+        var tag = stack.getTag();
+        if (tag != null && tag.hasUUID("pid")) {
+            // Copie d'un téléphone (clic molette en créatif) : même identifiant qu'un autre → nouvel appareil vierge.
+            var id = tag.getUUID("pid");
+            var inv = sp.getInventory();
+            for (int i = 0; i < inv.getContainerSize(); i++) {
+                ItemStack o = inv.getItem(i);
+                if (o != stack && o.getItem() instanceof PhoneItem && o.hasTag() && o.getTag().hasUUID("pid") && o.getTag().getUUID("pid").equals(id)) {
+                    stack.setTag(null);
+                    break;
+                }
+            }
+        }
+        if (selected || sp.getOffhandItem() == stack) ServerPhone.equip(sp, stack);
+    }
+
+    /** Vue 3ᵉ personne : bras levé devant soi, téléphone tenu droit, écran tourné vers le visage. */
+    @Override
+    public void initializeClient(java.util.function.Consumer<net.minecraftforge.client.extensions.common.IClientItemExtensions> consumer) {
+        consumer.accept(new net.minecraftforge.client.extensions.common.IClientItemExtensions() {
+            @Override
+            public net.minecraft.client.model.HumanoidModel.ArmPose getArmPose(net.minecraft.world.entity.LivingEntity e, InteractionHand hand, ItemStack stack) {
+                return com.minephone.client.PhonePose.POSE;
+            }
+        });
+    }
+
     public static String number(ItemStack stack) {
         var tag = stack.getTag();
         if (tag == null || !tag.contains("sim")) return "";

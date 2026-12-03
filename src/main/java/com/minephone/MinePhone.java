@@ -311,6 +311,7 @@ public class MinePhone {
         ServerPhone.playerLeft(e.getEntity().getUUID());
         com.minephone.server.ServerMail.playerLeft(e.getEntity().getUUID());
         com.minephone.server.ServerApps.playerLeft(e.getEntity().getUUID());
+        com.minephone.server.Devices.forget(e.getEntity().getUUID());
         com.minephone.server.ServerVideo.playerLeft(e.getEntity().getUUID());
     }
 }

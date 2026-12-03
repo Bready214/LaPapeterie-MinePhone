@@ -163,7 +163,7 @@ public final class ServerApps {
     public static boolean isAccountAction(String a) {
         return a.startsWith("app_") || a.startsWith("gram_") || a.equals("snap_send") || a.equals("snap_text") || a.equals("snap_open")
                 || a.equals("snap_sync") || a.equals("snap_add") || a.equals("snap_accept") || a.equals("snap_decline")
-                || a.equals("snap_remove") || a.equals("snap_map") || a.equals("snap_ghost") || a.equals("gram_dm") || a.equals("gram_dm_read") || (a.equals("typing") && false);
+                || a.equals("snap_remove") || a.equals("snap_pfp") || a.equals("snap_map") || a.equals("snap_ghost") || a.equals("gram_dm") || a.equals("gram_dm_read") || (a.equals("typing") && false);
     }
 
     /** Aiguille les actions MineGram / MineChats ; true si traité. */

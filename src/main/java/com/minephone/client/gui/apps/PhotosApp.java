@@ -59,7 +59,7 @@ public class PhotosApp extends App {
     }
 
     /** Grille de miniatures (les plus récentes en premier). */
-    static void grid(App app, PhoneScreen os, GuiGraphics g, int gx, int gy, int gw, int gh, int scroll, LongConsumer click) {
+    public static void grid(App app, PhoneScreen os, GuiGraphics g, int gx, int gy, int gw, int gh, int scroll, LongConsumer click) {
         long[] gal = ClientPhone.gallery;
         int cols = 3, cell = (gw - 2) / cols;
         os.pushClip(g, gx, gy, gx + gw, gy + gh);

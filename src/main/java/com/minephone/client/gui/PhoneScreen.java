@@ -820,7 +820,7 @@ public class PhoneScreen extends Screen {
         Ui.wallpaper(g, sx, sy, sw, sh);
         int icon = Math.max(18, sw * 16 / 100);
         int cellW = sw / 4;
-        int wy = sy + App.TOP + 6, wh = icon + 18;
+        int wy = sy + App.TOP + 6, wh = Math.max(icon + 18, 52);
         int dh = icon + 14, dy = sy + sh - dh - 10;
         boolean media = com.minephone.client.BackgroundMedia.playing();
         int gridBottom = dy - (media ? 34 : 4) - 10;
@@ -838,7 +838,7 @@ public class PhoneScreen extends Screen {
         if (homePressed && !homeMoved && now - hpAt > 550) {
             editing = true;
             homeMoved = true;
-            if (pressApp != null && !Apps.ALL.get(pressApp).system()) {
+            if (pressApp != null) {
                 dragApp = pressApp;
                 dragMx = hpX;
                 dragMy = hpY;
@@ -923,8 +923,8 @@ public class PhoneScreen extends Screen {
             var mc = minecraft;
             com.minephone.client.ClientWeather.Info wi = com.minephone.client.ClientWeather.current();
             Ui.scaled(g, wi.temp() + "°", sx + 16, wy + 6, 2f, 0xFFFFFFFF, false);
-            g.drawString(font, Ui.clip(font, wi.sky(), sw / 2 - 20), sx + 16, wy + 26, 0xFFFFFFFF, false);
-            g.drawString(font, Ui.clip(font, wi.place(), sw / 2 - 20), sx + 16, wy + 36, 0xFFC8C8D0, false);
+            g.drawString(font, Ui.clip(font, wi.sky(), sw / 2 - 24), sx + 16, wy + 26, 0xFFFFFFFF, false);
+            g.drawString(font, Ui.clip(font, wi.place(), sw / 2 - 24), sx + 16, wy + 36, 0xFFC8C8D0, false);
             String day = com.minephone.WorldCalendar.today(mc.level).shortText();
             g.drawString(font, day, sx + sw - 16 - font.width(day), wy + 8, 0xFFFFFFFF, false);
             String gt = Ui.gameTime();
@@ -943,7 +943,7 @@ public class PhoneScreen extends Screen {
             int cx = sx + (k % 4) * cellW + (cellW - icon) / 2;
             int cy = gy + (k / 4) * homeRowH;
             boolean sys = Apps.ALL.get(id).system();
-            int jig = editing && !sys ? (int) (Math.sin(ticks * 1.3 + i) * 1.2) : 0;
+            int jig = editing ? (int) (Math.sin(ticks * 1.3 + i) * 1.2) : 0;
             Apps.drawIcon(g, id, cx + jig, cy, icon);
             Ui.scaled(g, Ui.clip(font, Apps.name(id), (int) (cellW / 0.7f) - 2), cx + icon / 2f, cy + icon + 3, 0.7f, 0xFFFFFFFF, true);
             badge(g, id, cx + icon, cy);
@@ -1116,7 +1116,7 @@ public class PhoneScreen extends Screen {
         if (homePressed) {
             if (!homeMoved && (Math.abs(mx - hpX) > 5 || Math.abs(my - hpY) > 5)) {
                 homeMoved = true;
-                if (editing && pressApp != null && !Apps.ALL.get(pressApp).system()) dragApp = pressApp;
+                if (editing && pressApp != null) dragApp = pressApp;
             }
             if (dragApp != null) {
                 dragMx = mx;

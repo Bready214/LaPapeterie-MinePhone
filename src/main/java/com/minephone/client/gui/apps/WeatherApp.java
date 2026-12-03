@@ -50,7 +50,7 @@ public class WeatherApp extends App {
         Ui.roundRect(g, x + 8, cy, (w - 24) / 2, 44, 10, 0x40FFFFFF);
         Ui.roundRect(g, x + 16 + (w - 24) / 2, cy, (w - 24) / 2, 44, 10, 0x40FFFFFF);
         g.drawString(font, "JOUR", x + 14, cy + 5, 0xC0FFFFFF, false);
-        Ui.scaled(g, String.valueOf(level.getDayTime() / 24000 + 1), x + 14, cy + 18, 2f, 0xFFFFFFFF, false);
+        Ui.scaled(g, String.valueOf(com.minephone.WorldCalendar.dayOf(level.getDayTime()) + 1), x + 14, cy + 18, 2f, 0xFFFFFFFF, false);
         g.drawString(font, "LUNE", x + 22 + (w - 24) / 2, cy + 5, 0xC0FFFFFF, false);
         String[] phases = {"Pleine", "Gibbeuse", "Dernier qu.", "Croissant", "Nouvelle", "Croissant", "Premier qu.", "Gibbeuse"};
         g.drawString(font, Ui.clip(font, phases[level.getMoonPhase()], (w - 24) / 2 - 10), x + 22 + (w - 24) / 2, cy + 22, 0xFFFFFFFF, false);

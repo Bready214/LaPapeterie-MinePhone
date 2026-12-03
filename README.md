@@ -7,7 +7,7 @@
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.20.1-62B47A)
 ![Forge](https://img.shields.io/badge/Forge-47.x-E04E14)
 ![Java](https://img.shields.io/badge/Java-17-007396)
-![Version](https://img.shields.io/badge/version-2.13.0-6C5CE7)
+![Version](https://img.shields.io/badge/version-2.14.0-6C5CE7)
 ![Licence](https://img.shields.io/badge/licence-All%20Rights%20Reserved-lightgrey)
 
 </div>
@@ -105,6 +105,14 @@
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
 
+### Nouveautés 2.14.0
+- **CréditCraft** : connexion avec l'e-mail et le mot de passe du personnage (PersoManager), session gardée. Liste de bénéficiaires avec ✕ pour changer de destinataire sans retaper le montant.
+- **Appareils** : chaque téléphone (UUID) et chaque PC a sa propre mémoire (comptes, banque, photos, applis). Le propriétaire est le premier qui équipe le téléphone ou ouvre le PC. Un téléphone copié en créatif est vierge.
+- **Reconnexion automatique** réparée après un redémarrage du serveur (MineGram, MineChats, mail, banque).
+- **Groupes** : photo de groupe ; **MineChats** : photo de profil.
+- Le jour du calendrier change à **minuit (18000 ticks)**. Les icônes des applis système se déplacent aussi.
+- Téléphone tenu droit, bras levé, en vue 3ᵉ personne. Widget Météo et détail d'opération recadrés.
+
 ### Nouveautés 2.13.0
 - 🔤 **Textes toujours dans l'écran** : sur le téléphone et le PC, un texte trop long est réduit puis coupé proprement (« … ») au lieu de déborder ; barres de titre et lignes de Réglages ne se chevauchent plus.
 - 🖥️ **Grandes tailles d'interface** : si l'interface de Minecraft est trop grande, le téléphone et le PC baissent automatiquement d'un cran le temps d'être ouverts (tout reste visible).
@@ -137,7 +145,7 @@ Le catalogue et les fonctions disponibles dépendent des applications installée
 | Xaero's Minimap | Non | Balises utilisables comme destinations GPS, destination affichée sur la minimap. |
 
 1. Installez Minecraft 1.20.1 avec Forge 47.x.
-2. Téléchargez [`lapapeterie_minephone-2.13.0.jar`](../../releases/latest) depuis les [Releases](../../releases).
+2. Téléchargez [`lapapeterie_minephone-2.14.0.jar`](../../releases/latest) depuis les [Releases](../../releases).
 3. Installez MinePhone sur le serveur et les clients du serveur moddé.
 4. Installez **MCEF sur les clients** : MinePhone le déclare comme dépendance client obligatoire.
 5. Installez les mods facultatifs de la suite si vous souhaitez utiliser leurs intégrations.

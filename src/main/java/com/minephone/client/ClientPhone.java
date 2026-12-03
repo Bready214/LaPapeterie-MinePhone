@@ -87,7 +87,7 @@ public final class ClientPhone {
     // Compte MineChats (nom d'utilisateur + amis, indépendants des numéros)
     public static String snapMe = "";
     public static final List<String> snapFriends = new ArrayList<>(), snapIn = new ArrayList<>(), snapOut = new ArrayList<>();
-    public static CompoundTag snapUsers = new CompoundTag();
+    public static CompoundTag snapUsers = new CompoundTag(), snapPfp = new CompoundTag();
 
     /** Nom d'utilisateur MineChats d'un numéro (ou son nom de contact à défaut). */
     public static String snapName(String num) {
@@ -397,6 +397,7 @@ public final class ClientPhone {
                 CompoundTag acc = t.getCompound("snapacc");
                 snapMe = snapKey.isEmpty() ? "" : acc.getString("me");
                 snapUsers = acc.getCompound("users");
+                snapPfp = t.getCompound("pfp");
                 fillStr(snapFriends, acc.getList("friends", Tag.TAG_STRING));
                 fillStr(snapIn, acc.getList("in", Tag.TAG_STRING));
                 fillStr(snapOut, acc.getList("out", Tag.TAG_STRING));

@@ -765,6 +765,7 @@ public class ComputerScreen extends Screen {
     @Override
     public void removed() {
         super.removed();
+        com.minephone.client.ClientEco.send("pc_close", new net.minecraft.nbt.CompoundTag());
         // Chrome se ferme avec l'ordinateur (plus de son une fois l'écran quitté).
         for (Win w : new ArrayList<>(wins)) if (w instanceof ChromeWin) w.closed();
     }

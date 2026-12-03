@@ -151,12 +151,26 @@ public final class ServerEco {
         return f.getList(player.toString(), Tag.TAG_COMPOUND);
     }
 
+    /**
+     * Compte bancaire utilisé : celui du propriétaire de la session MineMail ouverte sur l'appareil (le téléphone
+     * garde les comptes de son propriétaire, même entre d'autres mains), sinon celui du joueur.
+     */
+    static UUID bankUser(ServerPlayer p) {
+        CompoundTag a = ServerMail.session(PhoneData.get(p.server), p);
+        if (a != null && !a.getString("uuid").isEmpty()) {
+            try {
+                return UUID.fromString(a.getString("uuid"));
+            } catch (IllegalArgumentException ignored) {}
+        }
+        return p.getUUID();
+    }
+
     public static void sync(ServerPlayer p) {
         PhoneData d = PhoneData.get(p.server);
         CompoundTag r = new CompoundTag();
         r.putString("a", "eco");
         if (com.minephone.compat.EcoBridge.present()) com.minephone.compat.EcoBridge.ensure(p.getUUID(), null); // nom RP géré par Économie
-        r.put("bank", view(d, p.getUUID()));
+        r.put("bank", view(d, bankUser(p)));
         r.put("vfines", com.minephone.compat.FinesBridge.list(p.server, p.getUUID()));
         r.putBoolean("eco", com.minephone.compat.EcoBridge.present());
         r.putBoolean("admin", p.hasPermissions(2));
@@ -164,7 +178,7 @@ public final class ServerEco {
         ServerMail.fillSession(r, d, p);
         r.put("id", identity(d, p.getUUID()).copy());
         r.put("fines", fines(d, p.getUUID()).copy());
-        r.putString("player", com.minephone.compat.Names.of(p));
+        r.putString("player", name(p.server, bankUser(p)));
         Net.toPlayer(p, r);
     }
 
@@ -193,22 +207,22 @@ public final class ServerEco {
             case "eco_transfer" -> {
                 long amt = t.getLong("amt");
                 String to = byIban(d, t.getString("iban"));
-                CompoundTag mine = account(d, p.getUUID());
+                CompoundTag mine = account(d, bankUser(p));
                 if (amt <= 0 || amt > 100_000_000_00L) {
                     toast(p, "Montant invalide");
                 } else if (to == null) {
                     toast(p, "IBAN inconnu");
-                } else if (to.equals(p.getUUID().toString())) {
+                } else if (to.equals(bankUser(p).toString())) {
                     toast(p, "Impossible de virer sur ton propre compte");
-                } else if (balance(d, p.getUUID()) < amt) {
+                } else if (balance(d, bankUser(p)) < amt) {
                     toast(p, "Solde insuffisant");
                 } else {
                     String label = t.getString("label").trim();
                     if (label.length() > 40) label = label.substring(0, 40);
                     UUID dest = UUID.fromString(to);
                     String destName = name(s, dest);
-                    credit(d, p.getUUID(), -amt, "Virement à " + destName + (label.isEmpty() ? "" : " · " + label));
-                    credit(d, dest, amt, "Virement de " + com.minephone.compat.Names.of(p) + (label.isEmpty() ? "" : " · " + label));
+                    credit(d, bankUser(p), -amt, "Virement à " + destName + (label.isEmpty() ? "" : " · " + label));
+                    credit(d, dest, amt, "Virement de " + name(s, bankUser(p)) + (label.isEmpty() ? "" : " · " + label));
                     toast(p, "Virement effectué");
                     ServerPlayer o = s.getPlayerList().getPlayer(dest);
                     if (o != null) {

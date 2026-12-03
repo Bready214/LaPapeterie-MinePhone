@@ -81,8 +81,29 @@ public class MineChatsApp extends App {
         return bw;
     }
 
+    /** Avatar MineChats : photo de profil choisie, sinon initiales ; groupes : photo du groupe. */
+    private static void avatar(GuiGraphics g, String key, String name, int ax, int ay, int s) {
+        if (com.minephone.client.Groups.is(key) && com.minephone.client.Groups.drawPic(g, "snap", key, ax, ay, s)) return;
+        long pid = ClientPhone.snapPfp.getLong(key);
+        var ph = pid > 0 ? com.minephone.client.PhotoCache.get(pid) : null;
+        if (ph != null) {
+            int side = Math.min(ph.w(), ph.h());
+            g.blit(ph.tex(), ax, ay, s, s, (ph.w() - side) / 2f, (ph.h() - side) / 2f, side, side, ph.w(), ph.h());
+            Ui.cornerMask(g, ax, ay, s, s, s / 2, Ui.dark() ? 0xFF000000 : 0xFFFFFFFF);
+        } else MessagesApp.avatar(g, name, ax, ay, s);
+    }
+
+    private void setPfp(long pid) {
+        CompoundTag t = ClientPhone.action("snap_pfp");
+        t.putLong("pid", pid);
+        com.minephone.network.Net.toServer(t);
+        if (pid > 0) ClientPhone.snapPfp.putLong(ClientPhone.snapKey, pid);
+        else ClientPhone.snapPfp.remove(ClientPhone.snapKey);
+        page = "me";
+    }
+
     private void personRow(GuiGraphics g, int ry, String num) {
-        MessagesApp.avatar(g, ClientPhone.snapName(num), x + 8, ry + 2, 18);
+        avatar(g, num, ClientPhone.snapName(num), x + 8, ry + 2, 18);
         Ui.text(g, Ui.clip(font, ClientPhone.snapName(num), w - 110), x + 30, ry + 7, Ui.fg());
     }
 
@@ -337,9 +358,24 @@ public class MineChatsApp extends App {
             case "me" -> {
                 g.fill(x, y, x + w, y + h, Ui.dark() ? 0xFF000000 : 0xFFFFFFFF);
                 navBar(g, "Mon compte", "Retour", () -> page = "chats", null, null);
-                MessagesApp.avatar(g, ClientPhone.snapMe, x + w / 2 - 18, y + TOP + 24, 36);
+                avatar(g, ClientPhone.snapKey, ClientPhone.snapMe, x + w / 2 - 18, y + TOP + 24, 36);
+                os.hit(x + w / 2 - 18, y + TOP + 24, 36, 36, () -> {
+                    page = "pfp";
+                    scroll = 0;
+                });
                 Ui.centered(g, "@" + ClientPhone.snapMe, x + w / 2, y + TOP + 64, Ui.fg());
-                account.render(os, g, font, x, y + TOP + 80, w, 0xFF0EADFF, Ui.sub(), Ui.dark() ? 0xFF2C2C2E : 0xFFEFEFF4);
+                Ui.centered(g, "Modifier la photo", x + w / 2, y + TOP + 76, 0xFF0EADFF);
+                os.hit(x + 8, y + TOP + 74, w - 16, 12, () -> {
+                    page = "pfp";
+                    scroll = 0;
+                });
+                account.render(os, g, font, x, y + TOP + 92, w, 0xFF0EADFF, Ui.sub(), Ui.dark() ? 0xFF2C2C2E : 0xFFEFEFF4);
+            }
+            case "pfp" -> {
+                g.fill(x, y, x + w, y + h, Ui.dark() ? 0xFF000000 : 0xFFFFFFFF);
+                navBar(g, "Photo de profil", "Retour", () -> page = "me", ClientPhone.snapPfp.getLong(ClientPhone.snapKey) > 0 ? "Retirer" : null, () -> setPfp(0));
+                PhotosApp.grid(this, os, g, x, y + TOP + 22, w, h - TOP - 24, scroll, this::setPfp);
+                if (ClientPhone.gallery.length == 0) Ui.centered(g, "Galerie vide : prends une photo d'abord", x + w / 2, y + h / 2, Ui.sub());
             }
             case "ginfo" -> {
                 g.fill(x, y, x + w, y + h, Ui.dark() ? 0xFF000000 : 0xFFFFFFFF);
@@ -482,7 +518,7 @@ public class MineChatsApp extends App {
         g.fill(x, top - 1, x + w, top, Ui.sep());
         Ui.text(g, "‹", x + 6, y + TOP + 6, Ui.fg());
         os.hit(x, y + TOP, 18, 20, this::back);
-        MessagesApp.avatar(g, fname, x + 18, y + TOP + 3, 14);
+        avatar(g, chatWith, fname, x + 18, y + TOP + 3, 14);
         Ui.text(g, Ui.clip(font, fname, w - 80), x + 36, y + TOP + 6, Ui.fg());
         if (com.minephone.client.Groups.is(chatWith)) {
             Ui.scaled(g, "ⓘ", x + w - 14, y + TOP + 4, 1.3f, Ui.fg(), true);
@@ -547,7 +583,7 @@ public class MineChatsApp extends App {
                     if (fromMe) lastSent = sn;
                     if (toMe || fromMe) lastAny = sn;
                 }
-                MessagesApp.avatar(g, ClientPhone.snapName(f), x + 8, ry + 3, 22);
+                avatar(g, f, ClientPhone.snapName(f), x + 8, ry + 3, 22);
                 Ui.text(g, Ui.clip(font, ClientPhone.snapName(f), w - 90), x + 36, ry + 4, Ui.fg());
                 String status;
                 int col;
@@ -937,7 +973,7 @@ public class MineChatsApp extends App {
         String lastHead = "";
         int i = 0;
         for (CompoundTag m : mem) {
-            long day = Math.floorDiv(m.getLong("gt"), 24000);
+            long day = com.minephone.WorldCalendar.dayOf(m.getLong("gt"));
             long ago = today - day;
             String head = ago < 7 ? "Il y a " + ago + " jours" : com.minephone.WorldCalendar.ofTime(m.getLong("gt")).full();
             if (!head.equals(lastHead)) {

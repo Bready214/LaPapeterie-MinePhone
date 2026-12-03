@@ -35,12 +35,12 @@ public final class ServerMail {
         // Sans téléphone (ordinateur) : session du joueur
         CompoundTag s = sessions(PhoneData.get(p.server));
         String k = p.getUUID().toString();
-        return Devices.phone(p) == null && s.contains(k) ? s.getString(k) : null;
+        return !Devices.device(p) && s.contains(k) ? s.getString(k) : null;
     }
 
     private static void open(ServerPlayer p, String email) {
         PhoneData d = PhoneData.get(p.server);
-        if (Devices.phone(p) != null) {
+        if (Devices.device(p)) {
             CompoundTag all = phoneSess(d);
             CompoundTag m = Devices.of(all, p);
             m.putString("mail", email);
@@ -313,7 +313,7 @@ public final class ServerMail {
             }
             case "mail_logout" -> {
                 PhoneData dd = PhoneData.get(p.server);
-                if (Devices.phone(p) != null) Devices.of(phoneSess(dd), p).remove("mail");
+                if (Devices.device(p)) Devices.of(phoneSess(dd), p).remove("mail");
                 else sessions(dd).remove(p.getUUID().toString());
                 dd.setDirty();
                 ServerEco.sync(p);

@@ -91,6 +91,12 @@ public final class ServerPhone {
     }
 
     /** Le téléphone n'a pas encore de propriétaire : ce joueur le devient (nom RP affiché dans Réglages). */
+    /** Le joueur équipe le téléphone (main) : identifiant créé, et premier équipement = propriétaire. */
+    public static void equip(ServerPlayer p, ItemStack stack) {
+        phoneId(stack);
+        claim(p, stack.getTag());
+    }
+
     private static void claim(ServerPlayer p, CompoundTag pt) {
         if (pt.hasUUID("ownerId")) return;
         pt.putUUID("ownerId", p.getUUID());
@@ -229,12 +235,16 @@ public final class ServerPhone {
             ServerVideo.handle(p, t);
             return;
         }
+        if (a.equals("pc_close")) {
+            Devices.leavePc(p);
+            return;
+        }
         if (a.equals("pc_save")) {
             var pos = net.minecraft.core.BlockPos.of(t.getLong("pos"));
             if (p.distanceToSqr(pos.getCenter()) < 100 && p.level().getBlockEntity(pos) instanceof com.minephone.block.ComputerBlockEntity be) {
                 CompoundTag n = t.getCompound("set");
                 // Wi-Fi et photos reçues sont gérés par le serveur : on ne les écrase pas.
-                for (String k : new String[]{"wifi", "photos"}) {
+                for (String k : new String[]{"wifi", "photos", "owner", "ownerName"}) {
                     if (be.data.contains(k)) n.put(k, be.data.get(k).copy());
                     else n.remove(k);
                 }

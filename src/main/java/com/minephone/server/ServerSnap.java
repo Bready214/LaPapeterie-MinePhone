@@ -134,6 +134,7 @@ public final class ServerSnap {
         SnapStreaks.fill(p.server, d, key, r);
         r.put("mem", SnapStreaks.memories(p.server, d, key));
         fill(r, d, key);
+        r.put("pfp", d.gram.getCompound("snapPfp").copy());
         ServerPhone.send(p, "snap_sync", r);
         ServerGroups.sendList(p.server, "snap", key);
     }
@@ -148,6 +149,19 @@ public final class ServerSnap {
         MinecraftServer s = p.server;
         PhoneData d = PhoneData.get(s);
         switch (a) {
+            // Photo de profil : une photo de la galerie (0 = retirer).
+            case "snap_pfp" -> {
+                if (!d.gram.contains("snapPfp")) d.gram.put("snapPfp", new CompoundTag());
+                long pid = t.getLong("pid");
+                if (pid <= 0) d.gram.getCompound("snapPfp").remove(me);
+                else d.gram.getCompound("snapPfp").putLong(me, pid);
+                d.setDirty();
+                for (ServerPlayer o : s.getPlayerList().getPlayers()) {
+                    String k = ServerApps.session(o, "snap");
+                    if (k != null) syncSnap(o, k);
+                }
+                return true;
+            }
             case "snap_register" -> {
                 String u = t.getString("user").trim().toLowerCase();
                 if (!u.matches(USER_RULE)) {
