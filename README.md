@@ -217,6 +217,11 @@ Certaines fonctions et intégrations téléphoniques sont accessibles par les ap
 - Les messages, photos et autres données peuvent être visibles ou accessibles par les joueurs concernés; utilisez le mod en connaissance de cause sur un serveur partagé.
 - Le téléphone utilise MCEF côté client pour les contenus Chromium. La disponibilité des services externes et des pages web dépend de leur accès réseau et de leurs conditions d’utilisation.
 
+### 🖼️ Qualité des textures
+
+Les textures sont en **64x64 par défaut**. Les textures d'origine (16x16 / 32x32) sont conservées dans `src/main/resources/lapapeterie_quality/low/` pour une future option de qualité (low / medium / high).
+Pour repasser une texture ajoutée en 64x64 : `java tools/Upscale64.java .` (agrandissement Scale2x, l'original est sauvegardé automatiquement).
+
 ## 🛠️ Compiler depuis les sources
 
 Prérequis : **JDK 17**.
