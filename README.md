@@ -17,14 +17,15 @@
 ## Sommaire
 
 - [Fonctionnalités](#-fonctionnalités)
-- [Prérequis et installation](#-prérequis-et-installation)
-- [Démarrer avec le téléphone](#-démarrer-avec-le-téléphone)
+- [Installation](#-installation)
+- [Prise en main](#-prise-en-main)
 - [Ordinateur, box et imprimante](#-ordinateur-box-et-imprimante)
 - [Applications et intégrations](#-applications-et-intégrations)
-- [Commandes](#-commandes)
+- [Commandes et configuration](#-commandes-et-configuration)
 - [Données et sécurité](#-données-et-sécurité)
 - [Compiler depuis les sources](#-compiler-depuis-les-sources)
 - [La suite La Papeterie](#-la-suite-la-papeterie)
+- [Crédits et licence](#-crédits-et-licence)
 
 ## ✨ Fonctionnalités
 
@@ -122,7 +123,7 @@ Le catalogue et les fonctions disponibles dépendent des applications installée
 - 🔊 Enceinte : les auditeurs entendent exactement le même morceau. La musique s'arrête si le téléphone n'est plus sur le joueur.
 - Calendrier installé par défaut, messages de groupe qui restent lus, textes qui ne débordent plus.
 
-## 📦 Prérequis et installation
+## 📦 Installation
 
 | Composant | Requis ? | Détail |
 |---|---|---|
@@ -141,7 +142,7 @@ Le catalogue et les fonctions disponibles dépendent des applications installée
 4. Installez **MCEF sur les clients** : MinePhone le déclare comme dépendance client obligatoire.
 5. Installez les mods facultatifs de la suite si vous souhaitez utiliser leurs intégrations.
 
-## 🎮 Démarrer avec le téléphone
+## 🎮 Prise en main
 
 1. Récupérez un téléphone et une carte SIM dans le jeu (ou dans l’onglet créatif).
 2. Activez la carte SIM en la plaçant dans votre inventaire; consultez son infobulle pour ses informations de déverrouillage.
@@ -171,7 +172,9 @@ Certaines fonctions nécessitent un autre mod de la suite :
 
 Ces mods ne sont **pas** requis pour installer ou utiliser le téléphone et les applications de base.
 
-## 💬 Commandes
+## 💬 Commandes et configuration
+
+### Commandes
 
 | Commande | Permission | Effet |
 |---|---:|---|
@@ -191,6 +194,10 @@ Les adresses GPS partagées se gèrent dans l'appli PC **Gestion GPS**, et les z
 Certaines fonctions et intégrations téléphoniques sont accessibles par les applications plutôt que par une commande.
 
 **Révocation d'identité** (Info.gouv ou commande) : tout ce qui concerne la personne est supprimé : boîtes mail, comptes MineChats/MineGram et tout leur contenu (publications, messages, j'aime, commentaires, stories, scores), compte bancaire, entreprises dont elle est propriétaire (et leur compte), rôle pro. Avec PersoManager, son personnage est effacé : elle en recrée un (à sa prochaine connexion si elle est absente).
+
+### Configuration
+
+`config/minephone-calendrier.json` : calendrier du monde (date, noms des jours et des mois), rechargé avec `/minephone date reload`.
 
 ## 💾 Données et sécurité
 
@@ -213,7 +220,7 @@ Prérequis : **JDK 17**.
 
 Le JAR est généré dans `build/libs/`. Certaines dépendances d’intégration utilisées uniquement pour le développement peuvent devoir être fournies dans `libs/`; elles ne sont pas nécessaires à l’installation de base du mod.
 
-## 🧩 Mods de la suite « La Papeterie »
+## 🧩 La suite La Papeterie
 
 La Papeterie est une suite de mods développée par **Bready**, en collaboration avec **Yahiito**. Les projets restent indépendants : leurs dépendances sont indiquées dans chaque dépôt.
 
@@ -235,6 +242,8 @@ La Papeterie est une suite de mods développée par **Bready**, en collaboration
 | [La Papeterie - Véhicules](https://github.com/Yahiito/LaPapeterie-Vehicules) | Yahiito | Addon Immersive Vehicles : stations-service, radars, avis de contravention, cartes grises. |
 | [La Papeterie - WorldGuard](https://github.com/Yahiito/LaPapeterie-WorldGuard) | Yahiito | Régions protégées avec flags, membres et règles pour chaque mod installé. |
 
-## 📄 Licence
+## 📄 Crédits et licence
+
+Mod développé par **Bready** pour la suite La Papeterie.
 
 Tous droits réservés.
