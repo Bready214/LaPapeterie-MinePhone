@@ -65,6 +65,7 @@ public final class ServerGram {
             case "like" -> who + " a aimé ta publication";
             case "comment" -> who + " a commenté : " + text;
             case "comlike" -> who + " a aimé ton commentaire : " + text;
+            case "reply" -> who + " a répondu à ton commentaire : " + text;
             case "tag" -> who + " t'a identifié(e) : " + text;
             default -> who + " s'est abonné(e) à toi";
         };
@@ -301,10 +302,26 @@ public final class ServerGram {
                 c.putString("name", display(d, me, p));
                 c.putString("tx", tx);
                 c.putLong("ts", System.currentTimeMillis());
+                // Réponse à un commentaire : {rts, rf} désignent le commentaire principal.
+                String parentAuthor = null;
+                if (t.getLong("rts") > 0) {
+                    for (Tag x : com) {
+                        CompoundTag pc = (CompoundTag) x;
+                        if (pc.getLong("ts") == t.getLong("rts") && pc.getString("f").equals(t.getString("rf"))) {
+                            // Réponse à une réponse : rattachée au même commentaire principal.
+                            c.putLong("rts", pc.contains("rts") ? pc.getLong("rts") : pc.getLong("ts"));
+                            c.putString("rf", pc.contains("rts") ? pc.getString("rf") : pc.getString("f"));
+                            parentAuthor = pc.getString("f");
+                            break;
+                        }
+                    }
+                }
                 com.add(c);
                 while (com.size() > 100) com.remove(0);
                 post.put("com", com);
                 activity(p, d, me, post.getString("f"), "comment", tx, post.getLong("id"));
+                if (parentAuthor != null && !parentAuthor.equals(post.getString("f")))
+                    activity(p, d, me, parentAuthor, "reply", tx, post.getLong("id"));
                 tags(p, d, me, tx, post.getLong("id"), "un commentaire");
                 broadcast(p, post, false);
             }

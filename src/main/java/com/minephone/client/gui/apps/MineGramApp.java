@@ -399,9 +399,18 @@ public class MineGramApp extends App {
         CompoundTag t = ClientPhone.action("gram_comment");
         t.putLong("post", postId);
         t.putString("tx", comment.value);
+        if (replyTs > 0) {
+            t.putLong("rts", replyTs);
+            t.putString("rf", replyF);
+        }
         Net.toServer(t);
         comment.value = "";
+        replyTs = 0;
     }
+
+    /** Commentaire auquel on répond (0 = nouveau commentaire). */
+    private long replyTs;
+    private String replyF = "", replyName = "";
 
     /** Publication d'un compte virtuel (PNJ) : fond degrade + grande icone d'objet. */
     private static void itemCard(GuiGraphics g, CompoundTag p, int cx, int cy, int cw, int ch) {
@@ -853,14 +862,25 @@ public class MineGramApp extends App {
         os.pushClip(g, x, top, x + w, bot);
         int py = top + 4 - scroll;
         String cap = p.getString("cap");
-        if (!cap.isEmpty()) py = comment(g, p.getString("f"), p.getString("name"), cap, p.getLong("ts"), py, null, 0);
+        if (!cap.isEmpty()) py = comment(g, p.getString("f"), p.getString("name"), cap, p.getLong("ts"), py, null, 0, 0);
         g.fill(x, py, x + w, py + 1, Ui.sep());
         py += 4;
         var list = p.getList("com", Tag.TAG_COMPOUND);
         boolean star = p.getBoolean("star");
-        for (int i = 0; i < list.size(); i++) {
-            CompoundTag c = list.getCompound(i);
-            py = comment(g, c.getString("f"), c.getString("name"), c.getString("tx"), c.getLong("ts"), py, star ? null : c, p.getLong("id"));
+        // Commentaires principaux, chacun suivi de ses réponses (en retrait).
+        List<CompoundTag> all = new ArrayList<>();
+        for (int i = 0; i < list.size(); i++) all.add(list.getCompound(i));
+        java.util.Set<String> roots = new java.util.HashSet<>();
+        for (CompoundTag c : all) if (!c.contains("rts")) roots.add(c.getLong("ts") + "|" + c.getString("f"));
+        for (CompoundTag c : all) {
+            // Réponse dont le commentaire principal existe encore : affichée sous lui.
+            if (c.contains("rts") && roots.contains(c.getLong("rts") + "|" + c.getString("rf"))) continue;
+            py = comment(g, c.getString("f"), c.getString("name"), c.getString("tx"), c.getLong("ts"), py, star ? null : c, p.getLong("id"), 0);
+            if (c.contains("rts")) continue;
+            String key = c.getLong("ts") + "|" + c.getString("f");
+            for (CompoundTag r : all)
+                if (r.contains("rts") && (r.getLong("rts") + "|" + r.getString("rf")).equals(key))
+                    py = comment(g, r.getString("f"), r.getString("name"), r.getString("tx"), r.getLong("ts"), py, star ? null : r, p.getLong("id"), 22);
         }
         if (list.isEmpty()) Ui.centered(g, "Aucun commentaire. Lance la discussion !", x + w / 2, py + 10, Ui.sub());
         int content = py + scroll - top;
@@ -868,45 +888,74 @@ public class MineGramApp extends App {
         scroll = Math.max(0, Math.min(scroll, content - (bot - top)));
         g.fill(x, bot, x + w, y + h, Ui.dark() ? 0xFF000000 : 0xFFFFFFFF);
         g.fill(x, bot, x + w, bot + 1, Ui.sep());
+        if (replyTs > 0) {
+            // Bandeau « Réponse à @… » au-dessus de la saisie
+            g.fill(x, bot - 13, x + w, bot, Ui.dark() ? 0xFF1C1C1E : 0xFFF2F2F2);
+            Ui.scaled(g, "Réponse à " + replyName, x + 8, bot - 9, 0.75f, Ui.sub(), false);
+            Ui.text(g, "✕", x + w - 12, bot - 11, Ui.sub());
+            os.hit(x + w - 18, bot - 13, 18, 13, () -> {
+                replyTs = 0;
+                comment.value = "";
+            });
+        }
         comment.render(os, g, x + 6, bot + 4, w - 46, 16, Ui.dark() ? 0xFF262626 : 0xFFEFEFEF);
         Ui.text(g, "Publier", x + w - 38, bot + 8, comment.value.isBlank() ? 0xFF7FC8F8 : 0xFF0095F6);
         os.hit(x + w - 40, bot + 4, 38, 16, this::sendComment);
     }
 
-    /** Commentaire ; {@code c} non nul = commentaire d'un joueur, avec son cœur « J'aime ». */
-    private int comment(GuiGraphics g, String num, String fallback, String text, long ts, int py, CompoundTag c, long post) {
+    /**
+     * Commentaire : nom d'utilisateur, puis le message en dessous, puis « il y a… · J'aime · Répondre ».
+     * {@code c} non nul = commentaire d'un joueur (cœur et réponse possibles) ; {@code indent} = réponse en retrait.
+     */
+    private int comment(GuiGraphics g, String num, String fallback, String text, long ts, int py, CompoundTag c, long post, int indent) {
         String n = num.isEmpty() ? fallback : name(num);
         if (n.isEmpty()) n = fallback;
         // Commentaire d'une star : on retrouve son compte par son nom.
         String who = num;
         if (num.isEmpty()) for (var st : GramStars.STARS) if (st.name().equals(fallback)) who = st.num();
-        avatar(g, who, n, x + 6, py, 14);
+        int ax = x + 6 + indent, tx = ax + (indent > 0 ? 16 : 20), tw = x + w - tx - (c == null ? 6 : 20);
+        avatar(g, who, n, ax, py, indent > 0 ? 12 : 14);
         if (!who.equals(num)) num = who;
-        List<String> lines = Ui.wrap(font, "§l" + n + "§r " + mentions(text, ""), w - (c == null ? 32 : 48));
-        int ly = py;
-        for (String l : lines) {
-            g.drawString(font, l, x + 24, ly + 2, Ui.fg(), false);
+        g.drawString(font, "§l" + Ui.clip(font, n, tw), tx, py + 1, Ui.fg(), false);
+        int ly = py + 11;
+        for (String l : Ui.wrap(font, mentions(text, ""), tw)) {
+            g.drawString(font, l, tx, ly, Ui.fg(), false);
             ly += 10;
         }
-        String info = ago(ts);
+        int infoX = tx;
+        g.drawString(font, ago(ts), infoX, ly + 1, Ui.sub(), false);
+        infoX += font.width(ago(ts)) + 8;
         if (c != null) {
             var likes = c.getList("likes", Tag.TAG_STRING);
             boolean mine = false;
             for (Tag t : likes) if (t.getAsString().equals(ClientPhone.gramKey)) mine = true;
-            if (!likes.isEmpty()) info += "   " + likes.size() + " J'aime";
-            Ui.scaled(g, mine ? "❤" : "♡", x + w - 12, py + 3, 0.9f, mine ? PINK : Ui.sub(), true);
+            if (!likes.isEmpty()) {
+                String lk = likes.size() + " J'aime";
+                g.drawString(font, lk, infoX, ly + 1, Ui.sub(), false);
+                infoX += font.width(lk) + 8;
+            }
+            Ui.scaled(g, mine ? "❤" : "♡", x + w - 12, py + 6, 0.9f, mine ? PINK : Ui.sub(), true);
             String f = c.getString("f");
-            os.hit(x + w - 20, py, 18, 14, () -> {
+            os.hit(x + w - 20, py + 2, 18, 14, () -> {
                 CompoundTag t = ClientPhone.action("gram_com_like");
                 t.putLong("post", post);
                 t.putLong("ts", ts);
                 t.putString("f", f);
                 Net.toServer(t);
             });
+            // Répondre : la saisie se remplit avec @pseudo
+            g.drawString(font, "Répondre", infoX, ly + 1, Ui.sub(), false);
+            String handle = n;
+            os.hit(infoX - 2, ly - 1, font.width("Répondre") + 4, 11, () -> {
+                replyTs = ts;
+                replyF = f;
+                replyName = "@" + handle;
+                comment.value = "@" + handle + " ";
+                os.focused = comment;
+            });
         }
-        g.drawString(font, info, x + 24, ly + 2, Ui.sub(), false);
         String target = num;
-        if (!target.isEmpty()) os.hit(x, py, 22, 16, () -> openProfile(target));
+        if (!target.isEmpty()) os.hit(ax, py, tx - ax + font.width(n), 10, () -> openProfile(target));
         return ly + 16;
     }
 
@@ -1047,6 +1096,7 @@ public class MineGramApp extends App {
                 case "like" -> "a aimé ta publication.";
                 case "comment" -> "a commenté : " + a.getString("tx");
                 case "comlike" -> "a aimé ton commentaire : " + a.getString("tx");
+                case "reply" -> "a répondu à ton commentaire : " + a.getString("tx");
                 case "tag" -> "t'a identifié(e) " + a.getString("tx");
                 default -> "a commencé à te suivre.";
             };
