@@ -19,8 +19,27 @@ import java.util.*;
  */
 public final class ServerMail {
     public static final String DOMAIN = "minemail.fr";
-    /** Session ouverte par joueur (adresse e-mail), jusqu'à la déconnexion. */
-    private static final Map<UUID, String> SESSIONS = new HashMap<>();
+    /**
+     * Session MineMail / MineConnect par joueur (UUID → adresse), enregistrée avec le monde : on reste connecté
+     * (mail, ANTS, Info.gouv, CréditCraft…) après une déconnexion du jeu, jusqu'à « Se déconnecter ».
+     */
+    private static CompoundTag sessions(PhoneData d) {
+        if (!d.gram.contains("mailSess")) d.gram.put("mailSess", new CompoundTag());
+        return d.gram.getCompound("mailSess");
+    }
+
+    /** Adresse de la session du joueur, ou null. */
+    static String email(ServerPlayer p) {
+        CompoundTag s = sessions(PhoneData.get(p.server));
+        String k = p.getUUID().toString();
+        return s.contains(k) ? s.getString(k) : null;
+    }
+
+    private static void open(ServerPlayer p, String email) {
+        PhoneData d = PhoneData.get(p.server);
+        sessions(d).putString(p.getUUID().toString(), email);
+        d.setDirty();
+    }
 
     private ServerMail() {}
 
@@ -45,9 +64,8 @@ public final class ServerMail {
         return ServerPhone.hash(new UUID(email.hashCode(), 42), pass);
     }
 
-    public static void playerLeft(UUID id) {
-        SESSIONS.remove(id);
-    }
+    /** La session reste ouverte quand le joueur quitte le jeu. */
+    public static void playerLeft(UUID id) {}
 
     /** Rôle pro autorisé pour ce joueur (par un opérateur) : "agent", "banquier" ou "". */
     public static String allowedRole(PhoneData d, ServerPlayer p) {
@@ -63,7 +81,7 @@ public final class ServerMail {
     }
 
     public static CompoundTag session(PhoneData d, ServerPlayer p) {
-        String e = SESSIONS.get(p.getUUID());
+        String e = email(p);
         if (e == null) return null;
         CompoundTag a = sub(d, "acc").getCompound(e);
         return a.isEmpty() ? null : a;
@@ -98,7 +116,7 @@ public final class ServerMail {
                 n.putString("from", from);
                 n.putString("subj", m.getString("subj"));
                 Net.toPlayer(o, n);
-                if (to.equals(SESSIONS.get(o.getUUID()))) ServerEco.sync(o);
+                if (to.equals(email(o))) ServerEco.sync(o);
             }
         }
     }
@@ -123,13 +141,15 @@ public final class ServerMail {
     }
 
     /** Une adresse a été renommée : les sessions ouvertes suivent. */
-    static void renameSessions(String old, String neu) {
-        SESSIONS.replaceAll((k, v) -> v.equals(old) ? neu : v);
+    static void renameSessions(PhoneData d, String old, String neu) {
+        CompoundTag s = sessions(d);
+        for (String k : s.getAllKeys()) if (s.getString(k).equals(old)) s.putString(k, neu);
     }
 
     /** Ferme les sessions ouvertes sur ces adresses. */
-    static void dropSessions(java.util.Set<String> emails) {
-        SESSIONS.values().removeIf(emails::contains);
+    static void dropSessions(PhoneData d, java.util.Set<String> emails) {
+        CompoundTag s = sessions(d);
+        for (String k : new java.util.ArrayList<>(s.getAllKeys())) if (emails.contains(s.getString(k))) s.remove(k);
     }
 
     /** Crée la boîte particulière prénom.nom@minemail.fr (numéro ajouté si déjà prise) et ouvre la session. */
@@ -146,7 +166,7 @@ public final class ServerMail {
         acc.putString("role", "");
         sub(d, "acc").put(email, acc);
         d.setDirty();
-        SESSIONS.put(p.getUUID(), email);
+        open(p, email);
         deliver(p.server, "bienvenue@" + DOMAIN, email, "Bienvenue " + first + " !",
                 "Ta boîte " + email + " a été créée avec ton personnage.\n\nElle te sert aussi à te connecter à l'ANTS, à Info.gouv "
                         + "et à CréditCraft. Ta carte d'identité est enregistrée et la carte physique est dans ton inventaire.");
@@ -181,7 +201,7 @@ public final class ServerMail {
         CompoundTag a = session(d, p);
         r.putString("allowed", allowedRole(d, p).isEmpty() && p.hasPermissions(2) ? "op" : allowedRole(d, p));
         if (a == null) return;
-        String email = SESSIONS.get(p.getUUID());
+        String email = email(p);
         r.putString("email", email);
         r.putString("role", a.getString("role"));
         ListTag b = box(d, email).copy();
@@ -244,7 +264,7 @@ public final class ServerMail {
                 sub(d, "acc").put(email, acc);
                 if (role.equals("agent")) FinesBridge.setPolice(s, p.getUUID(), true);
                 d.setDirty();
-                SESSIONS.put(p.getUUID(), email);
+                open(p, email);
                 deliver(s, "bienvenue@" + DOMAIN, email, "Bienvenue sur MineMail !",
                         "Bonjour " + com.minephone.compat.Names.of(p) + ",\n\nTon adresse " + email + " est prête. "
                                 + "Elle te sert aussi d'identifiant MineConnect pour les sites ANTS, Info.gouv et CréditCraft."
@@ -260,16 +280,17 @@ public final class ServerMail {
                     msg(p, "Adresse ou mot de passe incorrect");
                     return;
                 }
-                SESSIONS.put(p.getUUID(), email);
+                open(p, email);
                 msg(p, "Connecté : " + email);
                 ServerEco.sync(p);
             }
             case "mail_logout" -> {
-                SESSIONS.remove(p.getUUID());
+                sessions(PhoneData.get(p.server)).remove(p.getUUID().toString());
+                PhoneData.get(p.server).setDirty();
                 ServerEco.sync(p);
             }
             case "mail_send" -> {
-                String from = SESSIONS.get(p.getUUID());
+                String from = email(p);
                 if (from == null) return;
                 String to = t.getString("to").trim().toLowerCase();
                 if (!to.contains("@")) to = to + "@" + DOMAIN;
@@ -282,7 +303,7 @@ public final class ServerMail {
                 ServerEco.sync(p);
             }
             case "mail_read", "mail_del" -> {
-                String email = SESSIONS.get(p.getUUID());
+                String email = email(p);
                 if (email == null) return;
                 long id = t.getLong("id");
                 ListTag b = box(d, email);

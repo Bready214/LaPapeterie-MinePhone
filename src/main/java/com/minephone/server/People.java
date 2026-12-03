@@ -115,8 +115,8 @@ public final class People {
         d.stories = (ListTag) rewrite(d.stories, old, neu);
         d.scores = (CompoundTag) rewrite(d.scores, old, neu);
         d.calls = (ListTag) rewrite(d.calls, old, neu);
-        ServerMail.renameSessions(old, neu);
-        ServerApps.renameSessions(old, neu);
+        ServerMail.renameSessions(d, old, neu);
+        ServerApps.renameSessions(d, old, neu);
         d.setDirty();
     }
 
@@ -246,8 +246,8 @@ public final class People {
         purge(d.stories, keys);
         purge(d.scores, keys);
         purge(d.calls, keys);
-        ServerMail.dropSessions(keys);
-        ServerApps.dropSessions(keys);
+        ServerMail.dropSessions(d, keys);
+        ServerApps.dropSessions(d, keys);
         if (EcoBridge.present()) EcoBridge.close(player);
         ServerMail.sub(d, "pro").remove(player.toString());
         com.minephone.compat.FinesBridge.setPolice(s, player, false);

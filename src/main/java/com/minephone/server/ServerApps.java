@@ -9,11 +9,25 @@ import java.util.*;
 /**
  * Comptes MineGram et MineChats : identifiant (nom d'utilisateur) + adresse MineMail + mot de passe.
  * Indépendants de la SIM : la clé du compte est l'adresse e-mail. On se connecte depuis le téléphone
- * (Wi-Fi ou 5G) ou depuis le PC ; la session dure jusqu'à la déconnexion du joueur.
+ * (Wi-Fi ou 5G) ou depuis le PC ; la session est enregistrée avec le monde : on reste connecté après avoir quitté le jeu, jusqu'à « Se déconnecter ».
  */
 public final class ServerApps {
-    /** joueur → { "gram" → clé du compte, "snap" → clé du compte } */
-    private static final Map<UUID, Map<String, String>> SESSIONS = new HashMap<>();
+    /**
+     * Sessions enregistrées avec le monde : joueur (UUID) → { "gram" → clé du compte, "snap" → clé du compte }.
+     * On reste connecté après une déconnexion du jeu ou un redémarrage du serveur, jusqu'à « Se déconnecter ».
+     */
+    private static CompoundTag sessions(PhoneData d) {
+        if (!d.gram.contains("appSess")) d.gram.put("appSess", new CompoundTag());
+        return d.gram.getCompound("appSess");
+    }
+
+    private static void open(ServerPlayer p, PhoneData d, String app, String email) {
+        CompoundTag all = sessions(d);
+        CompoundTag m = all.getCompound(p.getUUID().toString());
+        m.putString(app, email);
+        all.put(p.getUUID().toString(), m);
+        d.setDirty();
+    }
 
     private ServerApps() {}
 
@@ -29,22 +43,27 @@ public final class ServerApps {
     }
 
     public static String session(ServerPlayer p, String app) {
-        Map<String, String> m = SESSIONS.get(p.getUUID());
-        return m == null ? null : m.get(app);
+        CompoundTag m = sessions(PhoneData.get(p.server)).getCompound(p.getUUID().toString());
+        return m.contains(app) ? m.getString(app) : null;
     }
 
-    public static void playerLeft(UUID id) {
-        SESSIONS.remove(id);
-    }
+    /** La session reste ouverte quand le joueur quitte le jeu. */
+    public static void playerLeft(UUID id) {}
 
     /** Une adresse a été renommée : les sessions ouvertes suivent. */
-    static void renameSessions(String old, String neu) {
-        for (Map<String, String> m : SESSIONS.values()) m.replaceAll((k, v) -> v.equals(old) ? neu : v);
+    static void renameSessions(PhoneData d, String old, String neu) {
+        for (String u : sessions(d).getAllKeys()) {
+            CompoundTag m = sessions(d).getCompound(u);
+            for (String app : m.getAllKeys()) if (m.getString(app).equals(old)) m.putString(app, neu);
+        }
     }
 
     /** Ferme les sessions ouvertes sur ces comptes. */
-    static void dropSessions(Set<String> keys) {
-        for (Map<String, String> m : SESSIONS.values()) m.values().removeIf(keys::contains);
+    static void dropSessions(PhoneData d, Set<String> keys) {
+        for (String u : sessions(d).getAllKeys()) {
+            CompoundTag m = sessions(d).getCompound(u);
+            for (String app : new ArrayList<>(m.getAllKeys())) if (keys.contains(m.getString(app))) m.remove(app);
+        }
     }
 
     private static String appId(String app) {
@@ -136,8 +155,7 @@ public final class ServerApps {
     public static List<ServerPlayer> online(MinecraftServer s, String key) {
         List<ServerPlayer> out = new ArrayList<>();
         for (ServerPlayer o : s.getPlayerList().getPlayers()) {
-            Map<String, String> m = SESSIONS.get(o.getUUID());
-            if (m != null && m.containsValue(key)) out.add(o);
+            if (key.equals(session(o, "gram")) || key.equals(session(o, "snap"))) out.add(o);
         }
         return out;
     }
@@ -176,7 +194,7 @@ public final class ServerApps {
                     reply(p, app, null);
                     return true;
                 }
-                SESSIONS.computeIfAbsent(p.getUUID(), k -> new HashMap<>()).put(app, email);
+                open(p, d, app, email);
                 ServerMail.msg(p, app.equals("gram") ? "minegram" : "minechats", (app.equals("gram") ? "MineGram" : "MineChats") + " : connecté en tant que @" + users(d, app).getString(email));
                 reply(p, app, email);
                 return true;
@@ -195,8 +213,8 @@ public final class ServerApps {
             }
             case "app_logout" -> {
                 String app = t.getString("app");
-                Map<String, String> m = SESSIONS.get(p.getUUID());
-                if (m != null) m.remove(app);
+                sessions(d).getCompound(p.getUUID().toString()).remove(app);
+                d.setDirty();
                 reply(p, app, null);
                 return true;
             }
@@ -273,7 +291,7 @@ public final class ServerApps {
             d.gram.getCompound("names").putString(email, user);
         }
         d.setDirty();
-        SESSIONS.computeIfAbsent(p.getUUID(), k -> new HashMap<>()).put(app, email);
+        open(p, d, app, email);
         ServerMail.deliver(p.server, "bienvenue@" + (app.equals("gram") ? "minegram.com" : "minechats.com"), email,
                 "Bienvenue sur " + (app.equals("gram") ? "MineGram" : "MineChats") + " !",
                 "Ton compte @" + user + " est prêt. Connecte-toi avec cette adresse et ton mot de passe, sur le téléphone ou l'ordinateur.");
