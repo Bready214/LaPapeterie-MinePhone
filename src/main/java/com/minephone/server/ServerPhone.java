@@ -587,6 +587,7 @@ public final class ServerPhone {
                     s.putString("cap", cap);
                     s.putInt("s", secs);
                     s.putLong("ts", System.currentTimeMillis());
+                    s.putLong("gt", p.level().getDayTime()); // heure Minecraft
                     data.snaps.add(s);
                     data.addScore(me, to);
                     CompoundTag r = new CompoundTag();
@@ -602,6 +603,7 @@ public final class ServerPhone {
                     st.putLong("p", pid);
                     st.putString("cap", cap);
                     st.putLong("ts", System.currentTimeMillis());
+                    st.putLong("gt", p.level().getDayTime()); // heure Minecraft
                     st.putBoolean("pub", t.getBoolean("pub"));
                     data.stories.add(st);
                     ServerSnap.broadcastStory(server, data, st);
@@ -622,6 +624,7 @@ public final class ServerPhone {
                 s.putString("ty", "text");
                 s.putString("tx", tx);
                 s.putLong("ts", System.currentTimeMillis());
+                s.putLong("gt", p.level().getDayTime()); // heure Minecraft
                 data.snaps.add(s);
                 data.setDirty();
                 CompoundTag r = new CompoundTag();

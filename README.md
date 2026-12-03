@@ -31,7 +31,7 @@
 ### 📞 Téléphone et communications
 - Téléphones avec **carte SIM**, numéro, code PIN et code PUK.
 - Contacts, appels vocaux, SMS, historique et notifications. **Photo de contact** : sur la fiche d'un contact, touche son avatar pour choisir une image de la galerie (visible dans Contacts, Messages et pendant les appels).
-- Photos, galerie, envoi de photos, snaps et stories MineChats/MineGram.
+- Photos, galerie, envoi de photos, snaps et stories MineChats/MineGram. Dans MineChats, l'heure affichée est l'**heure Minecraft** (« 14:05 », ou « Jour 12 · 14:05 » les jours d'avant).
 - **Groupes de discussion** dans iMessage, MineChats et MineGram (« 👥 Nouveau groupe » : nom + membres). Bouton **ⓘ** dans la conversation : renommer le groupe, ajouter des membres (tout membre), retirer un membre (le créateur), quitter.
 - Connexion MineChats / MineGram par **nom d'utilisateur + mot de passe** (l'adresse mail ne sert qu'à l'inscription).
 - **Mot de passe oublié** (MineChats, MineGram, aussi sur le PC) : un mot de passe provisoire arrive par mail sur l'adresse MineMail du compte.

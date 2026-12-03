@@ -520,7 +520,7 @@ public class MineChatsApp extends App {
                     status = "Touche pour discuter";
                     col = Ui.sub();
                 }
-                String when = lastAny == null ? "" : " · " + Ui.day(lastAny.getLong("ts"));
+                String when = lastAny == null ? "" : " · " + Ui.gameStamp(lastAny);
                 g.drawString(font, Ui.clip(font, status + when, w - 80), x + 36, ry + 15, col, false);
                 int sc = ClientPhone.scores.getInt(f);
                 if (sc > 0) {
@@ -676,7 +676,7 @@ public class MineChatsApp extends App {
         float left = 1 - Math.min(1, (System.currentTimeMillis() - shownAt) / (float) life);
         String who = current.getString("f").equals(ClientPhone.snapKey) ? "Moi" : ClientPhone.snapName(current.getString("f"));
         g.drawString(font, Ui.clip(font, who, w - 50), x + 8, y + TOP + 4, 0xFFFFFFFF, true);
-        g.drawString(font, Ui.day(current.getLong("ts")), x + 8, y + TOP + 14, 0xFFCCCCCC, true);
+        g.drawString(font, Ui.gameStamp(current), x + 8, y + TOP + 14, 0xFFCCCCCC, true);
         // compte à rebours
         int cx = x + w - 16, cy = y + TOP + 10;
         Ui.circle(g, cx, cy, 7, 0x80FFFFFF);

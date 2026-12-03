@@ -179,6 +179,22 @@ public final class Ui {
         return String.format("%02d:%02d", dt / 1000, dt % 1000 * 60 / 1000);
     }
 
+    /**
+     * Heure Minecraft d'un message : « 14:05 » le jour même, sinon « Jour 12 · 14:05 ». Utilise l'heure du monde
+     * enregistrée à l'envoi ({@code gt}) ; pour un ancien message sans elle, estimée depuis l'heure réelle.
+     */
+    public static String gameStamp(net.minecraft.nbt.CompoundTag m) {
+        var l = Minecraft.getInstance().level;
+        if (l == null) return day(m.getLong("ts"));
+        long now = l.getDayTime();
+        long gt = m.contains("gt") ? m.getLong("gt") : now - Math.max(0, System.currentTimeMillis() - m.getLong("ts")) / 50;
+        if (gt < 0) gt = 0;
+        long dt = (gt + 6000) % 24000;
+        String hm = String.format("%02d:%02d", dt / 1000, dt % 1000 * 60 / 1000);
+        long dayOf = gt / 24000, today = now / 24000; // même « Jour N » que l'écran du téléphone
+        return dayOf == today ? hm : "Jour " + (gt / 24000 + 1) + " · " + hm;
+    }
+
     public static String day(long ts) {
         var f = new java.text.SimpleDateFormat("d MMM", java.util.Locale.FRENCH);
         long now = System.currentTimeMillis();
