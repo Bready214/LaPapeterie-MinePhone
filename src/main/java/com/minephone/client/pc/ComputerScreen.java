@@ -230,6 +230,56 @@ public class ComputerScreen extends Screen {
         hits.add(new Hit(x, y, w, h, r, owner));
     }
 
+    /** Échelle virtuelle quand l'interface de Minecraft est trop grande (tout reste accessible). */
+    private float k = 1;
+
+    @Override
+    protected void init() {
+        if (minecraft != null && !embedded) {
+            int rw = minecraft.getWindow().getGuiScaledWidth(), rh = minecraft.getWindow().getGuiScaledHeight();
+            k = 1; // la taille d'interface est adaptée par GuiFit (texte net)
+            if (k > 0.999f) k = 1;
+            width = Math.round(rw / k);
+            height = Math.round(rh / k);
+        }
+        super.init();
+    }
+
+    @Override
+    public void render(GuiGraphics base, int mx, int my, float pt) {
+        com.minephone.client.gui.FitGraphics g = com.minephone.client.gui.FitGraphics.of(base);
+        g.pose().pushPose();
+        if (k != 1) g.pose().scale(k, k, 1);
+        render0(g, (int) (mx / k), (int) (my / k), pt);
+        g.pose().popPose();
+        g.flush();
+    }
+
+    @Override
+    public boolean mouseClicked(double mx, double my, int b) {
+        return mouseClicked0(mx / k, my / k, b);
+    }
+
+    @Override
+    public boolean mouseDragged(double mx, double my, int b, double dx, double dy) {
+        return mouseDragged0(mx / k, my / k, b, dx / k, dy / k);
+    }
+
+    @Override
+    public boolean mouseReleased(double mx, double my, int b) {
+        return mouseReleased0(mx / k, my / k, b);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mx, double my, double d) {
+        return mouseScrolled0(mx / k, my / k, d);
+    }
+
+    @Override
+    public void mouseMoved(double mx, double my) {
+        mouseMoved0(mx / k, my / k);
+    }
+
     public void pushClip(GuiGraphics g, int x0, int y0, int x1, int y1) {
         int[] p = clips.isEmpty() ? null : clips.get(clips.size() - 1);
         if (p != null) {
@@ -241,8 +291,9 @@ public class ComputerScreen extends Screen {
         clips.add(new int[]{x0, y0, x1, y1});
         if (embedded) {
             int sx0 = (int) (ex + x0 * es), sy0 = (int) (ey + y0 * es), sx1 = (int) Math.ceil(ex + x1 * es), sy1 = (int) Math.ceil(ey + y1 * es);
-            g.enableScissor(sx0, sy0, Math.max(sx0, sx1), Math.max(sy0, sy1));
-        } else g.enableScissor(x0, y0, Math.max(x0, x1), Math.max(y0, y1));
+            float q = com.minephone.client.gui.PhoneScreen.SCALE;
+            g.enableScissor((int) (sx0 * q), (int) (sy0 * q), (int) Math.ceil(Math.max(sx0, sx1) * q), (int) Math.ceil(Math.max(sy0, sy1) * q));
+        } else g.enableScissor((int) (x0 * k), (int) (y0 * k), (int) Math.ceil(Math.max(x0, x1) * k), (int) Math.ceil(Math.max(y0, y1) * k));
     }
 
     public void popClip(GuiGraphics g) {
@@ -360,8 +411,7 @@ public class ComputerScreen extends Screen {
         }
     }
 
-    @Override
-    public void render(GuiGraphics g, int mx, int my, float pt) {
+    private void render0(GuiGraphics g, int mx, int my, float pt) {
         hits.clear();
         clips.clear();
         long boot = System.currentTimeMillis() - bootAt;
@@ -441,7 +491,9 @@ public class ComputerScreen extends Screen {
             hit(bx - 66, y, 22, Win.BAR, () -> w.minimized = true);
             clearDepth(g);
             pushClip(g, x, y + Win.BAR, x + ww, y + hh);
+            float[] ob = g instanceof com.minephone.client.gui.FitGraphics fg ? fg.bounds(x, x + ww) : null;
             w.render(g, x, y + Win.BAR, ww, hh - Win.BAR, mx, my);
+            if (ob != null) ((com.minephone.client.gui.FitGraphics) g).restore(ob);
             clearDepth(g);
             popClip(g);
         }
@@ -572,8 +624,7 @@ public class ComputerScreen extends Screen {
         return "desktop";
     }
 
-    @Override
-    public boolean mouseClicked(double mx, double my, int button) {
+    private boolean mouseClicked0(double mx, double my, int button) {
         Object target = ownerAt(mx, my);
         if (start && target != START && target != TASKBAR) start = false;
         if ("desktop".equals(target)) {
@@ -619,8 +670,7 @@ public class ComputerScreen extends Screen {
         return true;
     }
 
-    @Override
-    public boolean mouseDragged(double mx, double my, int b, double dx, double dy) {
+    private boolean mouseDragged0(double mx, double my, int b, double dx, double dy) {
         if (dragIcon >= 0) {
             if (Math.abs(mx - pressX) + Math.abs(my - pressY) > 4) dragMoved = true;
             return true;
@@ -635,8 +685,7 @@ public class ComputerScreen extends Screen {
         return false;
     }
 
-    @Override
-    public boolean mouseReleased(double mx, double my, int b) {
+    private boolean mouseReleased0(double mx, double my, int b) {
         if (dragIcon >= 0) {
             int i = dragIcon;
             dragIcon = -1;
@@ -666,8 +715,7 @@ public class ComputerScreen extends Screen {
         return true;
     }
 
-    @Override
-    public void mouseMoved(double mx, double my) {
+    private void mouseMoved0(double mx, double my) {
         Win t = top();
         if (t != null) t.move(mx, my);
     }
@@ -679,8 +727,7 @@ public class ComputerScreen extends Screen {
         return super.keyReleased(key, scan, mods);
     }
 
-    @Override
-    public boolean mouseScrolled(double mx, double my, double d) {
+    private boolean mouseScrolled0(double mx, double my, double d) {
         if (ownerAt(mx, my) instanceof Win w && !w.scrollAt(mx, my, d)) w.scroll(d);
         return true;
     }

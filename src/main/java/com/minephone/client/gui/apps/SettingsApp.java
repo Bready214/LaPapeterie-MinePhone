@@ -128,11 +128,14 @@ public class SettingsApp extends App {
             Ui.centered(g, glyph, x + 17, cy + 6, 0xFFFFFFFF);
             tx = x + 30;
         }
-        Ui.text(g, Ui.clip(font, label, w - 70), tx, cy + 6, Ui.fg());
+        int right = x + w - 12;
         if (value != null) {
-            String v = Ui.clip(font, value, w / 2 - 10) + (click != null ? " ›" : "");
-            g.drawString(font, v, x + w - 12 - font.width(v), cy + 6, Ui.sub(), false);
-        }
+            int lw = Math.min(font.width(label), (right - tx) * 3 / 5);
+            String v = Ui.cut(font, value, Math.max(8, right - tx - lw - 8 - (click != null ? font.width(" ›") : 0))) + (click != null ? " ›" : "");
+            g.drawString(font, v, right - font.width(v), cy + 6, Ui.sub(), false);
+            right -= font.width(v) + 6;
+        } else if (click == null) right = x + w - 42; // place de l'interrupteur
+        Ui.text(g, Ui.cut(font, label, right - tx), tx, cy + 6, Ui.fg());
         g.fill(tx, cy + 19, x + w - 6, cy + 20, Ui.sep());
         if (click != null) os.hit(x + 6, cy, w - 12, 20, click);
         cy += 20;

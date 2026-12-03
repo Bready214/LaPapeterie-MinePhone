@@ -67,13 +67,22 @@ public abstract class App {
         int ny = y + TOP;
         g.fill(x, ny, x + w, ny + 18, Ui.dark() ? 0xF0121212 : 0xF0F7F7F9);
         g.fill(x, ny + 18, x + w, ny + 19, Ui.sep());
-        Ui.centered(g, Ui.clip(font, title, w - 80), x + w / 2, ny + 5, Ui.fg());
+        int side = 0;
+        String back = null;
         if (backLabel != null) {
-            String s = "‹ " + Ui.clip(font, backLabel, 40);
-            Ui.text(g, s, x + 4, ny + 5, Ui.BLUE);
-            os.hit(x, ny, font.width(s) + 8, 18, onBack);
+            back = "‹ " + Ui.cut(font, backLabel, Math.max(10, w / 3 - 12));
+            side = font.width(back) + 8;
         }
-        if (action != null) {
+        String act = action == null ? null : Ui.cut(font, action, Math.max(10, w / 3 - 8));
+        if (act != null) side = Math.max(side, font.width(act) + 10);
+        int tw = w - 2 * side - 4;
+        if (tw >= 20 && title != null && !title.isEmpty()) Ui.fit(g, title, x + w / 2f, ny + 5, tw, 1f, Ui.fg(), true);
+        if (back != null) {
+            Ui.text(g, back, x + 4, ny + 5, Ui.BLUE);
+            os.hit(x, ny, font.width(back) + 8, 18, onBack);
+        }
+        if (act != null) {
+            action = act;
             int aw = font.width(action);
             Ui.text(g, action, x + w - aw - 5, ny + 5, Ui.BLUE);
             os.hit(x + w - aw - 9, ny, aw + 9, 18, onAction);

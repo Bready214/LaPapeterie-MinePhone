@@ -63,8 +63,51 @@ public class PhoneScreen extends Screen {
         return s;
     }
 
+    /** Échelle virtuelle : si l'interface de Minecraft est trop grande, le téléphone est dessiné plus petit. */
+    private float k = 1;
+    /** Échelle virtuelle du téléphone affiché (pour les ciseaux des fenêtres intégrées). */
+    public static float SCALE = 1;
+
+    @Override
+    public void render(GuiGraphics base, int mx, int my, float pt) {
+        FitGraphics g = FitGraphics.of(base);
+        g.pose().pushPose();
+        if (k != 1) g.pose().scale(k, k, 1);
+        SCALE = k;
+        render0(g, (int) (mx / k), (int) (my / k), pt);
+        g.pose().popPose();
+        g.flush();
+    }
+
+    @Override
+    public boolean mouseClicked(double mx, double my, int b) {
+        return mouseClicked0(mx / k, my / k, b);
+    }
+
+    @Override
+    public boolean mouseDragged(double mx, double my, int b, double dx, double dy) {
+        return mouseDragged0(mx / k, my / k, b, dx / k, dy / k);
+    }
+
+    @Override
+    public boolean mouseReleased(double mx, double my, int b) {
+        return mouseReleased0(mx / k, my / k, b);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mx, double my, double d) {
+        return mouseScrolled0(mx / k, my / k, d);
+    }
+
     @Override
     protected void init() {
+        if (minecraft != null && !false) {
+            int rw = minecraft.getWindow().getGuiScaledWidth(), rh = minecraft.getWindow().getGuiScaledHeight();
+            k = 1; // la taille d'interface est adaptée par GuiFit (texte net)
+            if (k > 0.999f) k = 1;
+            width = Math.round(rw / k);
+            height = Math.round(rh / k);
+        }
         float zoom = ClientPhone.flag("zoom") ? 1.25f : 1f;
         ph = Math.min(height - 12, (int) (330 * zoom));
         pw = (int) (ph * 0.49f);
@@ -252,7 +295,7 @@ public class PhoneScreen extends Screen {
 
     public void pushClip(GuiGraphics g, int x0, int y0, int x1, int y1) {
         clips.add(new int[]{x0, y0, x1, y1});
-        g.enableScissor(x0, y0, x1, y1);
+        g.enableScissor((int) (x0 * k), (int) (y0 * k), (int) Math.ceil(x1 * k), (int) Math.ceil(y1 * k));
     }
 
     public void popClip(GuiGraphics g) {
@@ -291,8 +334,7 @@ public class PhoneScreen extends Screen {
 
     // ---------- Rendu ----------
 
-    @Override
-    public void render(GuiGraphics g, int mx, int my, float pt) {
+    private void render0(GuiGraphics g, int mx, int my, float pt) {
         hits.clear();
         rhits.clear();
         dragHits.clear();
@@ -316,7 +358,9 @@ public class PhoneScreen extends Screen {
             default -> {
                 if (app != null) {
                     g.fill(sx, sy, sx + sw, sy + sh, Ui.bg());
+                    float[] ob = g instanceof FitGraphics fg ? fg.bounds(sx, sx + sw) : null;
                     app.render(g, mx, my, pt);
+                    if (ob != null) ((FitGraphics) g).restore(ob);
                     lightStatus = app.lightStatus();
                     renderEmojis(g);
                 }
@@ -984,8 +1028,7 @@ public class PhoneScreen extends Screen {
                     .play(SimpleSoundInstance.forUI(SoundEvents.WOODEN_BUTTON_CLICK_ON, 2f, 0.15f));
     }
 
-    @Override
-    public boolean mouseClicked(double mx, double my, int button) {
+    private boolean mouseClicked0(double mx, double my, int button) {
         lastMx = (int) mx;
         lastMy = (int) my;
         // Menu contextuel ouvert : un clic dessus choisit, ailleurs le ferme.
@@ -1063,8 +1106,7 @@ public class PhoneScreen extends Screen {
         return super.mouseClicked(mx, my, button);
     }
 
-    @Override
-    public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
+    private boolean mouseDragged0(double mx, double my, int button, double dx, double dy) {
         if (swipeKey != null) {
             int off = (int) Math.max(-60, Math.min(0, swipeBase + mx - swipeStartX));
             if (Math.abs(mx - swipeStartX) > 3) swipeMoved = true;
@@ -1090,8 +1132,7 @@ public class PhoneScreen extends Screen {
         return super.mouseDragged(mx, my, button, dx, dy);
     }
 
-    @Override
-    public boolean mouseReleased(double mx, double my, int button) {
+    private boolean mouseReleased0(double mx, double my, int button) {
         if (swipeKey != null) {
             String key = swipeKey;
             swipeKey = null;
@@ -1140,11 +1181,10 @@ public class PhoneScreen extends Screen {
 
     @Override
     public void mouseMoved(double mx, double my) {
-        if (app instanceof com.minephone.client.gui.apps.BrowserApp b && mode.equals("app")) b.mouseMoved(mx, my);
+        if (app instanceof com.minephone.client.gui.apps.BrowserApp b && mode.equals("app")) b.mouseMoved(mx / k, my / k);
     }
 
-    @Override
-    public boolean mouseScrolled(double mx, double my, double d) {
+    private boolean mouseScrolled0(double mx, double my, double d) {
         if (app != null && mode.equals("app") && app.scroll(mx, my, d)) return true;
         return super.mouseScrolled(mx, my, d);
     }

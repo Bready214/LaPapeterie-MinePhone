@@ -106,7 +106,7 @@ public final class Ui {
      */
     public static String clip(Font f, String s, int w) {
         if (f.width(s) <= w) return s;
-        if (w < 12) return cut(f, s, w);
+        if (true) return cut(f, s, w);
         int p = 0;
         while (p + 1 < s.length() && s.charAt(p) == '§') p += 2;
         String fmt = s.substring(0, p), body = s.substring(p);

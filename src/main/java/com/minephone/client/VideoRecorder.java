@@ -82,6 +82,7 @@ public final class VideoRecorder {
         encoder = new Thread(VideoRecorder::encodeLoop, "MinePhone-VideoEncoder");
         encoder.setDaemon(true);
         encoder.start();
+        cinemaTap(true);
         // Sans Simple Voice Chat : micro direct
         javaMic = !ModList.get().isLoaded("voicechat");
         if (javaMic) {
@@ -195,9 +196,19 @@ public final class VideoRecorder {
 
     // ------------------------------------------------------------ fin + envoi
 
+    /** Musique de CinemaTV (enceintes, tables DJ, écrans) ajoutée à la vidéo, si le mod est présent. */
+    private static void cinemaTap(boolean on) {
+        try {
+            var f = Class.forName("com.cinematv.client.audio.AudioEngine").getField("TAP");
+            java.util.function.Consumer<short[]> c = pcm -> sound("cinematv", pcm, 1f);
+            f.set(null, on ? c : null);
+        } catch (Throwable ignored) {}
+    }
+
     public static void stop(CompoundTag ctx, Runnable after) {
         if (!recording) return;
         recording = false;
+        cinemaTap(false);
         Thread enc = encoder;
         BlockingQueue<Object[]> q = queue;
         Mp4Writer w = writer;
