@@ -50,6 +50,7 @@
 
 ### 📲 Applications et services
 - MineChats, MineGram, Mail, navigateur, appareil photo, galerie et réglages.
+- **Connexions gardées** : MineGram, MineChats, MineMail et les sites MineConnect (ANTS, Info.gouv, CréditCraft…) restent connectés quand tu quittes le jeu ou que le serveur redémarre, jusqu'à « Se déconnecter ».
 - Services CréditCraft : comptes, IBAN, virements et historique, selon les fonctionnalités disponibles.
 - Cartes d’identité, permis, amendes et applications complémentaires.
 - API `Economy`, `Identity` et `BusinessApi` pour les intégrations avec d’autres mods.
