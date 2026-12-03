@@ -32,7 +32,7 @@ public class PhotosWin extends Win {
         if (view != 0) {
             g.fill(x, y, x + w, y + h, 0xFF101010);
             if (com.minephone.client.VideoCache.isVideo(view)) com.minephone.client.VideoCache.play(view);
-            var p = PhotoCache.get(view);
+            var p = com.minephone.client.VideoCache.isVideo(view) ? com.minephone.client.VideoCache.frame(view) : PhotoCache.get(view);
             if (p != null) {
                 float s = Math.min(w / (float) p.w(), (h - 24) / (float) p.h());
                 int dw = (int) (p.w() * s), dh = (int) (p.h() * s);

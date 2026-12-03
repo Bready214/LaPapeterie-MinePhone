@@ -31,7 +31,12 @@ public final class PhotoCache {
     /** La photo si elle est prête, sinon null (et la demande part au serveur). */
     public static Photo get(long pid) {
         if (pid <= 0) return null;
-        if (VideoCache.isVideo(pid)) return VideoCache.frame(pid);
+        return thumb(pid);
+    }
+
+    /** Photo, ou miniature d'une vidéo (sans la lire). */
+    public static Photo thumb(long pid) {
+        if (pid <= 0) return null;
         Photo p = CACHE.get(pid);
         if (p == null && ASKED.add(pid)) {
             CompoundTag t = new CompoundTag();

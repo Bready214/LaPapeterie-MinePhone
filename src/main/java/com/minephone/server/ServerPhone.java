@@ -86,6 +86,7 @@ public final class ServerPhone {
 
     public static void send(ServerPlayer p, String action, CompoundTag t) {
         t.putString("a", action);
+        if (action.equals("gallery") && !t.contains("bytes")) ServerVideo.storage(p.server, t.getLongArray("gallery"), t);
         Net.toPlayer(p, t);
     }
 
@@ -267,6 +268,7 @@ public final class ServerPhone {
         if (a.equals("photo_get")) {
             long pid = t.getLong("pid");
             byte[] b = data.photo(pid);
+            if (b == null && ServerVideo.isVideo(pid)) b = ServerVideo.legacyThumb(p.server, pid);
             CompoundTag r = new CompoundTag();
             r.putLong("pid", pid);
             if (b != null) r.putByteArray("img", b);
@@ -333,6 +335,10 @@ public final class ServerPhone {
                 if (isSpam(p, a)) return;
                 byte[] img = t.getByteArray("img");
                 if (img.length < 100 || img.length > 64000) return;
+                if (ServerVideo.mediaBytes(p.server, data.galleryOf(gk)) + t.getLong("apps") + img.length > ServerVideo.CAPACITY) {
+                    toast(p, "Stockage du téléphone saturé");
+                    return;
+                }
                 long pid = data.storePhoto(img);
                 if (pid < 0) return;
                 if (!t.getCompound("ctx").getBoolean("nogal")) data.addToGallery(gk, pid);

@@ -468,17 +468,33 @@ public class SettingsApp extends App {
         row(g, 0, null, "Applications", String.valueOf(ClientPhone.apps().size()), null);
         row(g, 0, null, "Photos", String.valueOf(ClientPhone.gallery.length), null);
         header(g, "Stockage");
-        float used = 6.2f;
-        for (String a : ClientPhone.apps()) {
-            var i = com.minephone.client.gui.Apps.ALL.get(a);
-            if (i != null) used += i.sizeMo() / 1024f;
+        {
+            long apps = com.minephone.client.ClientStorage.appsBytes(), ph = com.minephone.client.ClientStorage.photos,
+                    vi = com.minephone.client.ClientStorage.videos, cap = com.minephone.client.ClientStorage.CAPACITY;
+            long used = apps + ph + vi;
+            Ui.roundRect(g, x + 6, cy, w - 12, 52, 0, Ui.card());
+            Ui.fit(g, com.minephone.client.ClientStorage.format(used) + " utilisés sur 32 Go", x + 12, cy + 4, w - 24, 1f, Ui.fg(), false);
+            int bw = w - 24, bx = x + 12;
+            g.fill(bx, cy + 17, bx + bw, cy + 23, Ui.sep());
+            long[] parts = {apps, ph, vi};
+            int[] cols = {0xFF0A84FF, 0xFFFFCC00, 0xFFFF2D55};
+            String[] names = {"Applis", "Photos", "Vidéos"};
+            int px = bx;
+            for (int k = 0; k < 3; k++) {
+                int pw = parts[k] <= 0 ? 0 : Math.max(2, (int) (bw * (double) parts[k] / cap));
+                g.fill(px, cy + 17, Math.min(bx + bw, px + pw), cy + 23, cols[k]);
+                px += pw;
+            }
+            int lx = bx;
+            for (int k = 0; k < 3; k++) {
+                Ui.circle(g, lx + 3, cy + 31, 3, cols[k]);
+                String lab = names[k] + " " + com.minephone.client.ClientStorage.format(parts[k]);
+                Ui.fit(g, lab, lx + 8, cy + 28, bw / 3 - 10, 0.7f, Ui.sub(), false);
+                lx += bw / 3;
+            }
+            Ui.fit(g, "Disponible : " + com.minephone.client.ClientStorage.format(Math.max(0, cap - used)), x + 12, cy + 40, w - 24, 0.75f, Ui.sub(), false);
+            cy += 56;
         }
-        used += ClientPhone.gallery.length * 0.003f;
-        Ui.roundRect(g, x + 6, cy, w - 12, 30, 0, Ui.card());
-        g.drawString(font, String.format("%.1f Go utilisés sur 256 Go", used), x + 12, cy + 4, Ui.fg(), false);
-        g.fill(x + 12, cy + 17, x + w - 12, cy + 23, Ui.sep());
-        g.fill(x + 12, cy + 17, x + 12 + Math.max(3, (int) ((w - 24) * used / 256f)), cy + 23, Ui.RED);
-        cy += 34;
         header(g, "Renommer");
         phoneName.render(os, g, x + 8, cy, w - 16, 16, Ui.card());
         phoneName.onEnter = v -> {

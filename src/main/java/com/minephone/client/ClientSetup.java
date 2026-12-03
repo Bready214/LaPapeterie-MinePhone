@@ -64,6 +64,8 @@ public final class ClientSetup {
             if (volTick % 5 == 0) Gps.tick();
             ClientBt.tick();
             AirPods.tick();
+            VideoCache.tick();
+            VideoRecorder.tick();
             // Téléphone posé (coffre, sol, coffre de l'Ender…) : la musique s'arrête.
             if (volTick % 20 == 0 && mc0().player != null && BackgroundMedia.playing()) {
                 boolean has = false;

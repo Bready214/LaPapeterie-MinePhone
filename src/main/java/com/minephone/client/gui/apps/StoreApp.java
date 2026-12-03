@@ -84,6 +84,8 @@ public class StoreApp extends App {
         os.hit(bx, by, 48, 14, () -> {
             if (installed) os.launch(id, "");
             else if (!internet()) ClientPhone.notify("store", "Store", "Pas de connexion Internet");
+            else if (com.minephone.client.ClientStorage.free() < (long) (Apps.ALL.get(id).sizeMo() * 1024 * 1024))
+                ClientPhone.notify("store", "Store", "Espace insuffisant : supprime des photos, vidéos ou applis");
             else downloads.put(id, 0);
         });
     }

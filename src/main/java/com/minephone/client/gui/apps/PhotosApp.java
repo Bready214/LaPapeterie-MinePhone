@@ -86,12 +86,19 @@ public class PhotosApp extends App {
     static void fit(GuiGraphics g, long pid, int fx, int fy, int fw, int fh) {
         var p = com.minephone.client.VideoCache.isVideo(pid) ? com.minephone.client.VideoCache.frame(pid) : PhotoCache.get(pid);
         if (p == null) {
-            Ui.centered(g, "Chargement…", fx + fw / 2, fy + fh / 2, Ui.GRAY);
+            Ui.centered(g, com.minephone.client.VideoCache.isVideo(pid) && !com.minephone.client.VideoCache.missing(pid)
+                    ? "Chargement " + Math.round(com.minephone.client.VideoCache.progress(pid) * 100) + " %" : "Chargement…", fx + fw / 2, fy + fh / 2, Ui.GRAY);
             return;
         }
         float s = Math.min(fw / (float) p.w(), fh / (float) p.h());
         int dw = (int) (p.w() * s), dh = (int) (p.h() * s);
         g.blit(p.tex(), fx + (fw - dw) / 2, fy + (fh - dh) / 2, dw, dh, 0, 0, p.w(), p.h(), p.w(), p.h());
+        if (com.minephone.client.VideoCache.isVideo(pid) && com.minephone.client.VideoCache.progress(pid) < 1) {
+            float pr = com.minephone.client.VideoCache.progress(pid);
+            String m = com.minephone.client.VideoCache.missing(pid) ? "Vidéo introuvable" : "Chargement " + Math.round(pr * 100) + " %";
+            Ui.roundRect(g, fx + fw / 2 - 40, fy + fh / 2 - 8, 80, 16, 8, 0xA0000000);
+            Ui.centered(g, m, fx + fw / 2, fy + fh / 2 - 4, 0xFFFFFFFF);
+        }
     }
 
     private void renderView(GuiGraphics g) {

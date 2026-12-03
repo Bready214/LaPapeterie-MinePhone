@@ -26,15 +26,8 @@ public final class CameraMode {
     private static boolean hideBefore;
     private static long flashAt;
 
-    // ---------- Vidéo ----------
+    // ---------- Vidéo (MP4 réel, voir VideoRecorder) ----------
     public static boolean videoMode, recording;
-    private static long recStart, lastFrame;
-    private static final int FPS = 5, MAX_SECONDS = 30 * 60; // pratiquement illimité (30 min)
-    private static java.util.concurrent.ExecutorService encoder;
-    private static final java.util.List<java.util.concurrent.Future<byte[]>> frames = new java.util.ArrayList<>();
-    private static final java.io.ByteArrayOutputStream audio = new java.io.ByteArrayOutputStream();
-    private static volatile boolean micOn;
-    private static Thread mic;
 
     public static void toggleMode() {
         if (recording) return;
@@ -42,122 +35,29 @@ public final class CameraMode {
     }
 
     private static void startRecording() {
-        recording = true;
-        recStart = System.currentTimeMillis();
-        lastFrame = 0;
-        frames.clear();
-        audio.reset();
-        encoder = java.util.concurrent.Executors.newSingleThreadExecutor();
-        micOn = true;
-        mic = new Thread(CameraMode::micLoop, "MinePhone-VideoMic");
-        mic.setDaemon(true);
-        mic.start();
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BELL.get(), 1.4f, 0.5f));
-    }
-
-    /** Son du micro pendant l'enregistrement : blocs ADPCM précédés de leur longueur. */
-    private static void micLoop() {
-        javax.sound.sampled.AudioFormat f = new javax.sound.sampled.AudioFormat(16000f, 16, 1, true, false);
-        javax.sound.sampled.TargetDataLine line;
-        try {
-            line = javax.sound.sampled.AudioSystem.getTargetDataLine(f);
-            line.open(f, 640 * 8);
-            line.start();
-        } catch (Exception e) {
+        if (ClientStorage.full()) {
+            ClientPhone.notify("camera", "Appareil photo", "Stockage saturé : libère de la place");
             return;
         }
-        byte[] buf = new byte[1280];
-        short[] pcm = new short[640];
-        while (micOn) {
-            int n = 0;
-            while (n < buf.length && micOn) n += line.read(buf, n, buf.length - n);
-            if (n < buf.length) break;
-            for (int i = 0; i < 640; i++) pcm[i] = (short) ((buf[i * 2] & 0xFF) | (buf[i * 2 + 1] << 8));
-            byte[] blk = VoiceClient.encode(pcm, 640);
-            synchronized (audio) {
-                audio.write(blk.length & 0xFF);
-                audio.write(blk.length >> 8 & 0xFF);
-                audio.write(blk, 0, blk.length);
-            }
-        }
-        line.stop();
-        line.close();
+        if (!VideoRecorder.start()) return;
+        recording = true;
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BELL.get(), 1.4f, 0.5f));
     }
 
     private static void stopRecording() {
         if (!recording) return;
         recording = false;
-        micOn = false;
-        var mc = Minecraft.getInstance();
-        mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BELL.get(), 1.0f, 0.5f));
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BELL.get(), 1.0f, 0.5f));
         CompoundTag context = ctx.copy();
-        var list = new java.util.ArrayList<>(frames);
-        var enc = encoder;
-        new Thread(() -> {
-            java.util.List<byte[]> imgs = new java.util.ArrayList<>();
-            for (var fu : list) {
-                try {
-                    byte[] b = fu.get();
-                    if (b != null && b.length > 0) imgs.add(b);
-                } catch (Exception ignored) {
-                }
-            }
-            enc.shutdown();
-            try {
-                if (mic != null) mic.join(500);
-            } catch (InterruptedException ignored) {
-            }
-            byte[] au;
-            synchronized (audio) {
-                au = audio.toByteArray();
-            }
-            long uid = new java.util.Random().nextLong();
-            mc.execute(() -> {
-                for (int i = 0; i < imgs.size(); i++) {
-                    CompoundTag t = new CompoundTag();
-                    t.putString("a", "vid_part");
-                    t.putLong("uid", uid);
-                    t.putInt("idx", i);
-                    t.putByteArray("data", imgs.get(i));
-                    Net.toServer(t);
-                }
-                for (int o = 0, i = 0; o < au.length; o += 24000, i++) {
-                    CompoundTag t = new CompoundTag();
-                    t.putString("a", "vid_audio");
-                    t.putLong("uid", uid);
-                    t.putInt("idx", i);
-                    t.putByteArray("data", java.util.Arrays.copyOfRange(au, o, Math.min(au.length, o + 24000)));
-                    Net.toServer(t);
-                }
-                CompoundTag t = ClientPhone.action("vid_end");
-                t.putLong("uid", uid);
-                t.putInt("fps", FPS);
-                t.put("ctx", context);
-                Net.toServer(t);
-                ClientPhone.notify("camera", "Appareil photo", "Vidéo enregistrée (" + imgs.size() / FPS + " s)");
-                if (!context.getString("kind").isEmpty()) exit(false);
-            });
-        }, "MinePhone-VideoUpload").start();
+        ClientPhone.notify("camera", "Appareil photo", "Vidéo en cours d'enregistrement…");
+        VideoRecorder.stop(context, () -> {
+            if (!context.getString("kind").isEmpty() && active) exit(false);
+        });
     }
 
     /** Juste avant le dessin de l'interface : image du monde seule (pas besoin de cacher le HUD). */
     static void guiPre() {
-        if (!recording) return;
-        long now = System.currentTimeMillis();
-        if (now - recStart > MAX_SECONDS * 1000L) {
-            stopRecording();
-            return;
-        }
-        if (now - lastFrame < 1000 / FPS) return;
-        lastFrame = now;
-        NativeImage shot = Screenshot.takeScreenshot(Minecraft.getInstance().getMainRenderTarget());
-        frames.add(encoder.submit(() -> {
-            try {
-                return PhotoCache.encode(shot, 256);
-            } finally {
-                shot.close();
-            }
-        }));
+        VideoRecorder.capture();
     }
 
     private CameraMode() {}
@@ -240,6 +140,7 @@ public final class CameraMode {
             byte[] img = jpg;
             mc.execute(() -> {
                 CompoundTag t = ClientPhone.action("photo_up");
+                t.putLong("apps", ClientStorage.appsBytes());
                 t.putByteArray("img", img);
                 t.put("ctx", context);
                 Net.toServer(t);
@@ -267,7 +168,7 @@ public final class CameraMode {
         g.drawCenteredString(font, (videoMode ? "§7PHOTO   §eVIDÉO" : "§ePHOTO   §7VIDÉO") + (title.isEmpty() ? "" : "  §f· " + title),
                 w / 2, h - band * 2 + 6, 0xFFFFFFFF);
         if (recording) {
-            long s = (System.currentTimeMillis() - recStart) / 1000;
+            long s = VideoRecorder.elapsedMs() / 1000;
             g.fill(w / 2 - 34, band / 2 - 6, w / 2 + 34, band / 2 + 6, 0xC0E0242A);
             g.drawCenteredString(font, "● " + String.format("%02d:%02d", s / 60, s % 60), w / 2, band / 2 - 4, 0xFFFFFFFF);
         }

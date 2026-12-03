@@ -164,6 +164,7 @@ public class MinePhone {
             com.minephone.server.ServerPermit.tick(e.getServer());
             com.minephone.server.ServerSpeaker.tick(e.getServer());
             com.minephone.server.ServerCalendar.tick(e.getServer());
+            com.minephone.server.ServerVideo.tick(e.getServer());
         }
     }
 

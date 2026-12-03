@@ -7,7 +7,7 @@
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.20.1-62B47A)
 ![Forge](https://img.shields.io/badge/Forge-47.x-E04E14)
 ![Java](https://img.shields.io/badge/Java-17-007396)
-![Version](https://img.shields.io/badge/version-2.11.1-6C5CE7)
+![Version](https://img.shields.io/badge/version-2.12.0-6C5CE7)
 ![Licence](https://img.shields.io/badge/licence-All%20Rights%20Reserved-lightgrey)
 
 </div>
@@ -104,6 +104,11 @@
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
 
+### Nouveautés 2.12.0
+- 🎬 **Vraies vidéos** : la caméra filme le monde en **MP4 H.264** (20 images/s, 640 px de large) avec le son : ton micro et les voix des joueurs proches via Simple Voice Chat (atténuées par la distance). Durée illimitée.
+- ☁️ Les vidéos sont stockées sur le serveur (`minephone_photos/videos/<id>.mp4`) et téléchargées à la demande par chaque joueur (cache local `minephone/cache/`). Les anciennes vidéos sont converties automatiquement.
+- 💾 **Stockage réel de 32 Go par téléphone** (Réglages › Général) : applis + photos + vidéos, selon la taille réelle des fichiers. Téléphone plein = plus de photo, de vidéo ni d'installation d'appli.
+
 ### Nouveautés 2.11.x
 - 🌐 **Navigateurs** : Safari intégré au téléphone, appli **Chrome** à télécharger dans le Store ; sur PC, **Edge** intégré et **Chrome** (wifi requis).
 - ⭐ **Store** : chaque appli a sa page (description, taille, catégorie) et des **notes et avis** partagés par tout le serveur.
@@ -126,7 +131,7 @@ Le catalogue et les fonctions disponibles dépendent des applications installée
 | Xaero's Minimap | Non | Balises utilisables comme destinations GPS, destination affichée sur la minimap. |
 
 1. Installez Minecraft 1.20.1 avec Forge 47.x.
-2. Téléchargez [`lapapeterie_minephone-2.11.1.jar`](../../releases/latest) depuis les [Releases](../../releases).
+2. Téléchargez [`lapapeterie_minephone-2.12.0.jar`](../../releases/latest) depuis les [Releases](../../releases).
 3. Installez MinePhone sur le serveur et les clients du serveur moddé.
 4. Installez **MCEF sur les clients** : MinePhone le déclare comme dépendance client obligatoire.
 5. Installez les mods facultatifs de la suite si vous souhaitez utiliser leurs intégrations.

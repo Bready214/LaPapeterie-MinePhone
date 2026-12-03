@@ -325,7 +325,18 @@ public final class ClientPhone {
                     notify("messages", grpMsg ? name(m.getString("t")) : name(from), grpMsg ? name(from) + " : " + body : body);
                 }
             }
-            case "gallery" -> gallery = t.getLongArray("gallery");
+            case "gallery" -> {
+                gallery = t.getLongArray("gallery");
+                if (t.contains("bytes")) {
+                    ClientStorage.media = t.getLong("bytes");
+                    ClientStorage.photos = t.getLong("photoBytes");
+                    ClientStorage.videos = t.getLong("videoBytes");
+                }
+            }
+            case "vid_ack" -> {
+                VideoRecorder.ack(t);
+                if (!t.getBoolean("ok")) notify("camera", "Appareil photo", "Stockage du téléphone saturé : vidéo non enregistrée");
+            }
             case "photo" -> PhotoCache.receive(t.getLong("pid"), t.getByteArray("img"));
             case "vid" -> VideoCache.receive(t);
             case "photo_saved" -> {

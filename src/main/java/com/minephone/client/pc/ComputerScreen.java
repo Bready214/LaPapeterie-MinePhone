@@ -417,7 +417,7 @@ public class ComputerScreen extends Screen {
                 dragMoved = false;
             });
         }
-        g.flush(); // le texte du bureau ne doit pas passer par-dessus les fenêtres
+        clearDepth(g); // le texte du bureau (dessiné légèrement « devant ») ne doit pas passer par-dessus les fenêtres
         // Fenêtres
         for (Win w : new ArrayList<>(wins)) {
             if (w.minimized) continue;
@@ -439,10 +439,10 @@ public class ComputerScreen extends Screen {
             hit(bx - 22, y, 22, Win.BAR, () -> close(w));
             hit(bx - 44, y, 22, Win.BAR, () -> w.maximized = !w.maximized);
             hit(bx - 66, y, 22, Win.BAR, () -> w.minimized = true);
-            g.flush();
+            clearDepth(g);
             pushClip(g, x, y + Win.BAR, x + ww, y + hh);
             w.render(g, x, y + Win.BAR, ww, hh - Win.BAR, mx, my);
-            g.flush();
+            clearDepth(g);
             popClip(g);
         }
         // Barre des tâches
@@ -729,4 +729,10 @@ public class ComputerScreen extends Screen {
 
     @Override
     public void renderBackground(GuiGraphics g) {}
+
+    /** Vide le tampon de profondeur : ce qui suit se dessine toujours au-dessus de ce qui précède. */
+    private static void clearDepth(GuiGraphics g) {
+        g.flush();
+        com.mojang.blaze3d.systems.RenderSystem.clear(org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT, net.minecraft.client.Minecraft.ON_OSX);
+    }
 }
