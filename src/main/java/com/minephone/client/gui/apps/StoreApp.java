@@ -216,18 +216,20 @@ public class StoreApp extends App {
         Ui.text(g, "§lNotes et avis", x + 10, dy, Ui.fg());
         dy += 14;
         Ui.scaled(g, n == 0 ? "—" : String.format("%.1f", avg), x + 12, dy, 2.2f, Ui.fg(), false);
-        Ui.scaled(g, stars(Math.round(avg)), x + 60, dy + 2, 1f, 0xFFFF9500, false);
-        Ui.scaled(g, n == 0 ? "Pas encore de note" : "sur 5 · " + n + " note" + (n > 1 ? "s" : ""), x + 60, dy + 13, 0.7f, Ui.sub(), false);
+        int ax = x + 14 + (int) (font.width(n == 0 ? "—" : String.format("%.1f", avg)) * 2.2f) + 8;
+        Ui.scaled(g, stars(Math.round(avg)), ax, dy + 2, 1f, 0xFFFF9500, false);
+        Ui.fit(g, n == 0 ? "Pas encore de note" : "sur 5 · " + n + " note" + (n > 1 ? "s" : ""), ax, dy + 13, x + w - 8 - ax, 0.7f, Ui.sub(), false);
         dy += 28;
         // Ma note
-        g.drawString(font, "Touche pour noter :", x + 10, dy + 2, Ui.sub(), false);
-        int sx0 = x + 14 + font.width("Touche pour noter :");
+        Ui.fit(g, "Touche pour noter :", x + 10, dy + 2, w - 20, 1f, Ui.sub(), false);
+        dy += 12;
+        int sx0 = x + w / 2 - 5 * 16 / 2;
         for (int s = 1; s <= 5; s++) {
-            int sx = sx0 + (s - 1) * 12, ss = s;
-            Ui.text(g, "★", sx, dy + 2, s <= myStars ? 0xFFFF9500 : Ui.sep());
-            os.hit(sx - 1, dy, 12, 12, () -> myStars = ss);
+            int sx = sx0 + (s - 1) * 16, ss = s;
+            Ui.scaled(g, "★", sx + 2, dy, 1.4f, s <= myStars ? 0xFFFF9500 : Ui.sep(), false);
+            os.hit(sx, dy - 2, 16, 16, () -> myStars = ss);
         }
-        dy += 14;
+        dy += 18;
         review.render(os, g, x + 8, dy, w - 16, 16, Ui.dark() ? 0xFF2C2C2E : 0xFFEFEFF4);
         dy += 19;
         boolean ok = myStars > 0;

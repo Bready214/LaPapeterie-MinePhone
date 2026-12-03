@@ -93,7 +93,7 @@ public abstract class App {
 
     protected void button(GuiGraphics g, String label, int bx, int by, int bw, int bh, int color, Runnable click) {
         Ui.roundRect(g, bx, by, bw, bh, Math.min(8, bh / 2), color);
-        Ui.centered(g, Ui.clip(font, label, bw - 4), bx + bw / 2, by + (bh - 8) / 2, 0xFFFFFFFF);
+        Ui.fit(g, label, bx + bw / 2, by + (bh - 8) / 2, bw - 6, 1f, 0xFFFFFFFF, true);
         os.hit(bx, by, bw, bh, click);
     }
 

@@ -84,7 +84,7 @@ public class PhotosApp extends App {
 
     /** Affiche une photo entière, centrée. */
     static void fit(GuiGraphics g, long pid, int fx, int fy, int fw, int fh) {
-        var p = PhotoCache.get(pid);
+        var p = com.minephone.client.VideoCache.isVideo(pid) ? com.minephone.client.VideoCache.frame(pid) : PhotoCache.get(pid);
         if (p == null) {
             Ui.centered(g, "Chargement…", fx + fw / 2, fy + fh / 2, Ui.GRAY);
             return;

@@ -417,6 +417,7 @@ public class ComputerScreen extends Screen {
                 dragMoved = false;
             });
         }
+        g.flush(); // le texte du bureau ne doit pas passer par-dessus les fenêtres
         // Fenêtres
         for (Win w : new ArrayList<>(wins)) {
             if (w.minimized) continue;
@@ -438,8 +439,10 @@ public class ComputerScreen extends Screen {
             hit(bx - 22, y, 22, Win.BAR, () -> close(w));
             hit(bx - 44, y, 22, Win.BAR, () -> w.maximized = !w.maximized);
             hit(bx - 66, y, 22, Win.BAR, () -> w.minimized = true);
+            g.flush();
             pushClip(g, x, y + Win.BAR, x + ww, y + hh);
             w.render(g, x, y + Win.BAR, ww, hh - Win.BAR, mx, my);
+            g.flush();
             popClip(g);
         }
         // Barre des tâches

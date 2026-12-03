@@ -103,6 +103,10 @@ public class BrowserApp extends App {
         resH = Math.max(200, (int) (bh * RES));
         try {
             browser = MCEF.createBrowser(pending == null ? home : pending, false, resW, resH);
+            if (persist == null) {
+                com.minephone.client.MobileUa.mark(browser);
+                browser.loadURL(pending == null ? home : pending);
+            }
             tex = new ResourceLocation(MinePhone.MODID, "phone_browser/" + counter++);
             var r = browser.getRenderer();
             Minecraft.getInstance().getTextureManager().register(tex, new AbstractTexture() {

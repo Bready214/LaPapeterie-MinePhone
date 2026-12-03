@@ -7,7 +7,7 @@
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.20.1-62B47A)
 ![Forge](https://img.shields.io/badge/Forge-47.x-E04E14)
 ![Java](https://img.shields.io/badge/Java-17-007396)
-![Version](https://img.shields.io/badge/version-2.11.0-6C5CE7)
+![Version](https://img.shields.io/badge/version-2.11.1-6C5CE7)
 ![Licence](https://img.shields.io/badge/licence-All%20Rights%20Reserved-lightgrey)
 
 </div>
@@ -104,7 +104,7 @@
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
 
-### Nouveautés 2.11.0
+### Nouveautés 2.11.x
 - 🌐 **Navigateurs** : Safari intégré au téléphone, appli **Chrome** à télécharger dans le Store ; sur PC, **Edge** intégré et **Chrome** (wifi requis).
 - ⭐ **Store** : chaque appli a sa page (description, taille, catégorie) et des **notes et avis** partagés par tout le serveur.
 - 📅 **Date du monde partout** : messages, banque, mails, sites et GPS affichent l'heure et le jour Minecraft. `/time set` n'avance que vers l'avant (le calendrier ne recule jamais).
@@ -126,7 +126,7 @@ Le catalogue et les fonctions disponibles dépendent des applications installée
 | Xaero's Minimap | Non | Balises utilisables comme destinations GPS, destination affichée sur la minimap. |
 
 1. Installez Minecraft 1.20.1 avec Forge 47.x.
-2. Téléchargez [`lapapeterie_minephone-2.11.0.jar`](../../releases/latest) depuis les [Releases](../../releases).
+2. Téléchargez [`lapapeterie_minephone-2.11.1.jar`](../../releases/latest) depuis les [Releases](../../releases).
 3. Installez MinePhone sur le serveur et les clients du serveur moddé.
 4. Installez **MCEF sur les clients** : MinePhone le déclare comme dépendance client obligatoire.
 5. Installez les mods facultatifs de la suite si vous souhaitez utiliser leurs intégrations.
