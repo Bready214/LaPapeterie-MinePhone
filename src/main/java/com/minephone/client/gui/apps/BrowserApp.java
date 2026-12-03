@@ -16,7 +16,7 @@ import net.minecraft.server.packs.resources.ResourceManager;
 /** Internet (et YouTube) : un vrai navigateur Chromium (MCEF) au format portrait. */
 public class BrowserApp extends App {
     private static final float RES = 2.4f;
-    static final String MOBILE_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1";
+    static final String MOBILE_UA = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36";
     private String mobileFor = "";
     private static int counter;
 
@@ -28,6 +28,7 @@ public class BrowserApp extends App {
     private int resW, resH, bx, by, bw, bh;
     private final TextField url = new TextField("Rechercher ou saisir un site");
     private int ticks;
+    private long lastSwipe;
     private static BrowserApp current;
 
     /** Volume appliqué tout de suite au navigateur ouvert (boutons de volume). */
@@ -143,10 +144,10 @@ public class BrowserApp extends App {
             }
             if (persist == null && cur != null && !cur.isEmpty() && !cur.equals(mobileFor)) {
                 mobileFor = cur;
-                // Version mobile : user-agent d'iPhone (détection côté JS) et viewport à la largeur de l'écran.
+                // Version mobile : user-agent Android (YouTube y sert des vidéos lisibles par Chromium, pas le HLS d'iOS) (détection côté JS) et viewport à la largeur de l'écran.
                 browser.executeJavaScript("(function(){try{var ua='" + MOBILE_UA + "';"
                         + "Object.defineProperty(navigator,'userAgent',{get:function(){return ua}});"
-                        + "Object.defineProperty(navigator,'platform',{get:function(){return 'iPhone'}});"
+                        + "Object.defineProperty(navigator,'platform',{get:function(){return 'Linux armv8l'}});"
                         + "Object.defineProperty(navigator,'maxTouchPoints',{get:function(){return 5}});"
                         + "var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';"
                         + "(document.head||document.documentElement).appendChild(m);}"
@@ -267,7 +268,19 @@ public class BrowserApp extends App {
 
     @Override
     public boolean scroll(double mx, double my, double d) {
-        if (!inside(mx, my)) return false;
+        if (!inside(mx, my) || browser == null) return false;
+        if (home.contains("tiktok")) {
+            // TikTok mobile ignore la molette : on fait défiler nous-mêmes le conteneur de la vidéo visible.
+            long now = System.currentTimeMillis();
+            if (now - lastSwipe < 400) return true;
+            lastSwipe = now;
+            browser.executeJavaScript("(function(){var d=" + (d < 0 ? 1 : -1) + ";var h=innerHeight;"
+                    + "var v=[].slice.call(document.querySelectorAll('video')).filter(function(x){var r=x.getBoundingClientRect();return r.bottom>h*0.3&&r.top<h*0.7;})[0];"
+                    + "var e=v;while(e&&e!==document.body){var o=getComputedStyle(e).overflowY;if(e.scrollHeight>e.clientHeight+10&&(o==='auto'||o==='scroll'))break;e=e.parentElement;}"
+                    + "if(!e||e===document.body)e=document.scrollingElement||document.documentElement;"
+                    + "e.scrollBy({top:d*(e.clientHeight||h),behavior:'smooth'});})();", browser.getURL(), 0);
+            return true;
+        }
         browser.sendMouseWheel(bxOf(mx), byOf(my), d, 0);
         return true;
     }
