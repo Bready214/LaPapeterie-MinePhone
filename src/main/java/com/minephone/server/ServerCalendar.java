@@ -39,6 +39,54 @@ public final class ServerCalendar {
         lastDay = day;
     }
 
+    /**
+     * /time set ne remonte jamais le temps : il avance jusqu'au prochain moment demandé (ex. 18 h le lundi,
+     * /time set 6000 → mardi 12 h). Le calendrier, basé sur les ticks du monde, continue donc d'avancer.
+     */
+    public static void onCommand(net.minecraftforge.event.CommandEvent e) {
+        String in = e.getParseResults().getReader().getString().trim();
+        if (in.startsWith("/")) in = in.substring(1);
+        String[] a = in.split("\s+");
+        if (a.length != 3 || !a[0].equalsIgnoreCase("time") || !a[1].equalsIgnoreCase("set")) return;
+        CommandSourceStack src = e.getParseResults().getContext().getSource();
+        if (!src.hasPermission(2)) return;
+        long target;
+        switch (a[2].toLowerCase()) {
+            case "day" -> target = 1000;
+            case "noon" -> target = 6000;
+            case "night" -> target = 13000;
+            case "midnight" -> target = 18000;
+            default -> {
+                String v = a[2].toLowerCase();
+                long mul = 1;
+                if (v.endsWith("d")) {
+                    mul = 24000;
+                    v = v.substring(0, v.length() - 1);
+                } else if (v.endsWith("s")) {
+                    mul = 20;
+                    v = v.substring(0, v.length() - 1);
+                } else if (v.endsWith("t")) v = v.substring(0, v.length() - 1);
+                try {
+                    target = (long) (Double.parseDouble(v) * mul);
+                } catch (NumberFormatException ex) {
+                    return;
+                }
+            }
+        }
+        e.setCanceled(true);
+        MinecraftServer s = src.getServer();
+        long tod = Math.floorMod(target, 24000);
+        for (var lv : s.getAllLevels()) {
+            long cur = lv.getDayTime();
+            long delta = Math.floorMod(tod - cur, 24000);
+            lv.setDayTime(cur + delta);
+        }
+        long now = s.overworld().getDayTime();
+        long dt = Math.floorMod(now + 6000, 24000);
+        String msg = String.format("Heure réglée : %s, %02d:%02d", WorldCalendar.ofTime(now).full(), dt / 1000, dt % 1000 * 60 / 1000);
+        src.sendSuccess(() -> Component.literal(msg), true);
+    }
+
     public static void register(CommandDispatcher<CommandSourceStack> disp) {
         disp.register(Commands.literal("date").executes(c -> {
             var d = WorldCalendar.ofTime(c.getSource().getServer().overworld().getDayTime());

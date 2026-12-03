@@ -305,7 +305,7 @@ public class MineBusinessApp extends App {
         long amt = hh.getLong("amt");
         Ui.roundRect(g, x + 6, cy, w - 12, 24, 6, Ui.card());
         g.drawString(font, Ui.clip(font, hh.getString("label"), w - 80), x + 12, cy + 4, Ui.fg(), false);
-        String date = new java.text.SimpleDateFormat("dd/MM HH:mm").format(new java.util.Date(hh.getLong("ts")));
+        String date = Ui.dateTime(hh.getLong("ts"));
         Ui.scaled(g, date, x + 12, cy + 15, 0.65f, Ui.sub(), false);
         String m = (amt > 0 ? "+" : "") + ClientEco.money(amt);
         g.drawString(font, m, x + w - 12 - font.width(m), cy + 8, amt > 0 ? 0xFF17A35E : Ui.fg(), false);

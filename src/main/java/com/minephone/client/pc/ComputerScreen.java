@@ -183,6 +183,7 @@ public class ComputerScreen extends Screen {
     public void openApp(String id) {
         switch (id) {
             case "browser" -> open(new BrowserWin(""));
+            case "chrome" -> open(new ChromeWin());
             case "settings" -> open(new SettingsWin());
             case "notepad" -> open(new NotepadWin());
             case "bank" -> open(new BrowserWin("creditcraft.fr"));
@@ -403,7 +404,7 @@ public class ComputerScreen extends Screen {
                 g.fill(ix + 8, iy + 14, ix + 14, iy + 20, 0xFFFFFFFF);
                 Pc.scaled(g, "↗", ix + 9, iy + 14, 0.6f, 0xFF0067C0);
             }
-            String name = browser ? "Navigateur" : d.getString("name");
+            String name = browser ? "Edge" : d.getString("name");
             int ly = iy + 24;
             for (String l : Pc.wrap(name, 46)) {
                 if (ly > iy + 34) break;
@@ -505,7 +506,7 @@ public class ComputerScreen extends Screen {
             Pc.round(g, mxs, mys, mw, mh, 8, dark() ? 0xF7242424 : 0xF7F5F5F5);
             Pc.outline(g, mxs, mys, mw, mh, sep());
             Pc.text(g, "Épinglé", mxs + 14, mys + 12, fg());
-            String[][] apps = {{"browser", "Navigateur"}, {"settings", "Paramètres"}, {"notepad", "Bloc-notes"},
+            String[][] apps = {{"browser", "Edge"}, {"chrome", "Chrome"}, {"settings", "Paramètres"}, {"notepad", "Bloc-notes"},
                     {"photos", "Photos"}, {"bank", "CréditCraft"}, {"gps", "Gestion GPS"}};
             for (int i = 0; i < apps.length; i++) {
                 int ax = mxs + 14 + (i % 5) * ((mw - 28) / 5), ay = mys + 28 + (i / 5) * 40;
@@ -537,6 +538,7 @@ public class ComputerScreen extends Screen {
 
     private static String appId(Win w) {
         if (w instanceof BrowserWin) return "browser";
+        if (w instanceof ChromeWin) return "chrome";
         if (w instanceof SettingsWin) return "settings";
         if (w instanceof NotepadWin) return "notepad";
         if (w instanceof PhotosWin) return "photos";
@@ -599,6 +601,7 @@ public class ComputerScreen extends Screen {
                 dragDY = (int) my - w.y;
                 return true;
             }
+            if (w.press(mx, my, button)) return true;
         }
         for (int i = hits.size() - 1; i >= 0; i--) {
             Hit h = hits.get(i);
@@ -624,6 +627,8 @@ public class ComputerScreen extends Screen {
             dragWin.y = (int) Math.max(0, Math.min(height - 40, my - dragDY));
             return true;
         }
+        Win t = top();
+        if (t != null) t.move(mx, my);
         return false;
     }
 
@@ -653,12 +658,27 @@ public class ComputerScreen extends Screen {
             return true;
         }
         dragWin = null;
+        Win t = top();
+        if (t != null) t.release(mx, my, b);
         return true;
     }
 
     @Override
+    public void mouseMoved(double mx, double my) {
+        Win t = top();
+        if (t != null) t.move(mx, my);
+    }
+
+    @Override
+    public boolean keyReleased(int key, int scan, int mods) {
+        Win t = top();
+        if (focused == null && t != null && t.keyReleased(key, scan, mods)) return true;
+        return super.keyReleased(key, scan, mods);
+    }
+
+    @Override
     public boolean mouseScrolled(double mx, double my, double d) {
-        if (ownerAt(mx, my) instanceof Win w) w.scroll(d);
+        if (ownerAt(mx, my) instanceof Win w && !w.scrollAt(mx, my, d)) w.scroll(d);
         return true;
     }
 
@@ -676,6 +696,7 @@ public class ComputerScreen extends Screen {
             return true;
         }
         Win t = top();
+        if (t != null && t.keyFull(key, scan, mods)) return true;
         return t != null && t.key(key);
     }
 
@@ -689,6 +710,13 @@ public class ComputerScreen extends Screen {
     @Override
     public void tick() {
         for (Win w : new ArrayList<>(wins)) w.tick();
+    }
+
+    @Override
+    public void removed() {
+        super.removed();
+        // Chrome se ferme avec l'ordinateur (plus de son une fois l'écran quitté).
+        for (Win w : new ArrayList<>(wins)) if (w instanceof ChromeWin) w.closed();
     }
 
     @Override

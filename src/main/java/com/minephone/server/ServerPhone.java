@@ -40,6 +40,15 @@ public final class ServerPhone {
             for (String a : DEFAULT_APPS) apps.add(StringTag.valueOf(a));
             t.put("apps", apps);
         }
+        // Calendrier ajouté aux téléphones existants (une seule fois)
+        if (!t.getBoolean("calApp")) {
+            ListTag apps = t.getList("apps", Tag.TAG_STRING);
+            boolean has = false;
+            for (Tag x : apps) has |= x.getAsString().equals("calendrier");
+            if (!has) apps.add(StringTag.valueOf("calendrier"));
+            t.put("apps", apps);
+            t.putBoolean("calApp", true);
+        }
         return t.getUUID("pid");
     }
 
@@ -167,10 +176,15 @@ public final class ServerPhone {
 
     public static void handle(ServerPlayer p, CompoundTag t) {
         String a = t.getString("a");
+        if (t.hasUUID("id")) Devices.use(p, t.getUUID("id"));
         MinecraftServer server = p.server;
         PhoneData data = PhoneData.get(server);
         if (a.startsWith("gps_")) {
             ServerGps.handle(p, t);
+            return;
+        }
+        if (a.startsWith("store_")) {
+            ServerStore.handle(p, t);
             return;
         }
         if (a.equals("airpods")) {
@@ -684,6 +698,19 @@ public final class ServerPhone {
                 long sid = t.getLong("sid");
                 for (Tag x : data.snaps) {
                     CompoundTag s = (CompoundTag) x;
+                    // Message de groupe : on retient qui l'a lu (pour ne plus l'afficher comme nouveau)
+                    if (s.getLong("id") == sid && ServerGroups.isGroup(s.getString("t")) && !s.getString("f").equals(me)
+                            && ServerGroups.member(data, "snap", s.getString("t"), me)) {
+                        ListTag seen = s.getList("seen", Tag.TAG_STRING);
+                        boolean has = false;
+                        for (Tag y : seen) has |= y.getAsString().equals(me);
+                        if (!has) {
+                            seen.add(StringTag.valueOf(me));
+                            s.put("seen", seen);
+                            data.setDirty();
+                        }
+                        continue;
+                    }
                     if (s.getLong("id") == sid && s.getString("t").equals(me) && !s.getBoolean("o")) {
                         s.putBoolean("o", true);
                         CompoundTag r = new CompoundTag();

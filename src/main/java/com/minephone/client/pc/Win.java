@@ -31,6 +31,27 @@ public abstract class Win {
 
     public void scroll(double d) {}
 
+    /** Souris et clavier détaillés (navigateur Chrome) : false = non géré. */
+    public boolean press(double mx, double my, int b) {
+        return false;
+    }
+
+    public void release(double mx, double my, int b) {}
+
+    public void move(double mx, double my) {}
+
+    public boolean scrollAt(double mx, double my, double d) {
+        return false;
+    }
+
+    public boolean keyFull(int key, int scan, int mods) {
+        return false;
+    }
+
+    public boolean keyReleased(int key, int scan, int mods) {
+        return false;
+    }
+
     public void tick() {}
 
     public void closed() {}

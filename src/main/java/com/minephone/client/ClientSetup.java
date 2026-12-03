@@ -50,6 +50,10 @@ public final class ClientSetup {
 
     @Mod.EventBusSubscriber(modid = MinePhone.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
     public static final class ForgeEvents {
+        private static Minecraft mc0() {
+            return Minecraft.getInstance();
+        }
+
         private static int ringback, volTick;
 
         @SubscribeEvent
@@ -60,6 +64,15 @@ public final class ClientSetup {
             if (volTick % 5 == 0) Gps.tick();
             ClientBt.tick();
             AirPods.tick();
+            // Téléphone posé (coffre, sol, coffre de l'Ender…) : la musique s'arrête.
+            if (volTick % 20 == 0 && mc0().player != null && BackgroundMedia.playing()) {
+                boolean has = false;
+                var inv = mc0().player.getInventory();
+                for (int i = 0; i < inv.getContainerSize() && !has; i++)
+                    has = inv.getItem(i).getItem() instanceof com.minephone.item.PhoneItem;
+                has |= mc0().player.containerMenu.getCarried().getItem() instanceof com.minephone.item.PhoneItem;
+                if (!has) BackgroundMedia.stopAll();
+            }
             var mc = Minecraft.getInstance();
             if (mc.player == null) return;
             while (OPEN.consumeClick()) {

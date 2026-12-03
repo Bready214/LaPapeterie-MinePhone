@@ -190,7 +190,7 @@ public class GouvSite implements BrowserWin.Site {
             g.blit(skin, fx, fy, fs, fs, 40, 8, 8, 8, 64, 64);
         }
         int tx = px + ps + 8, ty = py;
-        String deliv = new java.text.SimpleDateFormat("dd/MM/yyyy").format(new java.util.Date(pm.getLong("delivre")));
+        String deliv = com.minephone.client.gui.Ui.dateNum(pm.getLong("delivre"));
         String[][] rows = {{"1.", pm.getString("nom")}, {"2.", pm.getString("prenom")},
                 {"3.", pm.getString("naissance") + " " + pm.getString("lieu")}, {"4a.", deliv}, {"5.", pm.getString("numero")}};
         for (String[] r : rows) {
@@ -250,7 +250,7 @@ public class GouvSite implements BrowserWin.Site {
             ty += 13;
         }
         Pc.scaled(g, "N° " + id.getString("numero"), x + w - 76, y + 24, 0.6f, Sites.TEXT);
-        String deliv = new java.text.SimpleDateFormat("dd/MM/yyyy").format(new java.util.Date(id.getLong("delivre")));
+        String deliv = com.minephone.client.gui.Ui.dateNum(id.getLong("delivre"));
         Pc.scaled(g, "Délivrée le " + deliv, x + w - 76, y + 31, 0.5f, Sites.GRAY);
         // Bande de lecture automatique
         String mrz = ("IDFRA" + id.getString("nom").replace(' ', '<') + "<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<").substring(0, 30);

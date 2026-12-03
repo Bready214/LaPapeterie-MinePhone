@@ -132,6 +132,8 @@ public final class ClientBt {
      * donc le même titre sur youtube.com (autre site, pas de conflit).
      */
     static String listenUrl(String url) {
+        // Identifiant exact de la vidéo lue par le téléphone (lecteur YouTube / YouTube Music)
+        if (url.startsWith("yt:")) return "https://www.youtube.com/watch?v=" + url.substring(3);
         if (!url.contains("music.youtube.com")) return url;
         var m = java.util.regex.Pattern.compile("[?&]v=([A-Za-z0-9_-]{6,})").matcher(url);
         return m.find() ? "https://www.youtube.com/watch?v=" + m.group(1) : url;
@@ -176,9 +178,16 @@ public final class ClientBt {
     }
 
     /** Ce que joue le téléphone du propriétaire : envoyé au serveur s'il y a du changement (ou toutes les 8 s). */
+    private static long lastPlayingAt;
+
     private static void report(String url, double pos, boolean paused) {
         if (connected == null) return;
         long now = System.currentTimeMillis();
+        // Plusieurs pages sondées : celle qui joue l'emporte sur une page en pause.
+        if (paused && now - lastPlayingAt < 2500) return;
+        if (!paused) lastPlayingAt = now;
+        // Page sans lecteur identifiable (ex. accueil YouTube Music) : rien à diffuser plutôt qu'une autre musique.
+        if (url.contains("music.youtube.com") && !url.contains("v=")) return;
         if (url.equals(lastUrl) && paused == lastPaused && now - lastSent < 8000) return;
         lastUrl = url;
         lastPaused = paused;
@@ -204,7 +213,9 @@ public final class ClientBt {
     }
 
     private static final String PROBE = "(function(){var m=document.querySelector('video,audio');"
-            + "if(!m)return;console.log('MPBT|'+m.currentTime+'|'+(m.paused?1:0)+'|'+location.href);})();";
+            + "if(!m)return;var id='';try{var mp=document.getElementById('movie_player');"
+            + "if(mp&&mp.getVideoData){id=mp.getVideoData().video_id||'';}}catch(e){}"
+            + "console.log('MPBT|'+m.currentTime+'|'+(m.paused?1:0)+'|'+(id?'yt:'+id:location.href));})();";
 
     /** Appelé à chaque tick client. */
     public static void tick() {
@@ -219,13 +230,16 @@ public final class ClientBt {
         for (var e : BackgroundMedia.all().values()) e.browser.executeJavaScript(OWN_PROBE, "", 0);
         var cur = com.minephone.client.gui.apps.BrowserApp.currentBrowser();
         if (cur != null) cur.executeJavaScript(OWN_PROBE, "", 0);
+        var pcb = com.minephone.client.pc.ChromeWin.currentBrowser();
+        if (pcb != null) pcb.executeJavaScript(OWN_PROBE, "", 0);
         boolean own = ownPlaying();
         // Propriétaire : on sonde le navigateur qui joue la musique.
         if (connected != null) {
-            MCEFBrowser src = null;
-            for (var e : BackgroundMedia.all().values()) if (!e.paused) src = e.browser;
-            if (src == null) src = com.minephone.client.gui.apps.BrowserApp.currentBrowser();
-            if (src != null) src.executeJavaScript(PROBE, "", 0);
+            for (var e : BackgroundMedia.all().values()) e.browser.executeJavaScript(PROBE, "", 0);
+            var open = com.minephone.client.gui.apps.BrowserApp.currentBrowser();
+            if (open != null) open.executeJavaScript(PROBE, "", 0);
+            var pc = com.minephone.client.pc.ChromeWin.currentBrowser();
+            if (pc != null && Minecraft.getInstance().screen instanceof com.minephone.client.pc.ComputerScreen) pc.executeJavaScript(PROBE, "", 0);
         }
         // Auditeurs : un navigateur caché par enceinte proche.
         String dim = mc.level == null ? "" : mc.level.dimension().location().toString();

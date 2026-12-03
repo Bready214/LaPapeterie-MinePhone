@@ -74,6 +74,13 @@ public final class Pc {
                 Ui.circle(g, x + s / 2, y + s / 2, (int) (s / 2 - 3 * k), 0xFF3FC4A4);
                 g.fill(x + (int) (5 * k), y + (int) (7 * k), x + (int) (12 * k), y + (int) (10 * k), 0xFFFFFFFF);
             }
+            case "chrome" -> {
+                Ui.circle(g, x + s / 2, y + s / 2, s / 2, 0xFFDB4437);
+                g.fill(x + s / 2, y + s / 2, x + s, y + s, 0xFF0F9D58);
+                g.fill(x, y + s / 2, x + s / 2, y + s, 0xFFF4B400);
+                Ui.circle(g, x + s / 2, y + s / 2, (int) (4 * k), 0xFFFFFFFF);
+                Ui.circle(g, x + s / 2, y + s / 2, (int) (3 * k), 0xFF4285F4);
+            }
             case "settings" -> {
                 Ui.circle(g, x + s / 2, y + s / 2, s / 2, 0xFF6B6B6B);
                 Ui.circle(g, x + s / 2, y + s / 2, (int) (3 * k), 0xFFE0E0E0);

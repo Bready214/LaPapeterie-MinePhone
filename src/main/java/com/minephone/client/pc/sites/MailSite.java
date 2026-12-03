@@ -134,7 +134,7 @@ public class MailSite implements BrowserWin.Site {
             Sites.box(g, lx, cy, lw, 22, 0xFFFFFFFF, Sites.LINE);
             Pc.text(g, "§l" + Pc.clip(m.getString("subj"), lw - 16), lx + 8, cy + 3, Sites.TEXT);
             Pc.scaled(g, (folder.equals("in") ? "De " + m.getString("from") : "À " + m.getString("to")) + " · "
-                    + new java.text.SimpleDateFormat("dd/MM HH:mm").format(new java.util.Date(m.getLong("ts"))), lx + 8, cy + 13, 0.65f, Sites.GRAY);
+                    + com.minephone.client.gui.Ui.dateTime(m.getLong("ts")), lx + 8, cy + 13, 0.65f, Sites.GRAY);
             int by = Sites.para(g, m.getString("body").replace("\n", "  "), lx + 8, cy + 30, lw - 16, Sites.TEXT);
             Sites.btn(os, g, "‹ Retour", lx, by + 8, 50, 14, 0xFFEEEEEE, Sites.TEXT, () -> open = -1);
             if (folder.equals("in")) {
@@ -162,7 +162,7 @@ public class MailSite implements BrowserWin.Site {
             String who = folder.equals("in") ? m.getString("from") : m.getString("to");
             Pc.text(g, (unread ? "§l" : "") + Pc.clip(who, lw / 2), lx + 6, cy + 3, Sites.TEXT);
             Pc.scaled(g, Pc.clip(m.getString("subj"), (int) ((lw - 12) / 0.7f)), lx + 6, cy + 13, 0.7f, Sites.GRAY);
-            String d = new java.text.SimpleDateFormat("dd/MM HH:mm").format(new java.util.Date(m.getLong("ts")));
+            String d = com.minephone.client.gui.Ui.dateTime(m.getLong("ts"));
             Pc.scaled(g, d, lx + lw - 52, cy + 4, 0.65f, Sites.GRAY);
             long id = m.getLong("id");
             os.hit(lx, cy, lw, 22, () -> {

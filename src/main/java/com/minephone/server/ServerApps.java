@@ -23,9 +23,9 @@ public final class ServerApps {
 
     private static void open(ServerPlayer p, PhoneData d, String app, String email) {
         CompoundTag all = sessions(d);
-        CompoundTag m = all.getCompound(p.getUUID().toString());
+        CompoundTag m = Devices.of(all, p);
         m.putString(app, email);
-        all.put(p.getUUID().toString(), m);
+        all.put(Devices.key(p), m);
         d.setDirty();
     }
 
@@ -43,7 +43,7 @@ public final class ServerApps {
     }
 
     public static String session(ServerPlayer p, String app) {
-        CompoundTag m = sessions(PhoneData.get(p.server)).getCompound(p.getUUID().toString());
+        CompoundTag m = Devices.of(sessions(PhoneData.get(p.server)), p);
         return m.contains(app) ? m.getString(app) : null;
     }
 
@@ -54,7 +54,7 @@ public final class ServerApps {
     static void renameSessions(PhoneData d, String old, String neu) {
         for (String u : sessions(d).getAllKeys()) {
             CompoundTag m = sessions(d).getCompound(u);
-            for (String app : m.getAllKeys()) if (m.getString(app).equals(old)) m.putString(app, neu);
+            for (String app : m.getAllKeys()) if (m.get(app) instanceof net.minecraft.nbt.StringTag && m.getString(app).equals(old)) m.putString(app, neu);
         }
     }
 
@@ -62,7 +62,7 @@ public final class ServerApps {
     static void dropSessions(PhoneData d, Set<String> keys) {
         for (String u : sessions(d).getAllKeys()) {
             CompoundTag m = sessions(d).getCompound(u);
-            for (String app : new ArrayList<>(m.getAllKeys())) if (keys.contains(m.getString(app))) m.remove(app);
+            for (String app : new ArrayList<>(m.getAllKeys())) if (m.get(app) instanceof net.minecraft.nbt.StringTag && keys.contains(m.getString(app))) m.remove(app);
         }
     }
 
@@ -213,7 +213,7 @@ public final class ServerApps {
             }
             case "app_logout" -> {
                 String app = t.getString("app");
-                sessions(d).getCompound(p.getUUID().toString()).remove(app);
+                Devices.of(sessions(d), p).remove(app);
                 d.setDirty();
                 reply(p, app, null);
                 return true;

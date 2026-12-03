@@ -84,7 +84,7 @@ public class BankSite implements BrowserWin.Site {
         }
         if (pro) return banker(os, g, x, y, mx, cy, mw);
         Pc.scaled(g, "§lBonjour " + ClientEco.player, mx, cy, 1.25f, Sites.TEXT);
-        Pc.scaled(g, new java.text.SimpleDateFormat("EEEE d MMMM", java.util.Locale.FRENCH).format(new java.util.Date()), mx, cy + 14, 0.7f, Sites.GRAY);
+        Pc.scaled(g, com.minephone.WorldCalendar.today(net.minecraft.client.Minecraft.getInstance().level).full(), mx, cy + 14, 0.7f, Sites.GRAY);
         cy += 28;
         // Carte du compte + RIB (côte à côte sur PC, empilés sur mobile)
         int cardW = mob ? mw : (mw - 10) * 3 / 5, ribW = mob ? mw : mw - 10 - cardW;
@@ -160,7 +160,7 @@ public class BankSite implements BrowserWin.Site {
                 }
                 String mm = (amt > 0 ? "+" : "") + ClientEco.money(amt);
                 Pc.text(g, "§l" + mm, mx + 10, ly + 2, amt > 0 ? TEAL : Sites.TEXT);
-                Pc.scaled(g, new java.text.SimpleDateFormat("dd/MM/yyyy 'à' HH:mm:ss").format(new java.util.Date(h.getLong("ts")))
+                Pc.scaled(g, com.minephone.client.gui.Ui.dateNum(h.getLong("ts")) + " à " + com.minephone.client.gui.Ui.time(h.getLong("ts"))
                         + "  ·  Solde après : " + ClientEco.money(ClientEco.balanceAfter(idx)), mx + 10, ly + 13, 0.65f, Sites.GRAY);
                 cy += bh + 2;
                 continue;
@@ -168,7 +168,7 @@ public class BankSite implements BrowserWin.Site {
             boolean inc = amt > 0;
             com.minephone.client.gui.Ui.circle(g, mx + 12, cy + 8, 6, inc ? 0xFFE6F6F1 : 0xFFEFF1F4);
             Pc.centered(g, inc ? "↓" : "↑", mx + 12, cy + 4, inc ? TEAL : Sites.GRAY);
-            String date = new java.text.SimpleDateFormat("dd/MM HH:mm").format(new java.util.Date(h.getLong("ts")));
+            String date = com.minephone.client.gui.Ui.dateTime(h.getLong("ts"));
             int lw = mw - (mob ? 90 : 160);
             Pc.scaled(g, Pc.clip(h.getString("label").isEmpty() ? (inc ? "Virement reçu" : "Paiement") : h.getString("label"), (int) (lw / 0.8f)),
                     mx + 24, cy + 3, 0.8f, Sites.TEXT);

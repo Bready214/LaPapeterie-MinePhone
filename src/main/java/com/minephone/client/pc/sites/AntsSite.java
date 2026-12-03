@@ -38,7 +38,7 @@ public class AntsSite implements BrowserWin.Site {
     }
 
     private static String date(long ts) {
-        return new java.text.SimpleDateFormat("dd/MM/yy").format(new java.util.Date(ts));
+        return com.minephone.client.gui.Ui.dateNum(ts);
     }
 
     public int render(BrowserWin b, ComputerScreen os, GuiGraphics g, int x, int y, int w, int viewH) {

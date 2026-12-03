@@ -139,6 +139,7 @@ public class MinePhone {
         MinecraftForge.EVENT_BUS.addListener(this::serverTick);
         MinecraftForge.EVENT_BUS.addListener(this::logout);
         MinecraftForge.EVENT_BUS.addListener(this::commands);
+        MinecraftForge.EVENT_BUS.addListener(com.minephone.server.ServerCalendar::onCommand);
         MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.server.ServerStartingEvent e) -> com.minephone.server.ServerCalendar.start());
         MinecraftForge.EVENT_BUS.addListener(this::prefecture);
         MinecraftForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent e) -> {

@@ -382,8 +382,9 @@ public final class Gps {
 
     /** Heure d'arrivée (heure réelle). */
     public static String eta() {
-        long t = System.currentTimeMillis() + (long) (remaining() / speed() * 1000);
-        return new java.text.SimpleDateFormat("HH:mm").format(new Date(t));
+        var l = net.minecraft.client.Minecraft.getInstance().level;
+        long now = l == null ? 0 : l.getDayTime();
+        return com.minephone.client.gui.Ui.hm(now + (long) (remaining() / speed() * 20));
     }
 
     public static void say(String text) {

@@ -13,6 +13,8 @@ import net.minecraft.nbt.Tag;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
 import java.util.UUID;
 
 /** État du téléphone ouvert côté client + réception des paquets du serveur. */
@@ -41,6 +43,9 @@ public final class ClientPhone {
     /** Carte Snap : amis visibles et mode fantôme. */
     public static final List<CompoundTag> snapMap = new ArrayList<>();
     public static boolean snapGhost;
+    /** Store : notes moyennes et avis reçus du serveur. */
+    public static CompoundTag storeAvgs = new CompoundTag();
+    public static final Map<String, CompoundTag> storeReviews = new HashMap<>();
     public static CompoundTag online = new CompoundTag();
     /** Accusés de lecture : numéro → {id, ts} du dernier de mes messages qu'il a lu. */
     public static CompoundTag reads = new CompoundTag();
@@ -143,6 +148,12 @@ public final class ClientPhone {
         CompoundTag t = action("save");
         t.put("apps", l.copy());
         Net.toServer(t);
+    }
+
+    /** Snap de groupe : « ouvert » pour moi si je l'ai déjà lu (liste « seen » tenue par le serveur). */
+    private static void groupSeen(CompoundTag sn) {
+        if (!Groups.is(sn.getString("t"))) return;
+        for (Tag x : sn.getList("seen", Tag.TAG_STRING)) if (x.getAsString().equals(snapKey)) sn.putBoolean("o", true);
     }
 
     public static void saveSettings() {
@@ -366,6 +377,7 @@ public final class ClientPhone {
             case "snap_sync" -> {
                 snapKey = t.getString("key");
                 fill(snaps, t.getList("snaps", Tag.TAG_COMPOUND));
+                for (CompoundTag sn : snaps) groupSeen(sn);
                 fill(stories, t.getList("stories", Tag.TAG_COMPOUND));
                 scores = t.getCompound("scores");
                 snapWarn = t.getCompound("warn");
@@ -380,6 +392,7 @@ public final class ClientPhone {
             }
             case "snap" -> {
                 CompoundTag s = t.getCompound("s");
+                groupSeen(s);
                 if (s.getString("ty").equals("text")) typing.remove("snap:" + s.getString("f"));
                 snaps.removeIf(x -> x.getLong("id") == s.getLong("id"));
                 snaps.add(s);
@@ -398,6 +411,10 @@ public final class ClientPhone {
             case "wx_zones" -> ClientWeather.receive(t);
             case "cal" -> com.minephone.WorldCalendar.fromTag(t);
             case "airpods" -> AirPods.handle(t);
+            case "store_reviews" -> {
+                storeAvgs = t.getCompound("avgs");
+                storeReviews.put(t.getString("app"), t);
+            }
             case "snap_map" -> {
                 snapMap.clear();
                 for (Tag x : t.getList("l", Tag.TAG_COMPOUND)) snapMap.add((CompoundTag) x);

@@ -162,13 +162,50 @@ public final class Ui {
         g.pose().popPose();
     }
 
+    /** Texte à l'échelle {@code scale}, réduite si besoin pour tenir dans {@code maxW} pixels. */
+    public static void fit(GuiGraphics g, String s, float x, float y, int maxW, float scale, int color, boolean center) {
+        int tw = font().width(s);
+        float k = tw * scale > maxW && tw > 0 ? Math.max(0.4f, maxW / (float) tw) : scale;
+        scaled(g, s, x, y + (scale - k) * 4, k, color, center);
+    }
+
     public static String duration(long ms) {
         long s = ms / 1000;
         return String.format("%d:%02d", s / 60, s % 60);
     }
 
+    /** Instant du monde (getDayTime) correspondant à une heure réelle, estimé depuis l'heure du monde actuelle. */
+    public static long gt(long ts) {
+        var l = Minecraft.getInstance().level;
+        if (l == null) return 0;
+        return Math.max(0, l.getDayTime() - (System.currentTimeMillis() - ts) / 50);
+    }
+
+    /** Heure du monde « HH:mm » d'un instant du monde. */
+    public static String hm(long gt) {
+        long dt = Math.floorMod(gt + 6000, 24000);
+        return String.format("%02d:%02d", dt / 1000, dt % 1000 * 60 / 1000);
+    }
+
+    /** Heure Minecraft d'un horodatage réel. */
     public static String time(long ts) {
-        return new java.text.SimpleDateFormat("HH:mm").format(new java.util.Date(ts));
+        return hm(gt(ts));
+    }
+
+    /** « 22/03/2010 » (date du monde) d'un horodatage réel. */
+    public static String dateNum(long ts) {
+        return com.minephone.WorldCalendar.ofTime(gt(ts)).numeric();
+    }
+
+    /** « 22/03 14:05 » (date et heure du monde) d'un horodatage réel. */
+    public static String dateTime(long ts) {
+        String n = dateNum(ts);
+        return n.substring(0, 5) + " " + time(ts);
+    }
+
+    /** « Mardi 22 Mars 2010 » d'un horodatage réel. */
+    public static String dateFull(long ts) {
+        return com.minephone.WorldCalendar.ofTime(gt(ts)).full();
     }
 
     /** Heure du monde Minecraft (6:00 au lever du jour). */
@@ -189,17 +226,17 @@ public final class Ui {
         long now = l.getDayTime();
         long gt = m.contains("gt") ? m.getLong("gt") : now - Math.max(0, System.currentTimeMillis() - m.getLong("ts")) / 50;
         if (gt < 0) gt = 0;
-        long dt = (gt + 6000) % 24000;
-        String hm = String.format("%02d:%02d", dt / 1000, dt % 1000 * 60 / 1000);
+        String hm = hm(gt);
         long dayOf = gt / 24000, today = now / 24000; // même « Jour N » que l'écran du téléphone
         return dayOf == today ? hm : com.minephone.WorldCalendar.ofTime(gt).shortText() + " · " + hm;
     }
 
+    /** « 14:05 » le jour même (du monde), sinon « Mar. 22 Mars ». */
     public static String day(long ts) {
-        var f = new java.text.SimpleDateFormat("d MMM", java.util.Locale.FRENCH);
-        long now = System.currentTimeMillis();
-        if (now - ts < 24L * 3600 * 1000 && new java.util.Date(ts).getDate() == new java.util.Date(now).getDate()) return time(ts);
-        return f.format(new java.util.Date(ts));
+        var l = Minecraft.getInstance().level;
+        long g = gt(ts);
+        if (l != null && Math.floorDiv(g, 24000) == Math.floorDiv(l.getDayTime(), 24000)) return hm(g);
+        return com.minephone.WorldCalendar.ofTime(g).shortText();
     }
 
     /** Icône Wi-Fi (éventail, 9 x 7 px). */

@@ -17,7 +17,7 @@ public final class Apps {
     static {
         add("messages", "iMessage", "Apple", "Messages, photos et liens", "Réseaux", 0, true, MessagesApp::new);
         add("phone", "Téléphone", "Apple", "Appels et contacts", "Utilitaires", 0, true, PhoneApp::new);
-        add("internet", "Internet", "Apple", "Navigateur web", "Utilitaires", 0, true, IntranetApp::new);
+        add("internet", "Safari", "Apple", "Navigateur web", "Utilitaires", 0, true, IntranetApp::new);
         add("camera", "Appareil photo", "Apple", "Photos et selfies", "Photo", 0, true, CameraApp::new);
         add("photos", "Photos", "Apple", "Ta galerie", "Photo", 0, true, PhotosApp::new);
         add("settings", "Réglages", "Apple", "Réglages du téléphone", "Utilitaires", 0, true, SettingsApp::new);
@@ -37,12 +37,14 @@ public final class Apps {
                 "Finance", 64.2f, false, BankApp::new);
         add("minebusiness", "MineBusiness", "Mairie", "Crée ton entreprise, gère son compte bancaire, ses membres et ses ventes.",
                 "Finance", 22.6f, false, MineBusinessApp::new);
+        add("chrome", "Chrome", "Google", "Le vrai navigateur Internet : tous les sites du web (Wi-Fi ou données nécessaires).",
+                "Utilitaires", 128.3f, false, () -> new BrowserApp("https://www.google.com", false));
         add("youtube", "YouTube", "Google", "Regarde des vidéos du monde entier.", "Vidéo", 142.5f, false,
                 () -> new BrowserApp("https://m.youtube.com", true));
         add("serpent", "Serpent", "Pixel Studio", "Mange les pommes, grandis, et ne te mords pas la queue.", "Jeux", 12.1f, false, SnakeApp::new);
         add("fusion", "Fusion", "Pixel Studio", "Fais glisser les tuiles et fusionne-les jusqu'à 2048.", "Jeux", 9.8f, false, FusionApp::new);
         add("envol", "Envol", "Pixel Studio", "Tape pour voler entre les tuyaux. Combien de points ?", "Jeux", 15.4f, false, FlyApp::new);
-        add("calendrier", "Calendrier", "Apple", "La date du monde, les mois et tes événements.", "Productivité", 4.2f, false, CalendarApp::new);
+        add("calendrier", "Calendrier", "Apple", "La date du monde, les mois et tes événements.", "Productivité", 0, true, CalendarApp::new);
         add("meteo", "Météo", "Apple", "La météo de ton monde Minecraft.", "Utilitaires", 6.3f, false, WeatherApp::new);
         add("gps", "GPS", "MineMaps", "Itinéraire jusqu'à des coordonnées : durée, distance, heure d'arrivée et guidage vocal.",
                 "Navigation", 54.7f, false, GpsApp::new);
@@ -205,6 +207,15 @@ public final class Apps {
                 String wn = cd.weekdayName();
                 Ui.scaled(g, wn.length() > 3 ? wn.substring(0, 3) : wn, x + s / 2f, y + 3 * k, 0.55f * k, 0xFFFF3B30, true);
                 Ui.scaled(g, String.valueOf(cd.day()), x + s / 2f, y + 11 * k, 1.5f * k, 0xFF000000, true);
+            }
+            case "chrome" -> {
+                Ui.roundRect(g, x, y, s, s, r, 0xFFFFFFFF);
+                int cx = x + s / 2, cy = y + s / 2, rr = (int) (12 * k);
+                Ui.circle(g, cx, cy, rr, 0xFFDB4437);
+                g.fill(cx, cy, cx + rr, cy + rr, 0xFF0F9D58);
+                g.fill(cx - rr, cy, cx, cy + rr, 0xFFF4B400);
+                Ui.circle(g, cx, cy, (int) (6 * k), 0xFFFFFFFF);
+                Ui.circle(g, cx, cy, (int) (4 * k), 0xFF4285F4);
             }
             case "meteo" -> {
                 Ui.roundRectV(g, x, y, s, s, r, 0xFF4FA3F7, 0xFF1D6FD6);

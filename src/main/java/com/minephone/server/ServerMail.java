@@ -30,15 +30,38 @@ public final class ServerMail {
 
     /** Adresse de la session du joueur, ou null. */
     static String email(ServerPlayer p) {
+        CompoundTag m = Devices.of(phoneSess(PhoneData.get(p.server)), p);
+        if (m.contains("mail")) return m.getString("mail");
+        // Sans téléphone (ordinateur) : session du joueur
         CompoundTag s = sessions(PhoneData.get(p.server));
         String k = p.getUUID().toString();
-        return s.contains(k) ? s.getString(k) : null;
+        return Devices.phone(p) == null && s.contains(k) ? s.getString(k) : null;
     }
 
     private static void open(ServerPlayer p, String email) {
         PhoneData d = PhoneData.get(p.server);
-        sessions(d).putString(p.getUUID().toString(), email);
+        if (Devices.phone(p) != null) {
+            CompoundTag all = phoneSess(d);
+            CompoundTag m = Devices.of(all, p);
+            m.putString("mail", email);
+            all.put(Devices.key(p), m);
+        } else sessions(d).putString(p.getUUID().toString(), email);
         d.setDirty();
+    }
+
+    /** Sessions mail des téléphones (même rangement que les comptes d'applis). */
+    private static CompoundTag phoneSess(PhoneData d) {
+        if (!d.gram.contains("mailDev")) {
+            // Reprise : l'ancienne session du joueur devient celle de son téléphone (clé « mail »).
+            CompoundTag all = new CompoundTag(), old = sessions(d);
+            for (String k : old.getAllKeys()) {
+                CompoundTag m = new CompoundTag();
+                m.putString("mail", old.getString(k));
+                all.put(k, m);
+            }
+            d.gram.put("mailDev", all);
+        }
+        return d.gram.getCompound("mailDev");
     }
 
     private ServerMail() {}
@@ -144,12 +167,16 @@ public final class ServerMail {
     static void renameSessions(PhoneData d, String old, String neu) {
         CompoundTag s = sessions(d);
         for (String k : s.getAllKeys()) if (s.getString(k).equals(old)) s.putString(k, neu);
+        CompoundTag dev = phoneSess(d);
+        for (String k : dev.getAllKeys()) if (dev.getCompound(k).getString("mail").equals(old)) dev.getCompound(k).putString("mail", neu);
     }
 
     /** Ferme les sessions ouvertes sur ces adresses. */
     static void dropSessions(PhoneData d, java.util.Set<String> emails) {
         CompoundTag s = sessions(d);
         for (String k : new java.util.ArrayList<>(s.getAllKeys())) if (emails.contains(s.getString(k))) s.remove(k);
+        CompoundTag dev = phoneSess(d);
+        for (String k : dev.getAllKeys()) if (emails.contains(dev.getCompound(k).getString("mail"))) dev.getCompound(k).remove("mail");
     }
 
     /** Crée la boîte particulière prénom.nom@minemail.fr (numéro ajouté si déjà prise) et ouvre la session. */
@@ -285,8 +312,10 @@ public final class ServerMail {
                 ServerEco.sync(p);
             }
             case "mail_logout" -> {
-                sessions(PhoneData.get(p.server)).remove(p.getUUID().toString());
-                PhoneData.get(p.server).setDirty();
+                PhoneData dd = PhoneData.get(p.server);
+                if (Devices.phone(p) != null) Devices.of(phoneSess(dd), p).remove("mail");
+                else sessions(dd).remove(p.getUUID().toString());
+                dd.setDirty();
                 ServerEco.sync(p);
             }
             case "mail_send" -> {

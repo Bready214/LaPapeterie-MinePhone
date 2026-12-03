@@ -8,7 +8,6 @@ import com.minephone.client.gui.Ui;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.nbt.CompoundTag;
 
-import java.text.SimpleDateFormat;
 import java.util.Date;
 
 /** Appli CréditCraft, façon appli bancaire : compte, actions rapides, opérations par jour, virements, RIB, profil. */
@@ -148,7 +147,7 @@ public class BankApp extends App {
         Ui.roundRect(g, x + 8, cy, w - 16, ch, 12, card());
         Ui.scaled(g, "Compte courant", x + 18, cy + 9, 0.75f, Ui.sub(), false);
         String bal = hideBalance ? "•••• €" : ClientEco.money(ClientEco.balance());
-        Ui.scaled(g, "§l" + bal, x + 18, cy + 22, 1.7f, Ui.fg(), false);
+        Ui.fit(g, "§l" + bal, x + 18, cy + 22, w - 44, 1.7f, Ui.fg(), false);
         Ui.scaled(g, hideBalance ? "◉" : "◎", x + w - 22, cy + 9, 1f, Ui.sub(), true);
         os.hit(x + w - 32, cy + 4, 20, 16, () -> hideBalance = !hideBalance);
         String ib = ClientEco.iban();
@@ -163,7 +162,7 @@ public class BankApp extends App {
             int ax = x + 8 + i * aw + aw / 2;
             Ui.circle(g, ax, cy + 12, 11, Ui.dark() ? 0xFF1E2833 : 0xFFE6F6F1);
             Ui.scaled(g, acts[i][0], ax, cy + 8, 1.1f, TEAL, true);
-            Ui.scaled(g, acts[i][1], ax, cy + 27, 0.58f, Ui.fg(), true);
+            Ui.fit(g, acts[i][1], ax, cy + 27, aw - 2, 0.58f, Ui.fg(), true);
             int k = i;
             os.hit(ax - aw / 2, cy, aw, 34, () -> {
                 switch (k) {
@@ -197,10 +196,10 @@ public class BankApp extends App {
         Ui.roundRect(g, x + 8, cy, w - 16, 34, 10, card());
         int half = (w - 16) / 2;
         Ui.scaled(g, "Entrées (30 j)", x + 16, cy + 6, 0.6f, Ui.sub(), false);
-        Ui.text(g, "+" + ClientEco.money(in), x + 16, cy + 17, GREEN);
+        Ui.fit(g, "+" + ClientEco.money(in), x + 16, cy + 17, half - 14, 1f, GREEN, false);
         g.fill(x + 8 + half, cy + 6, x + 9 + half, cy + 28, Ui.dark() ? 0xFF222A35 : 0xFFE3E7EC);
         Ui.scaled(g, "Sorties (30 j)", x + 16 + half, cy + 6, 0.6f, Ui.sub(), false);
-        Ui.text(g, "-" + ClientEco.money(out), x + 16 + half, cy + 17, Ui.fg());
+        Ui.fit(g, "-" + ClientEco.money(out), x + 16 + half, cy + 17, half - 14, 1f, Ui.fg(), false);
         cy += 42;
         // Opérations récentes
         Ui.text(g, "§lOpérations récentes", x + 10, cy, Ui.fg());
@@ -224,12 +223,11 @@ public class BankApp extends App {
             Ui.scaled(g, Ui.clip(font, "Aucune opération pour le moment", (int) ((w - 28) / 0.75f)), x + w / 2f, cy + 12, 0.75f, Ui.sub(), true);
             return cy + 36;
         }
-        SimpleDateFormat day = new SimpleDateFormat("EEEE d MMMM", java.util.Locale.FRENCH);
         String lastDay = "";
         int n = Math.min(max, hist.size());
         for (int idx = 0; idx < n; idx++) {
             CompoundTag hh = hist.get(idx);
-            String d = day.format(new Date(hh.getLong("ts")));
+            String d = Ui.dateFull(hh.getLong("ts"));
             if (!d.equals(lastDay)) {
                 lastDay = d;
                 Ui.scaled(g, Character.toUpperCase(d.charAt(0)) + d.substring(1), x + 10, cy + 2, 0.65f, Ui.sub(), false);
@@ -241,11 +239,12 @@ public class BankApp extends App {
             Ui.circle(g, x + 21, cy + 13, 8, inc ? (Ui.dark() ? 0xFF15382F : 0xFFE6F6F1) : (Ui.dark() ? 0xFF2A2F36 : 0xFFEFF1F4));
             Ui.centered(g, inc ? "↓" : "↑", x + 21, cy + 9, inc ? GREEN : Ui.sub());
             String lab = hh.getString("label").isEmpty() ? (inc ? "Virement reçu" : "Paiement") : hh.getString("label");
-            g.drawString(font, Ui.clip(font, lab, w - 100), x + 34, cy + 4, Ui.fg(), false);
-            Ui.scaled(g, new SimpleDateFormat("HH:mm").format(new Date(hh.getLong("ts"))) + (inc ? " · Crédit" : " · Débit"),
-                    x + 34, cy + 15, 0.6f, Ui.sub(), false);
             String m = (inc ? "+" : "") + ClientEco.money(amt);
-            g.drawString(font, m, x + w - 14 - font.width(m), cy + 9, inc ? GREEN : Ui.fg(), false);
+            int mw = Math.min(font.width(m), (w - 60) / 2);
+            Ui.fit(g, m, x + w - 14 - mw, cy + 9, mw, 1f, inc ? GREEN : Ui.fg(), false);
+            g.drawString(font, Ui.clip(font, lab, w - 56 - mw), x + 34, cy + 4, Ui.fg(), false);
+            Ui.scaled(g, Ui.time(hh.getLong("ts")) + (inc ? " · Crédit" : " · Débit"),
+                    x + 34, cy + 15, 0.6f, Ui.sub(), false);
             int sel = idx;
             os.hit(x + 8, cy, w - 16, 26, () -> {
                 op = hh;
@@ -448,7 +447,7 @@ public class BankApp extends App {
         }
         ly += 4;
         Ui.scaled(g, "Date", x + 16, ly, 0.65f, Ui.sub(), false);
-        Ui.text(g, new SimpleDateFormat("dd/MM/yyyy 'à' HH:mm:ss").format(new Date(op.getLong("ts"))), x + 16, ly + 8, Ui.fg());
+        Ui.text(g, Ui.dateNum(op.getLong("ts")) + " à " + Ui.time(op.getLong("ts")), x + 16, ly + 8, Ui.fg());
         ly += 22;
         Ui.scaled(g, "Solde après l'opération", x + 16, ly, 0.65f, Ui.sub(), false);
         Ui.text(g, ClientEco.money(opBal), x + 16, ly + 8, Ui.fg());

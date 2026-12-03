@@ -29,6 +29,7 @@ public class AppLogin {
 
     public static void send(String a, CompoundTag t) {
         t.putString("a", a);
+        if (com.minephone.client.ClientPhone.id != null && !t.hasUUID("id")) t.putUUID("id", com.minephone.client.ClientPhone.id);
         Net.toServer(t);
     }
 

@@ -289,6 +289,7 @@ public class MineChatsApp extends App {
         shownAt = System.currentTimeMillis();
         if (com.minephone.client.VideoCache.isVideo(current.getLong("p"))) com.minephone.client.VideoCache.play(current.getLong("p"));
         if (!viewingStory) {
+            current.putBoolean("o", true);
             CompoundTag t = ClientPhone.action("snap_open");
             t.putLong("sid", current.getLong("id"));
             Net.toServer(t);
@@ -604,13 +605,13 @@ public class MineChatsApp extends App {
             }
             int hb = (w - 24) / 2;
             Ui.roundRect(g, x + 8, ry, hb, 16, 8, Ui.dark() ? 0xFF2C2C2E : 0xFFEDEDF0);
-            Ui.centered(g, "🖼 Story galerie", x + 8 + hb / 2, ry + 4, Ui.fg());
+            Ui.fit(g, "Story galerie", x + 8 + hb / 2f, ry + 4, hb - 6, 1f, Ui.fg(), true);
             os.hit(x + 8, ry, hb, 16, () -> {
                 page = "gallery";
                 scroll = 0;
             });
             Ui.roundRect(g, x + 16 + hb, ry, hb, 16, 8, Ui.dark() ? 0xFF2C2C2E : 0xFFEDEDF0);
-            Ui.centered(g, "⟲ Souvenirs" + (ClientPhone.snapMem.isEmpty() ? "" : " (" + ClientPhone.snapMem.size() + ")"), x + 16 + hb + hb / 2, ry + 4, Ui.fg());
+            Ui.fit(g, "Souvenirs" + (ClientPhone.snapMem.isEmpty() ? "" : " (" + ClientPhone.snapMem.size() + ")"), x + 16 + hb + hb / 2f, ry + 4, hb - 6, 1f, Ui.fg(), true);
             os.hit(x + 16 + hb, ry, hb, 16, () -> {
                 page = "memories";
                 scroll = 0;
@@ -624,7 +625,7 @@ public class MineChatsApp extends App {
                 ry += 14;
             }
             ry += 6;
-            Ui.text(g, "Découvrir · Suggestions publiques", x + 8, ry, Ui.fg());
+            Ui.fit(g, "Découvrir · Suggestions publiques", x + 8, ry, w - 16, 1f, Ui.fg(), false);
             ry += 12;
             ry = storyGrid(g, publicBy, ry, true);
             if (publicBy.isEmpty()) {

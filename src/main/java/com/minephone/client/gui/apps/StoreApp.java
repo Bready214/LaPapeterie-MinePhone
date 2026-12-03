@@ -31,6 +31,22 @@ public class StoreApp extends App {
         }
     }
 
+    private final com.minephone.client.gui.TextField review = new com.minephone.client.gui.TextField("Écris ton avis (facultatif)").emoji();
+    private int myStars;
+    private String loaded = "";
+
+    @Override
+    public void open(String arg) {
+        review.maxLen = 200;
+        com.minephone.network.Net.toServer(storeTag("store_get", "messages"));
+    }
+
+    private static net.minecraft.nbt.CompoundTag storeTag(String a, String app) {
+        var t = ClientPhone.action(a);
+        t.putString("app", app);
+        return t;
+    }
+
     @Override
     public boolean back() {
         if (!detail.isEmpty()) {
@@ -137,7 +153,9 @@ public class StoreApp extends App {
             }
             Apps.drawIcon(g, i.id(), x + 8, cy, 24);
             Ui.text(g, Ui.clip(font, i.name(), w - 100), x + 38, cy + 3, Ui.fg());
-            g.drawString(font, Ui.clip(font, i.category(), w - 100), x + 38, cy + 14, Ui.sub(), false);
+            float av = ClientPhone.storeAvgs.getFloat(i.id());
+            String sub = i.category() + (av > 0 ? String.format(" · %.1f ★", av) : "");
+            g.drawString(font, Ui.clip(font, sub, w - 100), x + 38, cy + 14, Ui.sub(), false);
             os.hit(x, cy, w - 60, 26, () -> detail = i.id());
             getButton(g, i.id(), x + w - 56, cy + 5);
             g.fill(x + 38, cy + 27, x + w, cy + 28, Ui.sep());
@@ -148,10 +166,19 @@ public class StoreApp extends App {
 
     private void renderDetail(GuiGraphics g) {
         Apps.Info i = Apps.ALL.get(detail);
-        navBar(g, "", "Retour", () -> detail = "", null, null);
-        int dy = y + TOP + 26;
+        if (!loaded.equals(detail)) {
+            loaded = detail;
+            myStars = 0;
+            review.value = "";
+            scroll = 0;
+            com.minephone.network.Net.toServer(storeTag("store_get", detail));
+        }
+        net.minecraft.nbt.CompoundTag rv = ClientPhone.storeReviews.get(detail);
+        int top = y + TOP + 20;
+        os.pushClip(g, x, top, x + w, y + h);
+        int dy = top + 6 - scroll;
         Apps.drawIcon(g, i.id(), x + 10, dy, 48);
-        Ui.scaled(g, Ui.clip(font, i.name(), (int) ((w - 80) / 1.3f)), x + 66, dy + 2, 1.3f, Ui.fg(), false);
+        Ui.fit(g, i.name(), x + 66, dy + 2, w - 76, 1.3f, Ui.fg(), false);
         g.drawString(font, Ui.clip(font, i.dev(), w - 76), x + 66, dy + 16, Ui.sub(), false);
         getButton(g, i.id(), x + 66, dy + 32);
         boolean installed = ClientPhone.apps().contains(i.id());
@@ -165,24 +192,80 @@ public class StoreApp extends App {
         }
         dy += 58;
         g.fill(x + 8, dy, x + w - 8, dy + 1, Ui.sep());
-        String[][] stats = {{"4," + (6 + Math.abs(i.id().hashCode()) % 4), "★★★★★"}, {i.category(), "Catégorie"},
+        float avg = rv == null ? 0 : rv.getFloat("avg");
+        int n = rv == null ? 0 : rv.getInt("n");
+        String[][] stats = {{n == 0 ? "—" : String.format("%.1f", avg), n + " note" + (n > 1 ? "s" : "")}, {i.category(), "Catégorie"},
                 {i.sizeMo() > 0 ? String.format("%.0f Mo", i.sizeMo()) : "Intégrée", "Taille"}};
         for (int k = 0; k < 3; k++) {
             int cx = x + w * (2 * k + 1) / 6;
-            Ui.centered(g, Ui.clip(font, stats[k][0], w / 3 - 4), cx, dy + 6, Ui.fg());
-            Ui.scaled(g, stats[k][1], cx, dy + 18, 0.7f, Ui.sub(), true);
+            Ui.fit(g, stats[k][0], cx, dy + 6, w / 3 - 4, 1f, Ui.fg(), true);
+            Ui.fit(g, stats[k][1], cx, dy + 18, w / 3 - 4, 0.7f, Ui.sub(), true);
         }
         dy += 30;
         g.fill(x + 8, dy, x + w - 8, dy + 1, Ui.sep());
         dy += 6;
-        // Aperçu
-        Ui.roundRect(g, x + 10, dy, w / 2 - 14, (w / 2 - 14) * 2 - 20, 8, Ui.dark() ? 0xFF2C2C2E : 0xFFE5E5EA);
-        Apps.drawIcon(g, i.id(), x + 10 + (w / 2 - 14) / 2 - 14, dy + (w / 2 - 14) - 24, 28);
-        int tx = x + w / 2 + 2;
-        int ty = dy;
-        for (String l : Ui.wrap(font, i.desc(), w / 2 - 10)) {
-            g.drawString(font, l, tx, ty, Ui.fg(), false);
-            ty += 10;
+        // Description
+        for (String l : Ui.wrap(font, i.desc(), w - 20)) {
+            g.drawString(font, l, x + 10, dy, Ui.fg(), false);
+            dy += 10;
         }
+        dy += 8;
+        g.fill(x + 8, dy, x + w - 8, dy + 1, Ui.sep());
+        dy += 6;
+        // Notes et avis
+        Ui.text(g, "§lNotes et avis", x + 10, dy, Ui.fg());
+        dy += 14;
+        Ui.scaled(g, n == 0 ? "—" : String.format("%.1f", avg), x + 12, dy, 2.2f, Ui.fg(), false);
+        Ui.scaled(g, stars(Math.round(avg)), x + 60, dy + 2, 1f, 0xFFFF9500, false);
+        Ui.scaled(g, n == 0 ? "Pas encore de note" : "sur 5 · " + n + " note" + (n > 1 ? "s" : ""), x + 60, dy + 13, 0.7f, Ui.sub(), false);
+        dy += 28;
+        // Ma note
+        g.drawString(font, "Touche pour noter :", x + 10, dy + 2, Ui.sub(), false);
+        int sx0 = x + 14 + font.width("Touche pour noter :");
+        for (int s = 1; s <= 5; s++) {
+            int sx = sx0 + (s - 1) * 12, ss = s;
+            Ui.text(g, "★", sx, dy + 2, s <= myStars ? 0xFFFF9500 : Ui.sep());
+            os.hit(sx - 1, dy, 12, 12, () -> myStars = ss);
+        }
+        dy += 14;
+        review.render(os, g, x + 8, dy, w - 16, 16, Ui.dark() ? 0xFF2C2C2E : 0xFFEFEFF4);
+        dy += 19;
+        boolean ok = myStars > 0;
+        Ui.roundRect(g, x + 8, dy, w - 16, 16, 8, ok ? Ui.BLUE : Ui.GRAY);
+        Ui.centered(g, "Publier mon avis", x + w / 2, dy + 4, 0xFFFFFFFF);
+        if (ok) os.hit(x + 8, dy, w - 16, 16, () -> {
+            var t = storeTag("store_rate", detail);
+            t.putInt("s", myStars);
+            t.putString("t", review.value);
+            com.minephone.network.Net.toServer(t);
+            review.value = "";
+            os.focused = null;
+        });
+        dy += 22;
+        if (rv != null) {
+            for (net.minecraft.nbt.Tag x0 : rv.getList("l", net.minecraft.nbt.Tag.TAG_COMPOUND)) {
+                var e = (net.minecraft.nbt.CompoundTag) x0;
+                List<String> lines = e.getString("t").isEmpty() ? List.of() : Ui.wrap(font, e.getString("t"), w - 32);
+                int ch = 26 + lines.size() * 10;
+                Ui.roundRect(g, x + 8, dy, w - 16, ch, 8, Ui.card());
+                g.drawString(font, Ui.clip(font, (e.getBoolean("me") ? "Toi" : e.getString("n")), w - 90), x + 14, dy + 5, Ui.fg(), false);
+                Ui.text(g, stars(e.getInt("s")), x + w - 14 - font.width(stars(e.getInt("s"))), dy + 5, 0xFFFF9500);
+                Ui.scaled(g, Ui.day(e.getLong("ts")), x + 14, dy + 15, 0.65f, Ui.sub(), false);
+                int ly = dy + 24;
+                for (String l : lines) {
+                    g.drawString(font, l, x + 14, ly, Ui.fg(), false);
+                    ly += 10;
+                }
+                dy += ch + 4;
+            }
+        }
+        int contentH = dy + scroll - top;
+        os.popClip(g);
+        scroll = Math.max(0, Math.min(scroll, contentH - (y + h - top) + 8));
+        navBar(g, "", "Retour", () -> detail = "", null, null);
+    }
+
+    private static String stars(int n) {
+        return "★".repeat(Math.max(0, Math.min(5, n))) + "☆".repeat(5 - Math.max(0, Math.min(5, n)));
     }
 }
