@@ -193,6 +193,18 @@ public final class ClientPhone {
         return SimCardItem.format(num);
     }
 
+    /** Données (NBT) du téléphone ouvert : propriétaire, photo de profil… (vide si introuvable). */
+    public static CompoundTag phoneTag() {
+        var mc = Minecraft.getInstance();
+        if (mc.player != null && id != null) {
+            for (var s : mc.player.getInventory().items) {
+                if (s.getItem() instanceof com.minephone.item.PhoneItem && s.hasTag() && s.getTag().hasUUID("pid")
+                        && s.getTag().getUUID("pid").equals(id)) return s.getTag();
+            }
+        }
+        return new CompoundTag();
+    }
+
     public static int phoneColor() {
         var mc = Minecraft.getInstance();
         if (mc.player != null && id != null) {

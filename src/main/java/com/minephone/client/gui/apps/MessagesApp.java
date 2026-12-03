@@ -253,6 +253,19 @@ public class MessagesApp extends App {
         Ui.cornerMask(g, ax, ay, s, s, s / 2, mask);
     }
 
+    /** Avatar du propriétaire du téléphone : sa photo de profil (Réglages), sinon l'initiale. */
+    static void ownerAvatar(GuiGraphics g, String name, int ax, int ay, int s, int mask) {
+        long pid = ClientPhone.phoneTag().getLong("ownerPfp");
+        var ph = pid > 0 ? com.minephone.client.PhotoCache.get(pid) : null;
+        if (ph == null) {
+            avatar(g, name, ax, ay, s);
+            return;
+        }
+        int side = Math.min(ph.w(), ph.h());
+        g.blit(ph.tex(), ax, ay, s, s, (ph.w() - side) / 2f, (ph.h() - side) / 2f, side, side, ph.w(), ph.h());
+        Ui.cornerMask(g, ax, ay, s, s, s / 2, mask);
+    }
+
     static void avatar(GuiGraphics g, String name, int ax, int ay, int s) {
         int hash = Math.abs(name.hashCode());
         int[] cols = {0xFF8E8E93, 0xFF5E5CE6, 0xFF30B0C7, 0xFFFF9F0A, 0xFF34C759, 0xFFFF375F};

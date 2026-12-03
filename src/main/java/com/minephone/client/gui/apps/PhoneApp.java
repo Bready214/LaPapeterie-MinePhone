@@ -219,8 +219,10 @@ public class PhoneApp extends App {
         int top = y + TOP + 26;
         // Ma fiche
         Ui.roundRect(g, x + 6, top, w - 12, 26, 8, Ui.card());
-        MessagesApp.avatar(g, net.minecraft.client.Minecraft.getInstance().getUser().getName(), x + 10, top + 4, 18);
-        Ui.text(g, Ui.clip(font, net.minecraft.client.Minecraft.getInstance().getUser().getName(), w - 50), x + 33, top + 4, Ui.fg());
+        String me = ClientPhone.phoneTag().getString("owner");
+        if (me.isEmpty()) me = net.minecraft.client.Minecraft.getInstance().getUser().getName();
+        MessagesApp.ownerAvatar(g, me, x + 10, top + 4, 18, Ui.card());
+        Ui.text(g, Ui.clip(font, me, w - 50), x + 33, top + 4, Ui.fg());
         g.drawString(font, "Ma fiche · " + SimCardItem.format(ClientPhone.number), x + 33, top + 14, Ui.sub(), false);
         top += 30;
         os.pushClip(g, x, top, x + w, y + h - tabH - 8);

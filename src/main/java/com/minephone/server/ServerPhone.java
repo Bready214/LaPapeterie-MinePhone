@@ -80,6 +80,13 @@ public final class ServerPhone {
         Net.toPlayer(p, t);
     }
 
+    /** Le téléphone n'a pas encore de propriétaire : ce joueur le devient (nom RP affiché dans Réglages). */
+    private static void claim(ServerPlayer p, CompoundTag pt) {
+        if (pt.hasUUID("ownerId")) return;
+        pt.putUUID("ownerId", p.getUUID());
+        pt.putString("owner", com.minephone.compat.Names.of(p));
+    }
+
     static void toast(ServerPlayer p, String text) {
         CompoundTag t = new CompoundTag();
         t.putString("text", text);
@@ -253,6 +260,21 @@ public final class ServerPhone {
         ItemStack phone = findPhone(p, id);
         if (phone.isEmpty()) return;
         CompoundTag pt = phone.getTag();
+        // Propriétaire : le premier qui déverrouille le téléphone (sans code : le premier qui s'en sert).
+        if (!pt.contains("lock")) claim(p, pt);
+
+        if (a.equals("phone_pfp")) {
+            // Photo de profil du propriétaire (Réglages), prise dans la galerie du téléphone ; 0 = retirer.
+            if (!pt.hasUUID("ownerId") || !pt.getUUID("ownerId").equals(p.getUUID())) {
+                toast(p, "Seul le propriétaire peut changer la photo");
+                return;
+            }
+            long pid = t.getLong("pid");
+            if (pid > 0 && data.photo(pid) == null) return;
+            if (pid > 0) pt.putLong("ownerPfp", pid);
+            else pt.remove("ownerPfp");
+            return;
+        }
 
         if (a.equals("unlock_phone")) {
             CompoundTag r = new CompoundTag();
@@ -264,6 +286,7 @@ public final class ServerPhone {
             } else if (hash(id, t.getString("code")).equals(pt.getString("lock"))) {
                 pt.putInt("lockFails", 0);
                 DEVICE.put(key(p, phone), now);
+                claim(p, pt);
                 r.putString("res", "ok");
             } else {
                 int fails = pt.getInt("lockFails") + 1;

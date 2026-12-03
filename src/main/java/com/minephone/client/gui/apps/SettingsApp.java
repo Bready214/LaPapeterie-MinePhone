@@ -47,6 +47,13 @@ public class SettingsApp extends App {
         scroll = 0;
     }
 
+    private void setPfp(long pid) {
+        CompoundTag t = ClientPhone.action("phone_pfp");
+        t.putLong("pid", pid);
+        com.minephone.network.Net.toServer(t);
+        go("main");
+    }
+
     private static void set(String k, boolean v) {
         ClientPhone.settings().putBoolean(k, v);
         ClientPhone.saveSettings();
@@ -59,6 +66,14 @@ public class SettingsApp extends App {
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float pt) {
+        if (page.equals("pfp")) {
+            // Photo de profil du propriétaire, choisie dans la galerie
+            boolean has = ClientPhone.phoneTag().getLong("ownerPfp") > 0;
+            navBar(g, "Photo de profil", "Réglages", () -> go("main"), has ? "Retirer" : null, () -> setPfp(0));
+            PhotosApp.grid(this, os, g, x, y + TOP + 22, w, h - TOP - 24, scroll, this::setPfp);
+            if (ClientPhone.gallery.length == 0) Ui.centered(g, "Galerie vide : prends une photo d'abord", x + w / 2, y + h / 2, Ui.sub());
+            return;
+        }
         String title = switch (page) {
             case "sounds" -> "Sons et vibrations";
             case "display" -> "Luminosité et affichage";
@@ -152,11 +167,18 @@ public class SettingsApp extends App {
     // ---------- Pages ----------
 
     private void main(GuiGraphics g) {
-        String player = Minecraft.getInstance().getUser().getName();
+        // Fiche du propriétaire : le premier qui a déverrouillé ce téléphone
+        var tag = ClientPhone.phoneTag();
+        String owner = tag.getString("owner");
+        boolean mine = tag.hasUUID("ownerId") && Minecraft.getInstance().player != null
+                && tag.getUUID("ownerId").equals(Minecraft.getInstance().player.getUUID());
+        String shown = owner.isEmpty() ? Minecraft.getInstance().getUser().getName() : owner;
         Ui.roundRect(g, x + 6, cy, w - 12, 34, 10, Ui.card());
-        MessagesApp.avatar(g, player, x + 12, cy + 5, 24);
-        Ui.text(g, player, x + 42, cy + 7, Ui.fg());
-        g.drawString(font, "Identifiant MinePhone", x + 42, cy + 18, Ui.sub(), false);
+        MessagesApp.ownerAvatar(g, shown, x + 12, cy + 5, 24, Ui.card());
+        Ui.text(g, Ui.clip(font, shown, w - 60), x + 42, cy + 7, Ui.fg());
+        g.drawString(font, owner.isEmpty() ? "Identifiant MinePhone" : mine ? "Propriétaire · photo de profil ›" : "Propriétaire de ce téléphone",
+                x + 42, cy + 18, Ui.sub(), false);
+        if (mine) os.hit(x + 6, cy, w - 12, 34, () -> go("pfp"));
         cy += 40;
         toggleRow(g, Ui.ORANGE, "✈", "Mode Avion", ClientPhone.flag("airplane"), () -> {
             set("airplane", !ClientPhone.flag("airplane"));
