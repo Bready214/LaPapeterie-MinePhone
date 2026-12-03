@@ -69,14 +69,12 @@ public final class BackgroundMedia {
      * (nouveau morceau, publicité, rechargement) est ramené tout de suite au volume du téléphone.
      */
     public static String volumeJs(float v) {
-        // Volume du téléphone imposé à chaque lecteur : au démarrage, à chaque changement de piste et dès que la page
-        // le modifie (normalisation, pubs) ; le son coupé par la page (lecture auto muette) est rétabli.
         return "(function(){window.__mpVol=" + v + ";"
                 + "if(!window.__mpHook){window.__mpHook=1;"
-                + "var f=function(e){var t=e.target;if(!t||(t.tagName!=='VIDEO'&&t.tagName!=='AUDIO'))return;"
-                + "if(Math.abs(t.volume-window.__mpVol)>0.003)t.volume=window.__mpVol;if(t.muted&&!t.paused)t.muted=false;};"
-                + "['play','playing','loadstart','loadeddata','canplay','volumechange','durationchange','timeupdate'].forEach(function(n){document.addEventListener(n,f,true);});}"
-                + "var m=document.querySelectorAll('video,audio');for(var i=0;i<m.length;i++){if(Math.abs(m[i].volume-window.__mpVol)>0.003)m[i].volume=window.__mpVol;if(m[i].muted&&!m[i].paused)m[i].muted=false;}})();";
+                + "var f=function(e){var t=e.target;if(t&&(t.tagName==='VIDEO'||t.tagName==='AUDIO')&&Math.abs(t.volume-window.__mpVol)>0.005)t.volume=window.__mpVol;};"
+                + "['play','playing','loadstart','loadeddata','canplay','volumechange','durationchange'].forEach(function(n){document.addEventListener(n,f,true);});"
+                + "var p=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){try{this.volume=window.__mpVol;}catch(x){}return p.apply(this,arguments);};}"
+                + "var m=document.querySelectorAll('video,audio');for(var i=0;i<m.length;i++){m[i].volume=window.__mpVol;}})();";
     }
 
     public static void applyVolumeAll() {

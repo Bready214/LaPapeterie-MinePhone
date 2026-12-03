@@ -28,7 +28,6 @@ public class BrowserApp extends App {
     private int resW, resH, bx, by, bw, bh;
     private final TextField url = new TextField("Rechercher ou saisir un site");
     private int ticks;
-    private long lastSwipe;
     private static BrowserApp current;
 
     /** Volume appliqué tout de suite au navigateur ouvert (boutons de volume). */
@@ -153,18 +152,6 @@ public class BrowserApp extends App {
                         + "(document.head||document.documentElement).appendChild(m);}"
                         + "m.content='width=device-width, initial-scale=1';}catch(e){}})();", cur, 0);
             }
-            if (home.contains("tiktok") && ticks % 20 == 0) {
-                // TikTok : fermeture des fenêtres « Se connecter » / « Ouvrir l'appli » qui bloquent la lecture,
-                // et pause des vidéos hors écran (plusieurs sons en même temps).
-                browser.executeJavaScript("(function(){try{"
-                        + "document.querySelectorAll('[data-e2e=\"modal-close-inner-button\"],[data-e2e=\"modal-close-button\"],[class*=\"DivCloseWrapper\"]').forEach(function(b){b.click();});"
-                        + "document.querySelectorAll('[class*=\"LoginModal\"],[class*=\"DivModalMask\"],[class*=\"OpenAppBanner\"],[class*=\"DivBottomBanner\"],tiktok-cookie-banner').forEach(function(e){e.remove();});"
-                        + "document.body.style.overflow='';"
-                        + "var vs=[].slice.call(document.querySelectorAll('video'));var h=innerHeight;"
-                        + "vs.forEach(function(v){var r=v.getBoundingClientRect();var vis=r.top<h*0.6&&r.bottom>h*0.4;"
-                        + "if(!vis&&!v.paused)v.pause();});"
-                        + "}catch(e){}})();", cur, 0);
-            }
             if (cur != null && !cur.isEmpty()) url.value = cur;
         }
     }
@@ -194,9 +181,10 @@ public class BrowserApp extends App {
     public void render(GuiGraphics g, int mx, int my, float pt) {
         layout();
         ensure();
-        if (browser != null) {
+        if (browser != null && persist == null) {
+            // Rotation paysage/portrait : la page est redimensionnée (seulement quand la forme change vraiment).
             int rw = Math.max(200, (int) (bw * RES)), rh = Math.max(200, (int) (bh * RES));
-            if (rw != resW || rh != resH) {
+            if ((rw > rh) != (resW > resH)) {
                 resW = rw;
                 resH = rh;
                 browser.resize(rw, rh);
@@ -279,21 +267,7 @@ public class BrowserApp extends App {
 
     @Override
     public boolean scroll(double mx, double my, double d) {
-        if (!inside(mx, my) || browser == null) return false;
-        if (home.contains("tiktok")) {
-            // TikTok : un cran de molette = une vidéo (le défilement libre sautait plusieurs vidéos ou restait coincé).
-            long now = System.currentTimeMillis();
-            if (now - lastSwipe < 450) return true;
-            lastSwipe = now;
-            browser.executeJavaScript("(function(){var d=" + (d < 0 ? 1 : -1) + ";"
-                    + "var b=document.querySelector(d>0?'[data-e2e=\"arrow-right\"],button[aria-label*=\"next\" i],button[aria-label*=\"suivant\" i]'"
-                    + ":'[data-e2e=\"arrow-left\"],button[aria-label*=\"previous\" i],button[aria-label*=\"précédent\" i]');"
-                    + "if(b){b.click();return;}"
-                    + "document.dispatchEvent(new KeyboardEvent('keydown',{key:d>0?'ArrowDown':'ArrowUp',code:d>0?'ArrowDown':'ArrowUp',keyCode:d>0?40:38,bubbles:true}));"
-                    + "var c=document.querySelector('[class*=\"DivColumnListContainer\"],[class*=\"SwiperContainer\"],main');"
-                    + "if(c)c.scrollBy({top:d*c.clientHeight,behavior:'smooth'});})();", browser.getURL(), 0);
-            return true;
-        }
+        if (!inside(mx, my)) return false;
         browser.sendMouseWheel(bxOf(mx), byOf(my), d, 0);
         return true;
     }
