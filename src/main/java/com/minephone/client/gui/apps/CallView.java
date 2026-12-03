@@ -16,9 +16,12 @@ public class CallView extends App {
         String name = ClientPhone.name(num);
         int cx = x + w / 2;
         // Avatar
-        Ui.circle(g, cx, y + 58, 20, 0xFF8E8E93);
-        String ini = name.isEmpty() ? "?" : name.substring(0, 1).toUpperCase();
-        Ui.scaled(g, ini, cx, y + 50, 2f, 0xFFFFFFFF, true);
+        if (ClientPhone.contactPics.getLong(num) > 0) MessagesApp.contactAvatar(g, num, name, cx - 20, y + 38, 40, 0xFF36363C);
+        else {
+            Ui.circle(g, cx, y + 58, 20, 0xFF8E8E93);
+            String ini = name.isEmpty() ? "?" : name.substring(0, 1).toUpperCase();
+            Ui.scaled(g, ini, cx, y + 50, 2f, 0xFFFFFFFF, true);
+        }
         Ui.scaled(g, Ui.clip(font, name, (int) ((w - 16) / 1.4f)), cx, y + 86, 1.4f, 0xFFFFFFFF, true);
         String sub = switch (st) {
             case "in" -> "Appel MinePhone…";

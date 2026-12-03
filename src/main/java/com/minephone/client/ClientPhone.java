@@ -27,6 +27,8 @@ public final class ClientPhone {
     public static CompoundTag contacts = new CompoundTag();
     /** Fiches entreprise des contacts (lignes virtuelles) : num -> {f:[{k,v}]}. */
     public static CompoundTag cards = new CompoundTag();
+    /** Photos des contacts : num -> id de photo. */
+    public static CompoundTag contactPics = new CompoundTag();
     public static final List<CompoundTag> msgs = new ArrayList<>();
     public static final List<CompoundTag> calls = new ArrayList<>();
     public static long[] gallery = new long[0];
@@ -252,6 +254,7 @@ public final class ClientPhone {
                 number = t.getString("num");
                 contacts = t.getCompound("contacts");
                 cards = t.getCompound("cards");
+                contactPics = t.getCompound("cpics");
                 fill(msgs, t.getList("msgs", Tag.TAG_COMPOUND));
                 fill(calls, t.getList("calls", Tag.TAG_COMPOUND));
                 online = t.getCompound("online");
@@ -466,6 +469,7 @@ public final class ClientPhone {
 
     private static void clearAccount() {
         contacts = new CompoundTag();
+        contactPics = new CompoundTag();
         msgs.clear();
         calls.clear();
         gallery = new long[0];

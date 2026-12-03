@@ -462,6 +462,19 @@ public final class ServerPhone {
                 data.setDirty();
                 sync(p, me);
             }
+            case "contact_pic" -> {
+                // Photo d'un contact (prise dans la galerie) ; 0 = retirer.
+                String num = t.getString("num").replaceAll("\\D", "");
+                if (num.length() != 10) return;
+                CompoundTag all = data.gram.getCompound("cpics");
+                CompoundTag mine = all.getCompound(me);
+                if (t.getLong("pid") > 0) mine.putLong(num, t.getLong("pid"));
+                else mine.remove(num);
+                all.put(me, mine);
+                data.gram.put("cpics", all);
+                data.setDirty();
+                sync(p, me);
+            }
             case "contact_del" -> {
                 data.contactsOf(me).remove(t.getString("num"));
                 data.setDirty();
@@ -654,6 +667,7 @@ public final class ServerPhone {
         CompoundTag r = new CompoundTag();
         r.putString("num", me);
         r.put("contacts", data.contactsOf(me).copy());
+        r.put("cpics", data.gram.getCompound("cpics").getCompound(me).copy());
         CompoundTag cards = new CompoundTag();
         for (String cn : data.contactsOf(me).getAllKeys()) {
             CompoundTag sim = data.sim(cn);

@@ -42,6 +42,10 @@ public class PhoneApp extends App {
 
     @Override
     public boolean back() {
+        if (page.equals("pic")) {
+            page = "detail";
+            return true;
+        }
         if (!page.isEmpty()) {
             page = "";
             os.focused = null;
@@ -88,6 +92,10 @@ public class PhoneApp extends App {
         }
         if (page.equals("detail")) {
             renderDetail(g);
+            return;
+        }
+        if (page.equals("pic")) {
+            renderPic(g);
             return;
         }
         int tabH = 28;
@@ -207,9 +215,10 @@ public class PhoneApp extends App {
         int ry = top - scroll;
         for (String k : keys) {
             String n = ClientPhone.contacts.getString(k);
-            Ui.text(g, Ui.clip(font, n, w - 30), x + 12, ry + 5, Ui.fg());
+            MessagesApp.contactAvatar(g, k, n, x + 10, ry + 2, 16);
+            Ui.text(g, Ui.clip(font, n, w - 50), x + 32, ry + 5, Ui.fg());
             if (ClientPhone.online.contains(k)) Ui.circle(g, x + w - 12, ry + 9, 3, Ui.GREEN);
-            g.fill(x + 12, ry + 19, x + w, ry + 20, Ui.sep());
+            g.fill(x + 32, ry + 19, x + w, ry + 20, Ui.sep());
             os.hit(x, ry, w, 20, () -> {
                 detail = k;
                 fromRecents = false;
@@ -247,6 +256,24 @@ public class PhoneApp extends App {
         os.focused = null;
     }
 
+    /** Choix de la photo du contact dans la galerie. */
+    private void renderPic(GuiGraphics g) {
+        boolean has = ClientPhone.contactPics.getLong(detail) > 0;
+        navBar(g, "Photo du contact", "Retour", () -> page = "detail", has ? "Retirer" : null, () -> setPic(0));
+        PhotosApp.grid(this, os, g, x, y + TOP + 22, w, h - TOP - 24, scroll, this::setPic);
+        if (ClientPhone.gallery.length == 0) Ui.centered(g, "Galerie vide : prends une photo d'abord", x + w / 2, y + h / 2, Ui.sub());
+    }
+
+    private void setPic(long pid) {
+        CompoundTag t = ClientPhone.action("contact_pic");
+        t.putString("num", detail);
+        t.putLong("pid", pid);
+        Net.toServer(t);
+        if (pid > 0) ClientPhone.contactPics.putLong(detail, pid);
+        else ClientPhone.contactPics.remove(detail);
+        page = "detail";
+    }
+
     private void renderDetail(GuiGraphics g) {
         boolean known = ClientPhone.contacts.contains(detail);
         // Fiche façon iPhone : « Modifier » en haut à droite pour un contact connu.
@@ -258,7 +285,16 @@ public class PhoneApp extends App {
         });
         String n = known ? ClientPhone.name(detail) : SimCardItem.format(detail);
         int cy = y + TOP + 30;
-        MessagesApp.avatar(g, n, x + w / 2 - 22, cy, 44);
+        MessagesApp.contactAvatar(g, detail, n, x + w / 2 - 22, cy, 44);
+        if (known) {
+            // Toucher la photo : en choisir une dans la galerie
+            Ui.circle(g, x + w / 2 + 16, cy + 38, 7, Ui.BLUE);
+            Ui.centered(g, "✎", x + w / 2 + 16, cy + 34, 0xFFFFFFFF);
+            os.hit(x + w / 2 - 22, cy, 46, 46, () -> {
+                scroll = 0;
+                page = "pic";
+            });
+        }
         Ui.scaled(g, Ui.clip(font, n, (int) (w / 1.4f) - 10), x + w / 2f, cy + 50, 1.4f, Ui.fg(), true);
         Ui.centered(g, known ? SimCardItem.format(detail) : "Numéro inconnu", x + w / 2, cy + 66, Ui.sub());
         int by = cy + 82;

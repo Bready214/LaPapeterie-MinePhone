@@ -175,7 +175,7 @@ public class MessagesApp extends App {
             boolean unread = !m.getString("f").equals(ClientPhone.number)
                     && m.getLong("id") > PhoneScreen.MessagesUnread.seenOf(num, ClientPhone.settings().getLong("seenMsgs"));
             if (unread) Ui.circle(g, x + 5, ry + 14, 2, Ui.BLUE);
-            avatar(g, ClientPhone.name(num), x + 10, ry + 4, 20);
+            contactAvatar(g, num, ClientPhone.name(num), x + 10, ry + 4, 20);
             Ui.text(g, Ui.clip(font, ClientPhone.name(num), w - 80), x + 36, ry + 4, Ui.fg());
             String time = Ui.day(m.getLong("ts"));
             g.drawString(font, time, x + w - 6 - font.width(time), ry + 4, Ui.sub(), false);
@@ -209,6 +209,24 @@ public class MessagesApp extends App {
         return (m.getString("f").equals(ClientPhone.number) ? "Vous : " : "") + p;
     }
 
+    /** Avatar d'un numéro : la photo choisie pour ce contact, sinon l'initiale. */
+    static void contactAvatar(GuiGraphics g, String num, String name, int ax, int ay, int s) {
+        contactAvatar(g, num, name, ax, ay, s, Ui.bg());
+    }
+
+    /** Avatar d'un contact, coins masqués avec la couleur du fond {@code mask}. */
+    static void contactAvatar(GuiGraphics g, String num, String name, int ax, int ay, int s, int mask) {
+        long pid = ClientPhone.contactPics.getLong(num);
+        var ph = pid > 0 ? com.minephone.client.PhotoCache.get(pid) : null;
+        if (ph == null) {
+            avatar(g, name, ax, ay, s);
+            return;
+        }
+        int side = Math.min(ph.w(), ph.h());
+        g.blit(ph.tex(), ax, ay, s, s, (ph.w() - side) / 2f, (ph.h() - side) / 2f, side, side, ph.w(), ph.h());
+        Ui.cornerMask(g, ax, ay, s, s, s / 2, mask);
+    }
+
     static void avatar(GuiGraphics g, String name, int ax, int ay, int s) {
         int hash = Math.abs(name.hashCode());
         int[] cols = {0xFF8E8E93, 0xFF5E5CE6, 0xFF30B0C7, 0xFFFF9F0A, 0xFF34C759, 0xFFFF375F};
@@ -237,7 +255,7 @@ public class MessagesApp extends App {
         for (String k : ClientPhone.contacts.getAllKeys()) {
             String n = ClientPhone.contacts.getString(k);
             if (!q.isEmpty() && !n.toLowerCase().contains(q) && !k.contains(q)) continue;
-            avatar(g, n, x + 8, ry + 2, 16);
+            contactAvatar(g, k, n, x + 8, ry + 2, 16);
             Ui.text(g, Ui.clip(font, n, w - 40), x + 30, ry + 2, Ui.fg());
             g.drawString(font, com.minephone.item.SimCardItem.format(k), x + 30, ry + 12, Ui.sub(), false);
             os.hit(x, ry, w, 22, () -> openConv(k));
