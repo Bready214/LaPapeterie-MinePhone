@@ -106,6 +106,13 @@ public class PhotosApp extends App {
         if (com.minephone.client.VideoCache.isVideo(pid)) {
             com.minephone.client.VideoCache.play(pid);
         }
+        if (PhoneScreen.landscape) {
+            fit(g, pid, x, y, w, h);
+            Ui.circle(g, x + 14, y + 14, 9, 0xB0303035);
+            Ui.centered(g, "‹", x + 14, y + 10, 0xFFFFFFFF);
+            os.hit(x + 4, y + 4, 20, 20, () -> page = "grid");
+            return;
+        }
         fit(g, pid, x, y + TOP + 18, w, h - TOP - 58);
         Ui.text(g, "‹ Photos", x + 6, y + TOP + 4, Ui.BLUE);
         os.hit(x, y + TOP, 60, 16, () -> page = "grid");
@@ -192,6 +199,11 @@ public class PhotosApp extends App {
             if (ry > y + h - 20) break;
         }
         if (nums.isEmpty()) Ui.centered(g, "Aucun contact", x + w / 2, y + h / 2, Ui.sub());
+    }
+
+    @Override
+    public boolean landscapeOk() {
+        return page.equals("view");
     }
 
     @Override

@@ -38,7 +38,7 @@ public class FitGraphics extends GuiGraphics {
         right = old[1];
     }
 
-    private static final float MIN = 0.6f;
+    private static final float MIN = 0.8f;
 
     @Override
     public int drawString(Font f, String s, int x, int y, int c, boolean shadow) {
@@ -92,9 +92,9 @@ public class FitGraphics extends GuiGraphics {
         return drawString(f, b.toString(), x, y, c, shadow);
     }
 
+    /** Trop long : le texte défile (au lieu d'être coupé avec « … »). */
     private static String cut(Font f, String s, int w) {
-        if (f.width(s) <= w) return s;
-        while (!s.isEmpty() && f.width(s + "…") > w) s = s.substring(0, s.length() - 1);
-        return s + "…";
+        if (s.endsWith("…")) s = s.substring(0, s.length() - 1);
+        return Ui.clip(f, s, w);
     }
 }

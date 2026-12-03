@@ -1,5 +1,6 @@
 package com.minephone.client.gui.apps;
 
+import com.minephone.client.ClientPhone;
 import com.minephone.client.ClientEco;
 import com.minephone.client.gui.App;
 import com.minephone.client.gui.TextField;
@@ -115,8 +116,9 @@ public class MailApp extends App {
             boolean unread = !sentBox && !m.getBoolean("read");
             if (unread) Ui.circle(g, x + 6, cy + 9, 2, BLUE);
             String who = sentBox ? "À " + m.getString("to") : m.getString("from");
-            Ui.text(g, (unread ? "§l" : "") + Ui.clip(font, who, w - 60), x + 12, cy + 3, Ui.fg());
             String d = Ui.day(m.getLong("ts"));
+            String bold = unread || ClientPhone.flag("bold") ? "§l" : "";
+            g.drawString(font, Ui.clip(font, bold + who, w - 24 - font.width(d)), x + 12, cy + 3, Ui.fg(), false);
             g.drawString(font, d, x + w - 6 - font.width(d), cy + 3, Ui.sub(), false);
             g.drawString(font, Ui.clip(font, m.getString("subj"), w - 18), x + 12, cy + 14, Ui.sub(), false);
             g.fill(x + 12, cy + 25, x + w, cy + 26, Ui.sep());

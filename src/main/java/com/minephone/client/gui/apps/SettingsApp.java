@@ -131,11 +131,11 @@ public class SettingsApp extends App {
         int right = x + w - 12;
         if (value != null) {
             int lw = Math.min(font.width(label), (right - tx) * 3 / 5);
-            String v = Ui.cut(font, value, Math.max(8, right - tx - lw - 8 - (click != null ? font.width(" ›") : 0))) + (click != null ? " ›" : "");
+            String v = Ui.clip(font, value, Math.max(8, right - tx - lw - 8 - (click != null ? font.width(" ›") : 0))) + (click != null ? " ›" : "");
             g.drawString(font, v, right - font.width(v), cy + 6, Ui.sub(), false);
             right -= font.width(v) + 6;
         } else if (click == null) right = x + w - 42; // place de l'interrupteur
-        Ui.text(g, Ui.cut(font, label, right - tx), tx, cy + 6, Ui.fg());
+        Ui.text(g, Ui.clip(font, label, right - tx), tx, cy + 6, Ui.fg());
         g.fill(tx, cy + 19, x + w - 6, cy + 20, Ui.sep());
         if (click != null) os.hit(x + 6, cy, w - 12, 20, click);
         cy += 20;

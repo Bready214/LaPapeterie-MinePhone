@@ -60,6 +60,11 @@ public abstract class App {
 
     public void close() {}
 
+    /** L'écran peut passer en paysage (vidéos, photos) ? */
+    public boolean landscapeOk() {
+        return false;
+    }
+
     // ---------- Composants communs ----------
 
     /** Barre de navigation : retour à gauche, titre centré, action à droite. */
@@ -70,10 +75,10 @@ public abstract class App {
         int side = 0;
         String back = null;
         if (backLabel != null) {
-            back = "‹ " + Ui.cut(font, backLabel, Math.max(10, w / 3 - 12));
+            back = "‹ " + Ui.clip(font, backLabel, Math.max(10, w / 3 - 12));
             side = font.width(back) + 8;
         }
-        String act = action == null ? null : Ui.cut(font, action, Math.max(10, w / 3 - 8));
+        String act = action == null ? null : Ui.clip(font, action, Math.max(10, w / 3 - 8));
         if (act != null) side = Math.max(side, font.width(act) + 10);
         int tw = w - 2 * side - 4;
         if (tw >= 20 && title != null && !title.isEmpty()) Ui.fit(g, title, x + w / 2f, ny + 5, tw, 1f, Ui.fg(), true);

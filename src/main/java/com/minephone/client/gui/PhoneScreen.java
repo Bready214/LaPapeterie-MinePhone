@@ -46,6 +46,8 @@ public class PhoneScreen extends Screen {
             "😇", "🤩", "😏", "😬", "🤯", "🥳", "😋", "🤗", "🍕", "🍔", "🍺", "☕", "🎵", "⚽", "🚗", "💸",
             "☀", "☁", "☂", "❄", "⚡", "🌙", "🌹", "🍀", "🐶", "🐱", "✔", "❌", "❓", "❗", "☎", "✉"};
     private String pendingApp, pendingArg = "";
+    /** Téléphone tourné en paysage (vidéos et photos uniquement). */
+    public static boolean landscape;
     private final TextField pin = new TextField("").digits(8);
     private String pinMsg = "";
     private String pukValue;
@@ -115,6 +117,11 @@ public class PhoneScreen extends Screen {
             pw = width - 10;
             ph = (int) (pw / 0.49f);
         }
+        if (landscape && app != null && app.landscapeOk()) {
+            int lng = Math.min(width - 12, Math.min((int) ((height - 12) / 0.49f), (int) (ph * 1.5f)));
+            pw = lng;
+            ph = (int) (lng * 0.49f);
+        } else landscape = false;
         px = (width - pw) / 2;
         py = (height - ph) / 2;
         int bez = Math.max(5, pw / 26);
@@ -349,6 +356,12 @@ public class PhoneScreen extends Screen {
         Ui.roundRectV(g, px, py, pw, ph, rad, Ui.shade(color, 1.25f), Ui.shade(color, 0.85f));
         Ui.roundRect(g, px + 2, py + 2, pw - 4, ph - 4, rad - 2, 0xFF050505);
 
+        boolean wantLand = landscape && "app".equals(mode) && app != null && app.landscapeOk();
+        if (landscape != wantLand || (landscape && pw < ph)) {
+            landscape = wantLand;
+            init();
+            return;
+        }
         pushClip(g, sx, sy, sx + sw, sy + sh);
         boolean lightStatus = true;
         switch (mode) {
@@ -363,6 +376,17 @@ public class PhoneScreen extends Screen {
                     if (ob != null) ((FitGraphics) g).restore(ob);
                     lightStatus = app.lightStatus();
                     renderEmojis(g);
+                    if (app.landscapeOk()) {
+                        // Bouton de rotation (portrait ⇄ paysage)
+                        int rx = sx + sw - 16, ry = sy + sh - 26;
+                        Ui.circle(g, rx, ry, 9, 0xB0303035);
+                        Ui.centered(g, "⟲", rx, ry - 4, 0xFFFFFFFF);
+                        hit(rx - 10, ry - 10, 20, 20, () -> {
+                            playClick();
+                            landscape = !landscape;
+                            init();
+                        });
+                    }
                 }
             }
         }
@@ -582,17 +606,30 @@ public class PhoneScreen extends Screen {
         }
         lastNotifs = list;
         // Lampe torche et appareil photo
-        Ui.circle(g, sx + 26, sy + sh - 28, 12, 0x80303035);
+        Ui.circle(g, sx + 26, sy + sh - 28, 12, ClientPhone.torch ? 0xFFF2F2F7 : 0x80303035);
         Ui.circle(g, sx + sw - 26, sy + sh - 28, 12, 0x80303035);
-        Ui.centered(g, "◐", sx + 26, sy + sh - 32, 0xFFFFFFFF);
+        Ui.centered(g, "◐", sx + 26, sy + sh - 32, ClientPhone.torch ? 0xFF1C1C1E : 0xFFFFFFFF);
         Ui.centered(g, "◉", sx + sw - 26, sy + sh - 32, 0xFFFFFFFF);
         Ui.centered(g, (System.currentTimeMillis() / 600) % 2 == 0 ? "Clique pour déverrouiller" : "", lx, sy + sh - 14, 0xFFE0E0E0);
         g.fill(sx + sw / 3, sy + sh - 5, sx + sw * 2 / 3, sy + sh - 3, 0xFFFFFFFF);
-        hit(sx + sw - 40, sy + sh - 42, 28, 28, () -> {
-            unlockFlow();
-            if (mode.equals("home")) launch("camera", "");
+        // Gauche : lampe torche (sans déverrouiller). Droite : appareil photo (code demandé s'il est activé).
+        hit(sx + 12, sy + sh - 42, 28, 28, () -> {
+            playClick();
+            ClientPhone.send("torch");
         });
-        hit(sx, sy, sw, sh, this::unlockFlow);
+        hit(sx + sw - 40, sy + sh - 42, 28, 28, () -> {
+            pendingApp = "camera";
+            pendingArg = "";
+            unlockFlow();
+            if (mode.equals("home")) {
+                pendingApp = null;
+                launch("camera", "");
+            }
+        });
+        hit(sx, sy, sw, sh, () -> {
+            pendingApp = null;
+            unlockFlow();
+        });
     }
 
     // ---------- Notifications de l'écran verrouillé ----------

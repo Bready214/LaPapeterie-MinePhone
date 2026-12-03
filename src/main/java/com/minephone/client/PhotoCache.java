@@ -69,7 +69,13 @@ public final class PhotoCache {
 
     /** Convertit une capture en JPEG assez petit pour un paquet (≤ 28 Ko). */
     public static byte[] encode(NativeImage shot, int maxW) {
-        int w = shot.getWidth(), h = shot.getHeight();
+        return encode(shot, maxW, 0, shot.getWidth());
+    }
+
+    /** Encode la bande [cx, cx + cw[ de l'image. */
+    public static byte[] encode(NativeImage shot, int maxW, int cx, int cw) {
+        int ox = Math.max(0, Math.min(cx, shot.getWidth() - 1));
+        int w = Math.max(1, Math.min(cw, shot.getWidth() - ox)), h = shot.getHeight();
         double s = Math.min(1.0, maxW / (double) w);
         int tw = Math.max(1, (int) (w * s)), th = Math.max(1, (int) (h * s));
         BufferedImage out = new BufferedImage(tw, th, BufferedImage.TYPE_INT_RGB);
@@ -80,7 +86,7 @@ public final class PhotoCache {
                 long r = 0, g = 0, b = 0, n = 0;
                 for (int yy = y0; yy < Math.max(y0 + 1, y1); yy += 2)
                     for (int xx = x0; xx < Math.max(x0 + 1, x1); xx += 2) {
-                        int c = shot.getPixelRGBA(Math.min(xx, w - 1), Math.min(yy, h - 1));
+                        int c = shot.getPixelRGBA(ox + Math.min(xx, w - 1), Math.min(yy, h - 1));
                         r += c & 0xFF;
                         g += (c >> 8) & 0xFF;
                         b += (c >> 16) & 0xFF;

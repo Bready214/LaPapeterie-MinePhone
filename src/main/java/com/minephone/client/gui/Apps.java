@@ -23,6 +23,7 @@ public final class Apps {
         add("settings", "Réglages", "Apple", "Réglages du téléphone", "Utilitaires", 0, true, SettingsApp::new);
         add("store", "Store", "Apple", "Télécharger des applications", "Utilitaires", 0, true, StoreApp::new);
         add("calculator", "Calculette", "Apple", "Calculatrice", "Utilitaires", 0, false, CalculatorApp::new);
+        add("torch", "Lampe", "Apple", "Lampe torche", "Utilitaires", 0, true, TorchApp::new);
         add("notes", "Notes", "Apple", "Prends des notes", "Productivité", 0, false, NotesApp::new);
         add("minechats", "MineChats", "Mine Inc.", "Envoie des snaps éphémères et partage ta story. Les photos disparaissent après lecture !",
                 "Réseaux", 84.2f, false, MineChatsApp::new);
@@ -116,6 +117,13 @@ public final class Apps {
                 Ui.roundRect(g, x, y, s, s, r, 0xFF1C1C1E);
                 Ui.circle(g, x + (int) (22 * k), y + (int) (22 * k), (int) (5 * k), Ui.ORANGE);
                 glyph(g, "±", x - (int) (4 * k), y - (int) (4 * k), s, 0xFFFFFFFF, 1.3f);
+            }
+            case "torch" -> {
+                Ui.roundRect(g, x, y, s, s, r, com.minephone.client.ClientPhone.torch ? 0xFFFFD60A : 0xFF2C2C2E);
+                int bw = Math.max(4, s / 4), bx = x + (s - bw) / 2;
+                g.fill(bx - (int) (2 * k), y + (int) (6 * k), bx + bw + (int) (2 * k), y + (int) (11 * k), 0xFFE8E8EC);
+                g.fill(bx, y + (int) (11 * k), bx + bw, y + s - (int) (6 * k), 0xFFE8E8EC);
+                g.fill(bx + bw / 2 - 1, y + (int) (14 * k), bx + bw / 2 + 1, y + (int) (18 * k), 0xFF3A3A3C);
             }
             case "notes" -> {
                 Ui.roundRect(g, x, y, s, s, r, 0xFFFFFFFF);

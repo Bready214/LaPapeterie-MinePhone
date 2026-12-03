@@ -33,18 +33,19 @@ public class WeatherApp extends App {
         // Prévisions heure par heure (heures du jeu)
         int cy = y + TOP + 104;
         Ui.roundRect(g, x + 8, cy, w - 16, 62, 10, 0x40FFFFFF);
-        g.drawString(font, "PRÉVISIONS (HEURE DU JEU)", x + 14, cy + 5, 0xC0FFFFFF, false);
+        Ui.fit(g, "PRÉVISIONS (HEURE DU JEU)", x + 14, cy + 5, w - 30, 1f, 0xC0FFFFFF, false);
+        int col = (w - 16) / 5 - 2;
         long dt = (level.getDayTime() + 6000) % 24000;
         for (int i = 0; i < 5; i++) {
             int hour = (int) ((dt / 1000 + i) % 24);
             int cx = x + 8 + (w - 16) * (2 * i + 1) / 10;
-            Ui.centered(g, i == 0 ? "Maint." : hour + "h", cx, cy + 18, 0xFFFFFFFF);
+            Ui.fit(g, i == 0 ? "Maint." : hour + "h", cx, cy + 18, col, 1f, 0xFFFFFFFF, true);
             boolean n = hour < 6 || hour >= 19;
             String icon = rain ? (storm ? "⚡" : snow ? "❄" : "☂") : n ? "☾" : "☀";
-            Ui.scaled(g, icon, cx, cy + 30, 1.3f, rain ? 0xFFFFFFFF : n ? 0xFFE0E0FF : 0xFFFFD60A, true);
+            Ui.fit(g, icon, cx, cy + 30, col, 1.3f, rain ? 0xFFFFFFFF : n ? 0xFFE0E0FF : 0xFFFFD60A, true);
             int ht = com.minephone.client.ClientWeather.tempAt(base, level.getDayTime() + i * 1000L, rain);
             if (!wi.zone()) ht = temp + (ht - com.minephone.client.ClientWeather.tempAt(base, level.getDayTime(), rain));
-            Ui.centered(g, ht + "°", cx, cy + 46, 0xFFFFFFFF);
+            Ui.fit(g, ht + "°", cx, cy + 46, col, 1f, 0xFFFFFFFF, true);
         }
         cy += 70;
         Ui.roundRect(g, x + 8, cy, (w - 24) / 2, 44, 10, 0x40FFFFFF);

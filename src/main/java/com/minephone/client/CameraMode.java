@@ -29,6 +29,32 @@ public final class CameraMode {
     // ---------- Vidéo (MP4 réel, voir VideoRecorder) ----------
     public static boolean videoMode, recording;
 
+    /** Photo / vidéo en portrait (9:16, au centre de l'image) ou en paysage (tout l'écran). */
+    public static boolean portrait = true;
+
+    public static void toggleOrientation() {
+        if (recording) return;
+        portrait = !portrait;
+    }
+
+    /** Zone gardée en portrait : x de départ et largeur, en pixels de l'image. */
+    public static int[] portraitBand(int w, int h) {
+        int bw = Math.min(w, Math.round(h * 9f / 16f));
+        return new int[]{(w - bw) / 2, bw};
+    }
+
+    /** Recadre la capture en portrait si besoin (ferme l'image d'origine). */
+    static NativeImage orient(NativeImage shot) {
+        if (!portrait) return shot;
+        int[] b = portraitBand(shot.getWidth(), shot.getHeight());
+        if (b[1] >= shot.getWidth()) return shot;
+        NativeImage out = new NativeImage(b[1], shot.getHeight(), false);
+        for (int y = 0; y < shot.getHeight(); y++)
+            for (int x = 0; x < b[1]; x++) out.setPixelRGBA(x, y, shot.getPixelRGBA(b[0] + x, y));
+        shot.close();
+        return out;
+    }
+
     public static void toggleMode() {
         if (recording) return;
         videoMode = !videoMode;
@@ -125,7 +151,7 @@ public final class CameraMode {
         if (captureStep != 2) return;
         captureStep = 0;
         var mc = Minecraft.getInstance();
-        NativeImage shot = Screenshot.takeScreenshot(mc.getMainRenderTarget());
+        NativeImage shot = orient(Screenshot.takeScreenshot(mc.getMainRenderTarget()));
         mc.options.hideGui = hideBefore;
         flashAt = System.currentTimeMillis();
         mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.get(), 1.8f, 0.6f));
@@ -153,6 +179,11 @@ public final class CameraMode {
     public static void render(GuiGraphics g, int w, int h) {
         if (!active || captureStep != 0) return;
         var font = Minecraft.getInstance().font;
+        if (portrait) {
+            int[] pb = portraitBand(w, h);
+            g.fill(0, 0, pb[0], h, 0xB0000000);
+            g.fill(pb[0] + pb[1], 0, w, h, 0xB0000000);
+        }
         int band = Math.max(22, h / 9);
         g.fill(0, 0, w, band, 0xC0000000);
         g.fill(0, h - band * 2, w, h, 0xC0000000);
@@ -184,7 +215,8 @@ public final class CameraMode {
         g.drawString(font, videoMode ? (recording ? "Clic gauche : arrêter" : "Clic gauche : filmer") : "Clic gauche : photo  ·  V : vidéo",
                 10, h - band - 10, 0xFFCCCCCC);
         g.drawString(font, "Clic droit : " + (selfie ? "caméra arrière" : "selfie"), 10, h - band + 2, 0xFFCCCCCC);
-        g.drawString(font, "Échap : retour  ·  Molette : zoom", 10, h - band + 14, 0xFFCCCCCC);
+        g.drawString(font, "Échap : retour  ·  Molette : zoom  ·  R : " + (portrait ? "paysage" : "portrait"), 10, h - band + 14, 0xFFCCCCCC);
+        g.drawCenteredString(font, portrait ? "▯ PORTRAIT" : "▭ PAYSAGE", w - 50, band / 2 - 4, 0xFFFFFFFF);
         // Indicateur de zoom au-dessus du déclencheur
         String z = (zoom < 9.95f && Math.abs(zoom - Math.round(zoom)) > 0.05f) ? String.format(java.util.Locale.FRENCH, "%.1fx", zoom) : Math.round(zoom) + "x";
         int zx = w / 2, zy = h - band * 2 - 16;

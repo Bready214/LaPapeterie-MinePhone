@@ -111,6 +111,8 @@ public final class ClientSetup {
         public static void key(InputEvent.Key e) {
             if (CameraMode.active && Minecraft.getInstance().screen == null && e.getAction() == GLFW.GLFW_PRESS && e.getKey() == GLFW.GLFW_KEY_V)
                 CameraMode.toggleMode();
+            if (CameraMode.active && Minecraft.getInstance().screen == null && e.getAction() == GLFW.GLFW_PRESS && e.getKey() == GLFW.GLFW_KEY_R)
+                CameraMode.toggleOrientation();
         }
 
         @SubscribeEvent

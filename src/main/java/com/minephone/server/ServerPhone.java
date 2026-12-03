@@ -368,6 +368,10 @@ public final class ServerPhone {
             send(p, "gallery", g);
             return;
         }
+        if (a.equals("torch")) {
+            ServerTorch.toggle(p);
+            return;
+        }
         boolean exempt = a.equals("call_answer") || a.equals("call_hangup");
         if (!exempt && !deviceOk(p, phone)) {
             send(p, "device_locked", new CompoundTag());

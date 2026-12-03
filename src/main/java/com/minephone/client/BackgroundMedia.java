@@ -69,12 +69,18 @@ public final class BackgroundMedia {
      * (nouveau morceau, publicité, rechargement) est ramené tout de suite au volume du téléphone.
      */
     public static String volumeJs(float v) {
+        // Le volume et le « muet » des lecteurs sont verrouillés : la page (normalisation YouTube, pubs, TikTok
+        // qui démarre en muet…) ne peut plus les changer, seul le téléphone les règle → aucun saut de volume.
         return "(function(){window.__mpVol=" + v + ";"
-                + "if(!window.__mpHook){window.__mpHook=1;"
-                + "var f=function(e){var t=e.target;if(t&&(t.tagName==='VIDEO'||t.tagName==='AUDIO')&&Math.abs(t.volume-window.__mpVol)>0.005)t.volume=window.__mpVol;};"
-                + "['play','playing','loadstart','loadeddata','canplay','volumechange','durationchange'].forEach(function(n){document.addEventListener(n,f,true);});"
-                + "var p=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){try{this.volume=window.__mpVol;}catch(x){}return p.apply(this,arguments);};}"
-                + "var m=document.querySelectorAll('video,audio');for(var i=0;i<m.length;i++){m[i].volume=window.__mpVol;}})();";
+                + "if(!window.__mpHook){window.__mpHook=1;var P=HTMLMediaElement.prototype;"
+                + "var dv=Object.getOwnPropertyDescriptor(P,'volume'),dm=Object.getOwnPropertyDescriptor(P,'muted');"
+                + "window.__mpSet=function(e){try{dv.set.call(e,window.__mpVol);dm.set.call(e,false);}catch(x){}};"
+                + "Object.defineProperty(P,'volume',{configurable:true,get:function(){return dv.get.call(this);},set:function(){window.__mpSet(this);}});"
+                + "Object.defineProperty(P,'muted',{configurable:true,get:function(){return false;},set:function(){window.__mpSet(this);}});"
+                + "var p=P.play;P.play=function(){window.__mpSet(this);return p.apply(this,arguments);};"
+                + "['play','playing','loadstart','loadeddata','canplay','volumechange'].forEach(function(n){document.addEventListener(n,function(e){var t=e.target;"
+                + "if(t&&(t.tagName==='VIDEO'||t.tagName==='AUDIO')&&(t.muted||Math.abs(dv.get.call(t)-window.__mpVol)>0.003))window.__mpSet(t);},true);});}"
+                + "var m=document.querySelectorAll('video,audio');for(var i=0;i<m.length;i++){window.__mpSet(m[i]);}})();";
     }
 
     public static void applyVolumeAll() {

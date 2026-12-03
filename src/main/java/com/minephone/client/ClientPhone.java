@@ -257,6 +257,9 @@ public final class ClientPhone {
 
     // ---------- Paquets ----------
 
+    /** Lampe torche allumée (état renvoyé par le serveur). */
+    public static boolean torch;
+
     public static void handle(CompoundTag t) {
         var mc = Minecraft.getInstance();
         String a = t.getString("a");
@@ -534,6 +537,7 @@ public final class ClientPhone {
                 notify("minechats", "MineChats", t.getString("text"));
             }
             case "gram_story" -> gramStories.add(t.getCompound("st"));
+            case "torch" -> torch = t.getBoolean("on");
             case "toast" -> notify("settings", "iPhone", t.getString("text"));
             case "pin_changed" -> notify("settings", "Carte SIM", t.getString("res").equals("ok")
                     ? "Code PIN modifié" : "Code PIN incorrect");

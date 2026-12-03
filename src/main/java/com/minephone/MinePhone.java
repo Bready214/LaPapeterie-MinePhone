@@ -143,6 +143,7 @@ public class MinePhone {
         MinecraftForge.EVENT_BUS.addListener(this::commands);
         MinecraftForge.EVENT_BUS.addListener(com.minephone.server.ServerCalendar::onCommand);
         MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.server.ServerStartingEvent e) -> com.minephone.server.ServerCalendar.start());
+        MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.server.ServerStoppingEvent e) -> com.minephone.server.ServerTorch.stopAll());
         MinecraftForge.EVENT_BUS.addListener(this::prefecture);
         MinecraftForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent e) -> {
             if (e.getEntity() instanceof net.minecraft.server.level.ServerPlayer p) {
@@ -167,6 +168,7 @@ public class MinePhone {
             com.minephone.server.ServerSpeaker.tick(e.getServer());
             com.minephone.server.ServerCalendar.tick(e.getServer());
             com.minephone.server.ServerVideo.tick(e.getServer());
+            com.minephone.server.ServerTorch.tick(e.getServer());
         }
     }
 
@@ -315,5 +317,6 @@ public class MinePhone {
         com.minephone.server.ServerApps.playerLeft(e.getEntity().getUUID());
         com.minephone.server.Devices.forget(e.getEntity().getUUID());
         com.minephone.server.ServerVideo.playerLeft(e.getEntity().getUUID());
+        com.minephone.server.ServerTorch.playerLeft(e.getEntity().getUUID());
     }
 }

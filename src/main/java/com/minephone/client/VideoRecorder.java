@@ -32,7 +32,7 @@ public final class VideoRecorder {
     private static Thread encoder;
     private static BlockingQueue<Object[]> queue;
     private static volatile byte[] thumb;
-    private static int outW, outH;
+    private static int outW, outH, cropX, cropW;
 
     // Son : mélange 48 kHz mono, positionné selon l'heure d'arrivée
     private static float[] mix = new float[0];
@@ -60,8 +60,18 @@ public final class VideoRecorder {
     public static boolean start() {
         var mc = Minecraft.getInstance();
         int sw = mc.getMainRenderTarget().width, sh = mc.getMainRenderTarget().height;
-        outW = WIDTH;
-        outH = Math.max(16, Math.round(WIDTH * sh / (float) sw / 16f) * 16);
+        if (CameraMode.portrait) {
+            int[] b = CameraMode.portraitBand(sw, sh);
+            cropX = b[0];
+            cropW = b[1];
+            outH = WIDTH;
+            outW = Math.max(16, Math.round(WIDTH * cropW / (float) sh / 16f) * 16);
+        } else {
+            cropX = 0;
+            cropW = sw;
+            outW = WIDTH;
+            outH = Math.max(16, Math.round(WIDTH * sh / (float) sw / 16f) * 16);
+        }
         file = new File(dir(), "rec_" + System.currentTimeMillis() + ".mp4");
         try {
             writer = new Mp4Writer(file, outW, outH, FPS);
@@ -120,7 +130,7 @@ public final class VideoRecorder {
             if (it.length == 0) return; // fin
             NativeImage shot = (NativeImage) it[0];
             try {
-                if (thumb == null) thumb = PhotoCache.encode(shot, 320);
+                if (thumb == null) thumb = PhotoCache.encode(shot, 320, cropX, cropW);
                 scale(shot, px);
             } finally {
                 shot.close();
@@ -136,10 +146,11 @@ public final class VideoRecorder {
     /** Réduit la capture à outW × outH (moyenne 2 × 2 par point pour adoucir). */
     private static void scale(NativeImage src, int[] dst) {
         int sw = src.getWidth(), sh = src.getHeight();
+        int cx = Math.min(cropX, sw - 2), cw = Math.min(cropW, sw - cx);
         for (int y = 0; y < outH; y++) {
             int sy = Math.min(sh - 2, y * sh / outH);
             for (int x = 0; x < outW; x++) {
-                int sx = Math.min(sw - 2, x * sw / outW);
+                int sx = Math.min(sw - 2, cx + x * cw / outW);
                 int r = 0, g = 0, b = 0;
                 for (int k = 0; k < 4; k++) {
                     int c = src.getPixelRGBA(sx + (k & 1), sy + (k >> 1)); // ABGR
