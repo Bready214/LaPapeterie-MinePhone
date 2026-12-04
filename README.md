@@ -178,6 +178,7 @@ Certaines fonctions nécessitent un autre mod de la suite :
 | Intégration | Fonction |
 |---|---|
 | [La Papeterie - Économie](https://github.com/Yahiito/LaPapeterie-Economie) | Services économiques et paiements ; comptes bancaires des entreprises MineBusiness. |
+| [La Papeterie - Qualité](https://github.com/Yahiito/LaPapeterie-Qualite) | Yahiito | Un seul écran pour choisir la qualité des textures de chaque mod, de 16x16 à 512x512. |
 | [La Papeterie - Véhicules](https://github.com/Yahiito/LaPapeterie-Vehicules) | Fonctions liées aux amendes et aux permis. |
 | [PersoManager](https://github.com/Bready214/LaPapeterie-PersoManager) | Intégration d’identité ; un **changement de nom** change l'adresse mail perso (prenom.nom@minemail.fr) partout (comptes MineChats/MineGram, messages, carte d'identité), mots de passe inchangés ; partout où une personne est nommée (banque, sites, virements, contacts…), le téléphone affiche son **prénom + nom RP** (repli sur le pseudo si le personnage n’est pas créé). |
 
@@ -219,8 +220,9 @@ Certaines fonctions et intégrations téléphoniques sont accessibles par les ap
 
 ### 🖼️ Qualité des textures
 
-Les textures sont en **64x64 par défaut**. Les textures d'origine (16x16 / 32x32) sont conservées dans `src/main/resources/lapapeterie_quality/low/` pour une future option de qualité (low / medium / high).
-Pour repasser une texture ajoutée en 64x64 : `java tools/Upscale64.java .` (agrandissement Scale2x, l'original est sauvegardé automatiquement).
+Les textures sont en **64x64 par défaut** (qualité Moyenne). Avec [La Papeterie - Qualité](https://github.com/Yahiito/LaPapeterie-Qualite), chaque joueur choisit la qualité de ce mod : très basse (16x16), basse (32x32), moyenne (64x64), haute (128x128), très haute (256x256) ou ultra (512x512).
+Les textures d'origine sont gardées dans `src/main/resources/lapapeterie_quality/very_low/` (16x16) et `low/` (32x32) ; une texture faite à la main pour un niveau se range dans `lapapeterie_quality/<niveau>/assets/...`. Les autres niveaux sont générés par La Papeterie - Qualité.
+Pour repasser une texture ajoutée en 64x64 : `java tools/Upscale64.java .` (l'original est sauvegardé automatiquement dans le bon niveau).
 
 ## 🛠️ Compiler depuis les sources
 

@@ -10,13 +10,13 @@ import java.util.stream.*;
  * Usage : java Upscale64.java <racine du dépôt>
  * - textures de src/main/resources/assets/<ns>/textures dont la largeur divise 64 (<64) ;
  * - agrandissement Scale2x (EPX) répété : bords lissés, palette conservée ;
- * - l'original est gardé dans src/main/resources/lapapeterie_quality/low/assets/... (option low plus tard).
+ * - l'original est gardé dans src/main/resources/lapapeterie_quality/very_low (16x16 ou moins) ou low (32x32) : niveaux de La Papeterie - Qualité.
  */
 public class Upscale64 {
     public static void main(String[] a) throws Exception {
         Path res = Paths.get(a[0], "src/main/resources");
         Path assets = res.resolve("assets");
-        Path low = res.resolve("lapapeterie_quality/low");
+        Path quality = res.resolve("lapapeterie_quality");
         List<Path> pngs;
         try (Stream<Path> s = Files.walk(assets)) {
             pngs = s.filter(p -> p.toString().endsWith(".png") && p.toString().replace('\\', '/').contains("/textures/")).collect(Collectors.toList());
@@ -27,7 +27,7 @@ public class Upscale64 {
             if (img == null) { skipped++; continue; }
             int w = img.getWidth();
             if (w >= 64 || 64 % w != 0) { skipped++; continue; }
-            Path backup = low.resolve(res.relativize(p));
+            Path backup = quality.resolve(w < 32 ? "very_low" : "low").resolve(res.relativize(p));
             if (!Files.exists(backup)) { Files.createDirectories(backup.getParent()); Files.copy(p, backup); }
             BufferedImage out = toArgb(img);
             for (int f = 64 / w; f > 1; f /= 2) out = scale2x(out);
