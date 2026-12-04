@@ -353,7 +353,9 @@ public class PhoneScreen extends Screen {
         // Boutons latéraux
         drawSideButtons(g, color);
         // Cadre en titane et bordure noire
-        Ui.roundRectV(g, px, py, pw, ph, rad, Ui.shade(color, 1.25f), Ui.shade(color, 0.85f));
+        for (int i = 6; i > 0; i--) Ui.roundRect(g, px - i, py - i + 4, pw + 2 * i, ph + 2 * i, rad + i, 0x0C000000); // ombre douce
+        Ui.roundRectV(g, px, py, pw, ph, rad, Ui.shade(color, 1.35f), Ui.shade(color, 0.8f));
+        Ui.roundRectV(g, px + 1, py + 1, pw - 2, ph - 2, rad - 1, Ui.shade(color, 1.1f), Ui.shade(color, 0.7f)); // chanfrein
         Ui.roundRect(g, px + 2, py + 2, pw - 4, ph - 4, rad - 2, 0xFF050505);
 
         boolean wantLand = landscape && "app".equals(mode) && app != null && app.landscapeOk();

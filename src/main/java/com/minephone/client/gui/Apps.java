@@ -246,6 +246,11 @@ public final class Apps {
             }
             default -> Ui.roundRect(g, x, y, s, s, r, 0xFF8E8E93);
         }
+        // Reflet doux et liseré : rend les icônes plus réalistes
+        if (s >= 14) {
+            Ui.roundRectV(g, x, y, s, s / 2, r, 0x24FFFFFF, 0x00FFFFFF);
+            g.fill(x + r, y + s - 1, x + s - r, y + s, 0x28000000);
+        }
     }
 
     private static void glyph(GuiGraphics g, String s, int x, int y, int size, int color, float scale) {
