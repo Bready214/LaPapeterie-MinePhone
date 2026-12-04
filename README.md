@@ -220,7 +220,7 @@ Certaines fonctions et intégrations téléphoniques sont accessibles par les ap
 
 ### 🖼️ Qualité des textures
 
-> **Réaliste** : textures redessinées de zéro en 512 px (formes, matières et relief dessinés), dans `lapapeterie_quality/realistic/`. Les textures d'atlas des modèles OBJ et les photos sont repeintes zone par zone (contours lisses, matières).
+> **Réaliste** : toutes les textures sont redessinées de zéro en 512 px : téléphones, ordinateur, imprimante, box, papiers, enceinte (face par face d'après le modèle 3D) et les photos MineGram (paysages peints, avatars en têtes cubiques éclairées). Dans `lapapeterie_quality/realistic/`.
 
 Les textures sont en **64x64 par défaut** (qualité Moyenne). Avec [La Papeterie - Qualité](https://github.com/Yahiito/LaPapeterie-Qualite), chaque joueur choisit la qualité de ce mod : très basse (16x16), basse (32x32), moyenne (64x64), haute (128x128), très haute (256x256) ou ultra (512x512).
 Les textures d'origine sont gardées dans `src/main/resources/lapapeterie_quality/very_low/` (16x16) et `low/` (32x32) ; une texture faite à la main pour un niveau se range dans `lapapeterie_quality/<niveau>/assets/...`. Les autres niveaux sont générés par La Papeterie - Qualité.
