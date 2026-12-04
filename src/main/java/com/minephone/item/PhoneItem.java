@@ -63,6 +63,11 @@ public class PhoneItem extends Item {
             public net.minecraft.client.model.HumanoidModel.ArmPose getArmPose(net.minecraft.world.entity.LivingEntity e, InteractionHand hand, ItemStack stack) {
                 return com.minephone.client.PhonePose.POSE;
             }
+
+            @Override
+            public net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer getCustomRenderer() {
+                return com.minephone.client.HeldPhoneScreen.renderer();
+            }
         });
     }
 

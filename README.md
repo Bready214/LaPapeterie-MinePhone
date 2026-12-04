@@ -29,6 +29,7 @@
 
 ## ✨ Fonctionnalités
 
+- **Écran vivant en main** : l'iPhone tenu en main affiche son écran verrouillé, avec son propre fond d'écran, l'heure qui avance, la date et les notifications reçues.
 ### 📞 Téléphone et communications
 - Téléphones avec **carte SIM**, numéro, code PIN et code PUK.
 - Contacts, appels vocaux, SMS, historique et notifications. **Photo de contact** : sur la fiche d'un contact, touche son avatar pour choisir une image de la galerie (visible dans Contacts, Messages et pendant les appels).

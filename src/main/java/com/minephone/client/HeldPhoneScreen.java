@@ -1,0 +1,216 @@
+package com.minephone.client;
+
+import com.minephone.MinePhone;
+import com.minephone.client.gui.Apps;
+import com.minephone.client.gui.PhoneScreen;
+import com.minephone.client.gui.Ui;
+import com.minephone.item.PhoneItem;
+import com.mojang.blaze3d.pipeline.TextureTarget;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexSorting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
+import net.minecraft.client.renderer.ItemBlockRenderTypes;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.client.resources.model.ModelResourceLocation;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.ModelEvent;
+import net.minecraftforge.client.model.BakedModelWrapper;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.joml.Matrix4f;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Écran verrouillé vivant sur l'iPhone tenu en main : fond d'écran du téléphone, heure qui avance, date et notifications.
+ * L'écran est dessiné hors écran (quelques fois par seconde) puis posé sur la face avant du modèle.
+ */
+public final class HeldPhoneScreen {
+    private static final int W = 150, H = 300, SCALE = 2;
+    private static final ResourceLocation TEX = new ResourceLocation(MinePhone.MODID, "dynamic/held_screen");
+    private static TextureTarget target;
+    private static long lastDraw;
+    private static final Map<BakedModel, BakedModel> ORIGINAL = new HashMap<>();
+    // Tranches de l'écran du modèle (coins arrondis) : x0, y0, x1, y1 en unités de modèle
+    private static final float[][] SLICES = {
+            {5.471f, 14.175f, 10.529f, 14.5f}, {5.471f, 1.5f, 10.529f, 1.825f},
+            {5.085f, 13.85f, 10.915f, 14.175f}, {5.085f, 1.825f, 10.915f, 2.15f},
+            {4.895f, 13.525f, 11.105f, 13.85f}, {4.895f, 2.15f, 11.105f, 2.475f},
+            {4.81f, 13.2f, 11.19f, 13.525f}, {4.81f, 2.475f, 11.19f, 2.8f},
+            {4.8f, 2.8f, 11.2f, 13.2f}};
+    private static final float SX0 = 4.8f, SX1 = 11.2f, SY0 = 1.5f, SY1 = 14.5f, Z = 8.42f;
+
+    private HeldPhoneScreen() {}
+
+    private static boolean holding() {
+        var p = Minecraft.getInstance().player;
+        return p != null && (p.getMainHandItem().getItem() instanceof PhoneItem || p.getOffhandItem().getItem() instanceof PhoneItem);
+    }
+
+    /** Redessine l'écran hors écran (4 fois par seconde) tant qu'un téléphone est en main. */
+    private static void refresh() {
+        long now = System.currentTimeMillis();
+        if (now - lastDraw < 250 || !holding()) return;
+        lastDraw = now;
+        Minecraft mc = Minecraft.getInstance();
+        if (target == null) {
+            target = new TextureTarget(W * SCALE, H * SCALE, true, Minecraft.ON_OSX);
+            target.setFilterMode(org.lwjgl.opengl.GL11.GL_LINEAR);
+            mc.getTextureManager().register(TEX, new AbstractTexture() {
+                @Override public void load(ResourceManager rm) {}
+                @Override public int getId() { return target.getColorTextureId(); }
+                @Override public void releaseId() {}
+            });
+        }
+        target.setClearColor(0, 0, 0, 1);
+        target.clear(Minecraft.ON_OSX);
+        target.bindWrite(true);
+        Matrix4f proj = RenderSystem.getProjectionMatrix();
+        VertexSorting sort = RenderSystem.getVertexSorting();
+        RenderSystem.setProjectionMatrix(new Matrix4f().setOrtho(0, W, H, 0, 1000, 3000), VertexSorting.ORTHOGRAPHIC_Z);
+        PoseStack mv = RenderSystem.getModelViewStack();
+        mv.pushPose();
+        mv.setIdentity();
+        mv.translate(0, 0, -2000);
+        RenderSystem.applyModelViewMatrix();
+        try {
+            GuiGraphics g = new GuiGraphics(mc, mc.renderBuffers().bufferSource());
+            drawLock(g, 0, 0, W, H);
+            g.flush();
+        } catch (Exception ignored) {
+        } finally {
+            mv.popPose();
+            RenderSystem.applyModelViewMatrix();
+            RenderSystem.setProjectionMatrix(proj, sort);
+            mc.getMainRenderTarget().bindWrite(true);
+        }
+    }
+
+    /** Écran verrouillé façon iPhone, sans interaction. */
+    public static void drawLock(GuiGraphics g, int sx, int sy, int sw, int sh) {
+        var font = Ui.font();
+        if (!ClientPhone.deviceOk) { g.fill(sx, sy, sx + sw, sy + sh, 0xFF000000); return; }
+        Ui.wallpaper(g, sx, sy, sw, sh);
+        g.fillGradient(sx, sy, sx + sw, sy + sh / 3, 0x50000000, 0x00000000);
+        var lvl = Minecraft.getInstance().level;
+        int lx = sx + sw / 2;
+        // Cadenas
+        g.fill(lx - 4, sy + 14, lx + 4, sy + 20, 0xFFFFFFFF);
+        g.fill(lx - 3, sy + 10, lx - 2, sy + 14, 0xFFFFFFFF);
+        g.fill(lx + 2, sy + 10, lx + 3, sy + 14, 0xFFFFFFFF);
+        g.fill(lx - 2, sy + 9, lx + 2, sy + 10, 0xFFFFFFFF);
+        String date = com.minephone.WorldCalendar.today(lvl).full();
+        Ui.scaled(g, date, lx, sy + 28, 1f, 0xF0FFFFFF, true);
+        Ui.scaled(g, Ui.gameTime(), lx, sy + 40, 4f, 0xFFFFFFFF, true);
+        // Notifications
+        int ny = sy + 90;
+        List<PhoneScreen.LockNotif> list = PhoneScreen.lockNotifs();
+        for (int i = 0; i < list.size() && ny < sy + sh - 70; i++) {
+            PhoneScreen.LockNotif n = list.get(i);
+            int nx = sx + 7, nw = sw - 14;
+            Ui.roundRect(g, nx, ny, nw, 30, 9, 0xC8303035);
+            Apps.drawIcon(g, n.app(), nx + 5, ny + 6, 18);
+            g.drawString(font, Ui.clip(font, n.title(), nw - 60), nx + 28, ny + 6, 0xFFFFFFFF, false);
+            String when = Ui.day(n.ts());
+            g.drawString(font, when, nx + nw - 5 - font.width(when), ny + 6, 0xFFA0A0A8, false);
+            g.drawString(font, Ui.clip(font, n.text(), nw - 34), nx + 28, ny + 17, 0xFFD8D8D8, false);
+            ny += 34;
+        }
+        // Lampe torche et appareil photo
+        int ly = sy + sh - 30, lxl = sx + 26, lxr = sx + sw - 26;
+        Ui.circle(g, lxl, ly, 12, 0x80303035);
+        Ui.circle(g, lxr, ly, 12, ClientPhone.torch ? 0xFFF2F2F7 : 0x80303035);
+        g.fill(lxl - 6, ly - 3, lxl + 6, ly + 5, 0xFFFFFFFF);
+        g.fill(lxl - 2, ly - 5, lxl + 3, ly - 3, 0xFFFFFFFF);
+        Ui.circle(g, lxl, ly + 1, 3, 0xFF303035);
+        int tc = ClientPhone.torch ? 0xFF1C1C1E : 0xFFFFFFFF;
+        g.fill(lxr - 4, ly - 7, lxr + 4, ly - 3, tc);
+        g.fill(lxr - 2, ly - 3, lxr + 2, ly + 7, tc);
+        g.fill(sx + sw / 3, sy + sh - 7, sx + sw * 2 / 3, sy + sh - 5, 0xFFFFFFFF);
+    }
+
+    /** Dessine le téléphone puis l'écran vivant par-dessus. */
+    private static BlockEntityWithoutLevelRenderer renderer;
+    public static BlockEntityWithoutLevelRenderer renderer() {
+        if (renderer == null) renderer = new Bewlr();
+        return renderer;
+    }
+
+    private static final class Bewlr extends BlockEntityWithoutLevelRenderer {
+        Bewlr() { super(
+            Minecraft.getInstance().getBlockEntityRenderDispatcher(), Minecraft.getInstance().getEntityModels()); }
+        @Override
+        public void renderByItem(ItemStack stack, ItemDisplayContext ctx, PoseStack pose, MultiBufferSource buf, int light, int overlay) {
+            var ir = Minecraft.getInstance().getItemRenderer();
+            BakedModel shown = ir.getModel(stack, null, null, 0);
+            BakedModel orig = ORIGINAL.getOrDefault(shown, shown);
+            for (BakedModel m : orig.getRenderPasses(stack, true))
+                for (RenderType rt : m.getRenderTypes(stack, true))
+                    ir.renderModelLists(m, stack, light, overlay, pose, buf.getBuffer(rt));
+            boolean hand = ctx.firstPerson() || ctx == ItemDisplayContext.THIRD_PERSON_LEFT_HAND || ctx == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND;
+            if (!hand || target == null) return;
+            VertexConsumer vc = buf.getBuffer(RenderType.entityCutoutNoCull(TEX));
+            PoseStack.Pose p = pose.last();
+            for (float[] s : SLICES) {
+                float x0 = s[0] / 16, y0 = s[1] / 16, x1 = s[2] / 16, y1 = s[3] / 16, z = Z / 16;
+                float u0 = (s[0] - SX0) / (SX1 - SX0), u1 = (s[2] - SX0) / (SX1 - SX0);
+                float v0 = (s[1] - SY0) / (SY1 - SY0), v1 = (s[3] - SY0) / (SY1 - SY0);
+                vert(vc, p, x0, y0, z, u0, v0);
+                vert(vc, p, x1, y0, z, u1, v0);
+                vert(vc, p, x1, y1, z, u1, v1);
+                vert(vc, p, x0, y1, z, u0, v1);
+            }
+        }
+    }
+
+    private static void vert(VertexConsumer vc, PoseStack.Pose p, float x, float y, float z, float u, float v) {
+        vc.vertex(p.pose(), x, y, z).color(255, 255, 255, 255).uv(u, v).overlayCoords(OverlayTexture.NO_OVERLAY)
+                .uv2(0xF000F0).normal(p.normal(), 0, 0, 1).endVertex();
+    }
+
+    @Mod.EventBusSubscriber(modid = MinePhone.MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+    public static final class ModEvents {
+        @SubscribeEvent
+        public static void bake(ModelEvent.ModifyBakingResult e) {
+            ORIGINAL.clear();
+            for (var entry : e.getModels().entrySet()) {
+                ResourceLocation k = entry.getKey();
+                if (!(k instanceof ModelResourceLocation mrl) || !"inventory".equals(mrl.getVariant())
+                        || !MinePhone.MODID.equals(k.getNamespace()) || !k.getPath().startsWith("iphone_")) continue;
+                BakedModel orig = entry.getValue();
+                BakedModel wrap = new BakedModelWrapper<>(orig) {
+                    @Override public boolean isCustomRenderer() { return true; }
+                    @Override public BakedModel applyTransform(ItemDisplayContext c, PoseStack ps, boolean left) {
+                        super.applyTransform(c, ps, left);
+                        return this;
+                    }
+                };
+                ORIGINAL.put(wrap, orig);
+                entry.setValue(wrap);
+            }
+        }
+    }
+
+    @Mod.EventBusSubscriber(modid = MinePhone.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
+    public static final class ForgeEvents {
+        @SubscribeEvent
+        public static void frame(TickEvent.RenderTickEvent e) {
+            if (e.phase == TickEvent.Phase.END) refresh();
+        }
+    }
+}
