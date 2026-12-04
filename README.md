@@ -220,6 +220,8 @@ Certaines fonctions et intégrations téléphoniques sont accessibles par les ap
 
 ### 🖼️ Qualité des textures
 
+> **Réaliste** : textures 512 px faites à l'avance face par face d'après les modèles 3D (matières, relief, contours lissés), dans `lapapeterie_quality/realistic/`.
+
 Les textures sont en **64x64 par défaut** (qualité Moyenne). Avec [La Papeterie - Qualité](https://github.com/Yahiito/LaPapeterie-Qualite), chaque joueur choisit la qualité de ce mod : très basse (16x16), basse (32x32), moyenne (64x64), haute (128x128), très haute (256x256) ou ultra (512x512).
 Les textures d'origine sont gardées dans `src/main/resources/lapapeterie_quality/very_low/` (16x16) et `low/` (32x32) ; une texture faite à la main pour un niveau se range dans `lapapeterie_quality/<niveau>/assets/...`. Les autres niveaux sont générés par La Papeterie - Qualité.
 Pour repasser une texture ajoutée en 64x64 : `java tools/Upscale64.java .` (l'original est sauvegardé automatiquement dans le bon niveau).
