@@ -13,7 +13,11 @@ import java.util.*;
  * annonce les manœuvres (voix de synthèse du système, désactivable) et continue téléphone rangé.
  */
 public final class Gps {
-    public static boolean active, voice = true, car = true;
+    public static boolean active, voice = true, car = true, avoidTolls;
+    /** Voie de chaque point de ROUTE (null hors réseau de rues). */
+    public static final List<Roads.Way> ROUTE_WAYS = new ArrayList<>();
+    /** Total des péages du trajet (voiture). */
+    public static int toll;
     public static int destX, destY = 64, destZ;
     public static String destName = "";
     /** Points de l'itinéraire (x, z), du départ vers la destination. */
@@ -29,6 +33,7 @@ public final class Gps {
     private static int straightRest; // distance à vol d'oiseau au-delà de la zone calculée
 
     private static int STEP = 2;
+    private static Roads.Way lastWay;
     private static final int MAX_SPAN = 600, MAX_NODES = 250000;
 
     private Gps() {}
@@ -53,6 +58,8 @@ public final class Gps {
     public static void stop() {
         active = false;
         ROUTE.clear();
+        ROUTE_WAYS.clear();
+        toll = 0;
         TURNS.clear();
         XaeroBridge.clear();
     }
@@ -156,6 +163,9 @@ public final class Gps {
         var mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return;
         lastPlan = System.currentTimeMillis();
+        if (planRoads()) return;
+        ROUTE_WAYS.clear();
+        toll = 0;
         // Voiture : grille au bloc près, pour suivre les chemins d'un seul bloc de large.
         STEP = car ? 1 : 2;
         Level lv = mc.level;
@@ -246,6 +256,40 @@ public final class Gps {
         buildTurns();
     }
 
+    /** Itinéraire sur le réseau de rues tracé à l'outil Voirie, s'il couvre le départ et l'arrivée. */
+    private static boolean planRoads() {
+        var mc = Minecraft.getInstance();
+        if (Roads.WAYS.isEmpty()) return false;
+        String dim = mc.level.dimension().location().toString();
+        var r = Roads.route(dim, mc.player.getX(), mc.player.getY(), mc.player.getZ(), destX + 0.5, destY, destZ + 0.5,
+                car, avoidTolls, 96);
+        if (r == null) return false;
+        STEP = 2;
+        straightRest = 0;
+        ROUTE.clear();
+        ROUTE.addAll(r.pts());
+        ROUTE_WAYS.clear();
+        ROUTE_WAYS.addAll(r.ways());
+        TURNS.clear();
+        TURNS.addAll(r.turns());
+        toll = r.toll();
+        nearest = 0;
+        return true;
+    }
+
+    /** Voie sur laquelle on roule en ce moment (null hors réseau). */
+    public static Roads.Way currentWay() {
+        if (ROUTE_WAYS.isEmpty()) return null;
+        int i = Math.min(nearest, ROUTE_WAYS.size() - 1);
+        return ROUTE_WAYS.get(i);
+    }
+
+    /** Nom de la voie après un virage (vide si inconnu). */
+    public static String turnName(int[] t) {
+        if (t.length < 3 || t[2] < 0 || t[2] >= Roads.WAYS.size()) return "";
+        return Roads.WAYS.get(t[2]).label();
+    }
+
     private static int idx(int x, int z, int w) {
         return z * w + x;
     }
@@ -320,6 +364,15 @@ public final class Gps {
         }
         // Zone calculée bientôt épuisée (destination lointaine) : on prolonge.
         if (straightRest > 0 && ROUTE.size() - nearest < 60 && now - lastPlan > 5000) plan();
+        Roads.Way cw = currentWay();
+        if (cw != lastWay) {
+            if (cw != null && lastWay != null && now - lastSpoken > 1500) {
+                if (cw.toll > 0 && car) say("Péage : " + cw.toll + " euros.");
+                else if (cw.kind.equals("tunnel")) say("Entrée dans le tunnel" + (cw.name.isBlank() ? "." : " " + cw.name + "."));
+                else if (cw.kind.equals("pont")) say("Vous passez sur " + (cw.name.isBlank() ? "le pont." : cw.name + "."));
+            }
+            lastWay = cw;
+        }
         int[] t = nextTurn();
         if (t == null) return;
         int d = distTo(t[0]);
@@ -356,11 +409,12 @@ public final class Gps {
 
     public static String instruction(int[] t, int d) {
         String dist = d < 15 ? "Maintenant, " : "Dans " + roundDist(d) + ", ";
+        String name = turnName(t), on = name.isEmpty() ? "" : " sur " + name;
         return switch (t[1]) {
             case 2 -> d < 15 ? "Vous êtes arrivé" : dist + "vous arriverez à destination";
-            case -1 -> dist + "tournez à gauche";
-            case 1 -> dist + "tournez à droite";
-            default -> dist + "continuez tout droit";
+            case -1 -> dist + "tournez à gauche" + on;
+            case 1 -> dist + "tournez à droite" + on;
+            default -> dist + (name.isEmpty() ? "continuez tout droit" : "continuez sur " + name);
         };
     }
 

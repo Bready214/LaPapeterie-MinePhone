@@ -218,7 +218,12 @@ public class GpsApp extends App {
         px = pill(g, "Voiture", px, by, Gps.car, () -> Gps.car = true) + 4;
         px = pill(g, "À pied", px, by, !Gps.car, () -> Gps.car = false) + 4;
         String vl = Gps.voice ? "♪ Voix" : "✕ Muet";
-        if (px + font.width(vl) + 10 <= cx + cw - 6) pill(g, vl, px, by, Gps.voice, () -> Gps.voice = !Gps.voice);
+        if (px + font.width(vl) + 10 <= cx + cw - 6) px = pill(g, vl, px, by, Gps.voice, () -> Gps.voice = !Gps.voice) + 4;
+        String tl = "Sans péage";
+        if (Gps.car && !com.minephone.client.Roads.WAYS.isEmpty()) {
+            if (px + font.width(tl) + 10 > cx + cw - 6) px = pill(g, tl, cx + 8, by - 16, Gps.avoidTolls, () -> Gps.avoidTolls = !Gps.avoidTolls);
+            else pill(g, tl, px, by, Gps.avoidTolls, () -> Gps.avoidTolls = !Gps.avoidTolls);
+        }
         int ly = cy + 40, lh = by - 4 - ly;
         switch (mode) {
             case "coords" -> {
@@ -384,11 +389,12 @@ public class GpsApp extends App {
             };
             Ui.scaled(g, arrow, x + 22, top + 12, 2.2f, 0xFFFFFFFF, true);
             Ui.scaled(g, "§l" + Gps.distanceText(d), x + 38, top + 9, 1.2f, 0xFFFFFFFF, false);
+            String tn = Gps.turnName(t), on = tn.isEmpty() ? "" : " · " + tn;
             String txt = switch (t[1]) {
-                case -1 -> "Tournez à gauche";
-                case 1 -> "Tournez à droite";
+                case -1 -> "Tournez à gauche" + on;
+                case 1 -> "Tournez à droite" + on;
                 case 2 -> Gps.destName;
-                default -> "Continuez";
+                default -> tn.isEmpty() ? "Continuez" : "Continuez sur " + tn;
             };
             Ui.scaled(g, Ui.clip(font, txt, (int) ((w - 80) / 0.75f)), x + 38, top + 26, 0.75f, 0xFFD8F5E6, false);
         }
@@ -399,8 +405,12 @@ public class GpsApp extends App {
         int fg = Ui.dark() ? 0xFFFFFFFF : 0xFF111111;
         Ui.scaled(g, "§l" + Gps.durationText(rem), x + 14, cy + 7, 1.2f, 0xFF0F7B4F, false);
         Ui.scaled(g, Gps.distanceText(rem) + " · arrivée " + Gps.eta(), x + 14, cy + 22, 0.7f, fg, false);
-        Ui.scaled(g, (Gps.car ? "Voiture" : "À pied") + (com.minephone.client.XaeroBridge.present() ? " · point ajouté sur Xaero" : ""),
-                x + 14, cy + 32, 0.6f, 0xFF8E8E93, false);
+        var cur = Gps.currentWay();
+        String info = cur == null ? (Gps.car ? "Voiture" : "À pied") + (com.minephone.client.XaeroBridge.present() ? " · point ajouté sur Xaero" : "")
+                : (cur.kind.equals("pont") ? "Pont · " : cur.kind.equals("tunnel") ? "Tunnel · " : "") + cur.label()
+                + (Gps.car ? " · " + cur.speed + " km/h" : "");
+        if (Gps.toll > 0 && Gps.car) info += " · péage " + Gps.toll + " €";
+        Ui.scaled(g, Ui.clip(font, info, (int) ((w - 100) / 0.6f)), x + 14, cy + 32, 0.6f, 0xFF8E8E93, false);
         // Boutons : voix, modifier, arrêter
         int bx = x + w - 74, by = cy + 28;
         Ui.circle(g, bx - 14, by + 22, 9, Ui.dark() ? 0xFF3A3A3C : 0xFFE5E5EA);

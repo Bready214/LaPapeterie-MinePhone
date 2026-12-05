@@ -68,7 +68,8 @@
 - **Voiture** : uniquement sur les routes [FlenixRoads](https://github.com/Bready214/LaPapeterie-FlenixRoads) et les chemins de terre (pelle sur l'herbe), qui servent à rejoindre la route. **À pied** : le trajet le plus court.
 - Destination ajoutée en point de passage temporaire sur Xaero's Minimap si le mod est installé.
 - **Partage** d'une destination (bouton ⇪) par iMessage, MineChats ou MineGram : le destinataire touche le message pour lancer le GPS.
-- Appli PC **Gestion GPS** (admins) : adresses nommées partagées avec tous les joueurs.
+- Appli PC **Gestion GPS** (admins) : adresses nommées partagées avec tous les joueurs, et onglet **Rues**.
+- **Réseau de rues** tracé à l'**Outil Voirie** (admins) : rues, allées, avenues, boulevards, impasses, chemins, routes, voies rapides, autoroutes, parkings, voies piétonnes. Par voie : nom, **sens unique** ou double sens, vitesse, **péage**, **pont** ou **tunnel**, interdite aux voitures. Le GPS calcule alors sur ce réseau (sens uniques respectés, option « Sans péage ») et annonce les noms de rues.
 
 ### 👻 MineChats
 - **Stories** : barre de progression découpée en segments (un par snap), clic gauche ou **clic droit à droite** = suivant, **clic droit à gauche** = précédent.
@@ -105,6 +106,11 @@
 - API serveur `com.minephone.api.BusinessApi` pour les autres mods : entreprises d’un joueur, UUID du compte, nom, crédit/débit et `recordSale(...)` (crédite le compte et l’inscrit dans « Ventes » — voir la Javadoc pour l’appel par réflexion depuis une station-service).
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
+
+### Nouveautés 2.18.0
+- **Outil Voirie** : clic droit sur la route pour poser les points (raccord automatique aux carrefours, y compris au milieu d'une rue existante), clic gauche pour retirer le dernier, accroupi + clic gauche pour supprimer un point, clic droit dans le vide pour la fiche de la voie. Le réseau s'affiche en couleur dans le monde avec des flèches pour les sens uniques.
+- **Ponts et tunnels** : les points sont en 3D, une voie qui passe au-dessus ou en dessous n'est pas reliée à l'autre.
+- **GPS** : itinéraire sur le réseau quand il couvre le départ et l'arrivée (sinon calcul sur les blocs comme avant), « tournez à droite sur Rue de la Paix », annonces de péage, pont et tunnel, total des péages, option « Sans péage ».
 
 ### Nouveautés 2.15.4
 - Correctif : plantage au rendu d'un joueur qui tient un téléphone (vue 3ᵉ personne).

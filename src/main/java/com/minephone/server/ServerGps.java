@@ -26,6 +26,7 @@ public final class ServerGps {
         t.put("places", places(PhoneData.get(p.server)).copy());
         t.putBoolean("admin", p.hasPermissions(2));
         Net.toPlayer(p, t);
+        ServerRoads.send(p);
     }
 
     static void broadcast(MinecraftServer s) {
@@ -40,6 +41,10 @@ public final class ServerGps {
         }
         if (!p.hasPermissions(2)) {
             p.displayClientMessage(Component.literal("§cGestion du GPS réservée aux administrateurs"), true);
+            return;
+        }
+        if (a.startsWith("gps_road_")) {
+            ServerRoads.handle(p, t);
             return;
         }
         PhoneData d = PhoneData.get(p.server);
