@@ -583,7 +583,7 @@ public final class Lumi {
                     }
                     if (num != null) {
                         if (freeText != null) {
-                            Matcher fm = Pattern.compile("^(?:\S+ )?(?:envoie|envoi|envoyer|ecris|ecrit|ecrire|dis|dit)(?: un message| un texto| un sms)? (.+) (?:a|au) \S+.*$").matcher(plain(freeText));
+                            Matcher fm = Pattern.compile("^(?:[^ ]+ )?(?:envoie|envoi|envoyer|ecris|ecrit|ecrire|dis|dit)(?: un message| un texto| un sms)? (.+) (?:a|au) [^ ]+.*$").matcher(plain(freeText));
                             if (fm.find() && !fm.group(1).isBlank()) body = original(freeText, fm.group(1));
                             else body = original(cmd, body);
                         } else body = original(cmd, body);
