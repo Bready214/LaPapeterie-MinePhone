@@ -176,6 +176,7 @@ public final class Lumi {
         try {
             show("loading", "", "Préparation de Lumi…");
             Path d = dir();
+            System.setProperty("jna.encoding", "UTF-8"); // Vosk renvoie de l'UTF-8 (accents)
             org.vosk.LibVosk.setLogLevel(org.vosk.LogLevel.WARNINGS);
             org.vosk.Model model = new org.vosk.Model(d.resolve("model").toString());
             org.vosk.Recognizer rec = new org.vosk.Recognizer(model, RATE);
@@ -240,10 +241,20 @@ public final class Lumi {
                     show("idle", null, "");
                 }
                 if (rec.acceptWaveForm(buf, n)) {
-                    String text = text(rec.getResult());
-                    if (!text.isEmpty()) hear(text, awaiting);
-                } else if (awaiting) {
-                    String p = text(rec.getPartialResult(), "partial");
+                    String text = utf8(text(rec.getResult()));
+                    if (!text.isEmpty()) {
+                        MinePhone.LOGGER.info("Lumi entend : {}", text);
+                        hear(text, awaiting);
+                    }
+                } else if (!awaiting) {
+                    // « Lumi » repéré en cours de phrase : on écoute la suite comme une commande
+                    String p = utf8(text(rec.getPartialResult(), "partial"));
+                    if (!p.isEmpty() && wakeEnd(p.toLowerCase()) >= 0) {
+                        awaitUntil = System.currentTimeMillis() + 6000;
+                        show("listening", p, "");
+                    }
+                } else {
+                    String p = utf8(text(rec.getPartialResult(), "partial"));
                     if (!p.isEmpty()) {
                         heard = p;
                         shownAt = System.currentTimeMillis();
@@ -268,6 +279,37 @@ public final class Lumi {
         return m.find() ? m.group(1).trim() : "";
     }
 
+    /** Corrige un texte UTF-8 lu comme Windows-1252 (« emmÃ¨ne » → « emmène »). */
+    private static String utf8(String s) {
+        if (s.indexOf('Ã') < 0 && s.indexOf('Â') < 0) return s;
+        try {
+            byte[] b = s.getBytes("windows-1252");
+            return new String(b, StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            return s;
+        }
+    }
+
+    private static boolean wakeWord(String w) {
+        w = w.replaceFirst("^[ld]'", "");
+        if (w.length() < 3 || w.length() > 7) return false;
+        if (w.startsWith("lumi") || w.startsWith("loumi") || w.startsWith("lumy")) return true;
+        return w.length() <= 5 && lev(w, "lumi") <= 1 && !w.equals("lui") && !w.equals("lumière".substring(0, 3));
+    }
+
+    /** Position juste après le mot « Lumi » (approché) dans les 4 premiers mots, ou -1. */
+    static int wakeEnd(String t) {
+        String[] ws = t.split(" ");
+        int pos = 0;
+        for (int i = 0; i < ws.length && i < 4; i++) {
+            String w = ws[i];
+            if (wakeWord(w)) return pos + w.length();
+            if (i + 1 < ws.length && wakeWord(w + ws[i + 1])) return pos + w.length() + 1 + ws[i + 1].length();
+            pos += w.length() + 1;
+        }
+        return -1;
+    }
+
     private static final Pattern WAKE = Pattern.compile("\\b(dis |dit |hey |h[eé] |ok )?(lumi|lumie|lumis|lumy|loumi|lou mi|lu mi|l'humi|humi|lumière|l'umi|lu mie)\\b");
 
     private static void hear(String raw, boolean awaiting) {
@@ -275,8 +317,8 @@ public final class Lumi {
         if (awaiting) {
             awaitUntil = 0;
             pushToTalk = false;
-            Matcher w = WAKE.matcher(t);
-            String cmd = w.find() && w.start() < 4 ? t.substring(w.end()).trim() : t;
+            int we = wakeEnd(t);
+            String cmd = (we >= 0 ? t.substring(we) : t).replaceFirst("^[ ,?]+", "").trim();
             if (cmd.isEmpty()) {
                 wake();
                 return;
@@ -285,9 +327,9 @@ public final class Lumi {
             onGame(() -> command(cmd));
             return;
         }
-        Matcher w = WAKE.matcher(t);
-        if (!w.find()) return;
-        String cmd = t.substring(w.end()).replaceFirst("^[ ,?]+", "").trim();
+        int we = wakeEnd(t);
+        if (we < 0) return;
+        String cmd = t.substring(we).replaceFirst("^[ ,?]+", "").trim();
         if (cmd.split(" ").length < 2) { // « Lumi ? » tout seul → « Oui ? »
             wake();
             return;
@@ -414,7 +456,7 @@ public final class Lumi {
                 reply("Il est " + com.minephone.client.gui.Ui.hm(l == null ? 0 : l.getDayTime()).replace(":", " heures ") + ".");
                 return;
             }
-            reply("Désolée, je n'ai pas compris. Tu peux me demander d'appeler, d'envoyer un message, de lancer une musique, un itinéraire ou de changer le volume.");
+            reply("Désolée, je n'ai pas compris « " + cmd + " ».");
         }
     }
 
@@ -492,7 +534,7 @@ public final class Lumi {
     }
 
     private static void destination(String spoken) {
-        String q = plain(spoken).replaceFirst("^(la |le |l |les |un |une )", "");
+        String q = numbers(plain(spoken)).replaceFirst("^(la |le |l |les |une )", "");
         // Contact avec une adresse (« chez Paul »)
         String num = contact(q);
         if (num != null && ClientPhone.contactAddr.contains(num)) {
@@ -547,6 +589,16 @@ public final class Lumi {
             }
         }
         reply("Je ne trouve pas « " + spoken + " » sur la carte.");
+    }
+
+    private static final String[] NUM = {"zero", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix",
+            "onze", "douze", "treize", "quatorze", "quinze", "seize", "dix sept", "dix huit", "dix neuf", "vingt"};
+
+    /** « deux rue de la paix » → « 2 rue de la paix » (numéros de maison dictés). */
+    private static String numbers(String q) {
+        for (int i = NUM.length - 1; i >= 0; i--)
+            q = q.replaceAll("\\b" + NUM[i] + "(?= (bis |ter )?(rue|avenue|boulevard|bd|allee|impasse|chemin|place|route|quai|cours)\\b)", String.valueOf(i));
+        return q.replaceFirst("^(au |a |aux )", "");
     }
 
     private static void go(int x, int y, int z, String name) {
@@ -668,6 +720,7 @@ public final class Lumi {
                 }
             }
             autoplay = 400;
+            MinePhone.LOGGER.info("Lumi : YouTube Music → {}", url);
         }
 
         static void tick() {

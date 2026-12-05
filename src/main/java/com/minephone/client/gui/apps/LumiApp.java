@@ -54,9 +54,11 @@ public class LumiApp extends App {
         }
         if (!Lumi.answer.isEmpty() && !st.equals("listening") && !st.equals("error")) {
             ly += 3;
-            for (String l : Ui.wrap(font, Lumi.answer, (int) ((w - 20) / 0.8f))) {
-                Ui.scaled(g, l, x + w / 2f, ly, 0.8f, 0xFFFFFFFF, true);
-                ly += 10;
+            int limit = y + h - 30 - EXAMPLES.length * 11 - 26 - 10;
+            for (String l : Ui.wrap(font, Lumi.answer, (int) ((w - 20) / 0.7f))) {
+                if (ly > limit) break;
+                Ui.scaled(g, l, x + w / 2f, ly, 0.7f, 0xFFFFFFFF, true);
+                ly += 8;
             }
         }
         // Activation de « Lumi »

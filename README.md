@@ -107,6 +107,9 @@
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
 
+### Nouveautés 2.21.3
+- Lumi : texte de Vosk décodé en UTF-8 (accents), repérage approché du mot « Lumi » (aussi en cours de phrase), numéros de maison dictés en lettres, phrases entendues écrites dans les logs (« Lumi entend : … »).
+
 ### Nouveautés 2.21.2
 - Écran de mise à jour : détecté aussi quand les nouveautés changent, trace dans les logs (« MineOS : installé … »).
 

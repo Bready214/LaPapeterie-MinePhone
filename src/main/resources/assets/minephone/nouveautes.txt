@@ -1,4 +1,5 @@
-Corrections
-- L'écran de mise à jour de MineOS s'affiche bien à chaque nouvelle version.
-- Lumi utilise le micro de Simple Voice Chat s'il est installé.
-- GPS : l'adresse d'un point s'affiche en entier.
+Lumi comprend mieux
+- Les accents sont bien reconnus (« emmène-moi… »).
+- « Lumi » est mieux repéré, même au milieu d'une phrase.
+- Les numéros dictés en lettres sont compris : « emmène-moi au deux rue de la paix ».
+- Les réponses ne débordent plus sur le bouton de l'appli Lumi.
