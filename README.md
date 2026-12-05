@@ -107,6 +107,9 @@
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
 
+### Nouveautés 2.24.1
+- YouTube Music : après une musique lancée par Lumi, tu peux changer de morceau à la main sans que l'appli relance la recherche.
+
 ### Nouveautés 2.24.0
 - Écran verrouillé : le morceau en cours (titre, artiste) avec précédent, lecture/pause et suivant.
 - Rotation de YouTube Music corrigée : la page se réadapte en paysage comme en portrait.

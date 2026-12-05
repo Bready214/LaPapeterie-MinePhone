@@ -25,7 +25,7 @@ public class BrowserApp extends App {
     private String pending;
     private MCEFBrowser browser;
     private ResourceLocation tex;
-    private int resW, resH, bx, by, bw, bh;
+    private int resW, resH, bx, by, bw, bh, wantW, wantH, stable;
     private final TextField url = new TextField("Rechercher ou saisir un site");
     private int ticks;
     private long lastSwipe;
@@ -192,7 +192,14 @@ public class BrowserApp extends App {
         if (browser != null) {
             // Rotation paysage/portrait : la page est redimensionnée à la nouvelle taille (YouTube Music compris).
             int rw = Math.max(200, (int) (bw * RES)), rh = Math.max(200, (int) (bh * RES));
-            if (Math.abs(rw - resW) > 4 || Math.abs(rh - resH) > 4) {
+            // seulement quand la forme change vraiment et que la taille est stable (pas pendant l'animation de rotation)
+            if (rw == wantW && rh == wantH) stable++;
+            else {
+                wantW = rw;
+                wantH = rh;
+                stable = 0;
+            }
+            if ((rw > rh) != (resW > resH) && stable >= 10) {
                 resW = rw;
                 resH = rh;
                 browser.resize(rw, rh);
