@@ -1,5 +1,4 @@
-Lumi et GPS
-- Lumi fonctionne maintenant : la reconnaissance vocale se prépare correctement au premier lancement.
+Corrections
+- L'écran de mise à jour de MineOS s'affiche bien à chaque nouvelle version.
 - Lumi utilise le micro de Simple Voice Chat s'il est installé.
-- GPS : l'adresse d'un point s'affiche en entier, la carte s'agrandit au lieu de faire défiler le texte.
-- Écran de mise à jour et appli Lumi : textes mieux ajustés.
+- GPS : l'adresse d'un point s'affiche en entier.

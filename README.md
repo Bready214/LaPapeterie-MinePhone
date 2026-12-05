@@ -107,6 +107,9 @@
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
 
+### Nouveautés 2.21.2
+- Écran de mise à jour : détecté aussi quand les nouveautés changent, trace dans les logs (« MineOS : installé … »).
+
 ### Nouveautés 2.21.1
 - Lumi : correction de l'extraction du modèle de reconnaissance ; micro pris dans Simple Voice Chat s'il est installé (sinon micro Java).
 - GPS : adresse complète du point affichée sur plusieurs lignes.

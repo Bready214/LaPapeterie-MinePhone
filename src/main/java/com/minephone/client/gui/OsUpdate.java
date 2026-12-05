@@ -48,8 +48,23 @@ public final class OsUpdate {
         return "MineOS " + (p.length >= 3 ? p[1] + "." + p[2] : s);
     }
 
+    private static String logged;
+
+    /** Téléphone pas encore à jour : vrai dès que la version du mod (ou ses nouveautés) a changé. */
     public static boolean pending() {
-        return !ClientPhone.settings().getString("osSeen").equals(modVersion());
+        if (ClientPhone.id == null) return false; // téléphone pas encore reçu du serveur
+        String seen = ClientPhone.settings().getString("osSeen");
+        boolean p = !seen.equals(modVersion()) || !ClientPhone.settings().getString("osNews").equals(newsKey());
+        String l = seen + "|" + p;
+        if (!l.equals(logged)) {
+            logged = l;
+            MinePhone.LOGGER.info("MineOS : installé {} / mod {} → mise à jour {}", seen, modVersion(), p ? "proposée" : "non");
+        }
+        return p;
+    }
+
+    private static String newsKey() {
+        return Integer.toHexString(news().hashCode());
     }
 
     private static List<String> news() {
@@ -67,6 +82,7 @@ public final class OsUpdate {
 
     private static void finish() {
         ClientPhone.settings().putString("osSeen", modVersion());
+        ClientPhone.settings().putString("osNews", newsKey());
         ClientPhone.saveSettings();
         step = 0;
     }
