@@ -764,7 +764,7 @@ public class GpsApp extends App {
 
     private static void drawRoads(GuiGraphics g, int x, int top, int w, int mh, int cxs, int cys, double px, double pz, float ppb, float sc) {
         var mc = Minecraft.getInstance();
-        var font = com.minephone.client.Hd.font();
+        var font = Minecraft.getInstance().font; // noms de rues minuscules : police pixel, plus lisible que la police lisse
         if (mc.level == null || com.minephone.client.Roads.WAYS.isEmpty()) return;
         String dim = mc.level.dimension().location().toString();
         int r = ppb >= 2 ? 2 : 1;
@@ -813,7 +813,9 @@ public class GpsApp extends App {
             g.pose().translate(p[0], p[1], 0);
             if (p.length > 2) g.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees(p[2]));
             g.fill(-tw / 2 - 2, -th / 2 - 1, tw / 2 + 2, th / 2 + 1, 0xB0000000);
-            Ui.scaled(g, name, -tw / 2f, -th / 2f, sc, 0xFFFFFFFF, false);
+            g.pose().translate(-tw / 2f, -th / 2f, 0);
+            g.pose().scale(sc, sc, 1);
+            g.drawString(font, name, 0, 0, 0xFFFFFFFF, false);
             g.pose().popPose();
         }
     }

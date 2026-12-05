@@ -474,8 +474,7 @@ public final class Gps {
     public static void say(String text) {
         if (!voice) return;
         lastSpoken = System.currentTimeMillis();
-        try {
-            com.mojang.text2speech.Narrator.getNarrator().say(text, true);
-        } catch (Throwable ignored) {}
+        // voix de Lumi (Piper), au volume « Médias » du téléphone ; la musique baisse pendant l'annonce
+        Lumi.say(text, null);
     }
 }

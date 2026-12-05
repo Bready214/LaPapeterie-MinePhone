@@ -564,8 +564,11 @@ public class PhoneScreen extends Screen {
             // Pas de réseau mobile : barres vides
             for (int i = 0; i < 4; i++) g.fill(rx - 14 + i * 4, ty + 7 - i * 2, rx - 11 + i * 4, ty + 8, c & 0x50FFFFFF);
         } else {
-            String s = !ClientPhone.hasSim() ? "Pas de SIM" : "SIM verrouillée";
-            g.drawString(font, s, rx - font.width(s), ty + 1, c, false);
+            String s = !ClientPhone.hasSim() ? "Pas de SIM" : "SIM bloquée";
+            // jamais sous l'encoche : réduit si la place manque
+            int room = rx - (sx + sw * 2 / 3);
+            float k = Math.min(1f, room / (float) Math.max(1, font.width(s)));
+            Ui.scaled(g, s, rx - font.width(s) * k, ty + 1 + (1 - k) * 4, k, c, false);
         }
     }
 

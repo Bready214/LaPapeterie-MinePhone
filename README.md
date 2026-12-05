@@ -107,6 +107,13 @@
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
 
+### Nouveautés 2.27.0
+- Cast : sur une vidéo YouTube, touche l'icône en haut à droite et envoie la vidéo sur un écran CinemaTV proche (elle reprend au même moment). Bouton pour arrêter la diffusion.
+- Le GPS parle avec la voix de Lumi, au volume du téléphone, et la musique baisse pendant les annonces.
+- Police HD plus nette : finesse adaptée à la taille d'interface (plus de lettres qui disparaissent) et plus d'effet dédoublé sur le texte en gras.
+- Noms des rues de la carte GPS de nouveau lisibles.
+- Barre d'état : « SIM bloquée » ne passe plus sous l'encoche.
+
 ### Nouveautés 2.26.2
 - Store : le bouton « Supprimer » ne chevauche plus « Ouvrir » avec la nouvelle police.
 

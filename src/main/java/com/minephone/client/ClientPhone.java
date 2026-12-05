@@ -450,6 +450,7 @@ public final class ClientPhone {
             case "bt_list", "bt_state", "bt_play", "bt_stop" -> ClientBt.handle(a, t);
             case "gps_roads" -> Roads.load(t);
             case "lumi_cmds" -> Lumi.load(t);
+            case "cast_list" -> com.minephone.client.Cast.list(t.getList("l", net.minecraft.nbt.Tag.TAG_COMPOUND));
             case "gps_places" -> {
                 Gps.PLACES.clear();
                 for (Tag x : t.getList("places", Tag.TAG_COMPOUND)) Gps.PLACES.add((CompoundTag) x);

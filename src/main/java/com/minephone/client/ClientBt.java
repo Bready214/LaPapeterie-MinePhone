@@ -168,6 +168,11 @@ public final class ClientBt {
                     Minecraft.getInstance().execute(() -> BackgroundMedia.now(m));
                     return true;
                 }
+                if (msg != null && msg.startsWith("MPCAST|")) {
+                    String m = msg.substring(7);
+                    Minecraft.getInstance().execute(() -> Cast.time(m));
+                    return true;
+                }
                 if (msg != null && msg.startsWith("MPFOCUS|")) {
                     com.minephone.client.gui.apps.BrowserApp.webInput = msg.endsWith("1");
                     return true;

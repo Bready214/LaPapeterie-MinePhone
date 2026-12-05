@@ -567,6 +567,31 @@ public final class Lumi {
                 com.minephone.client.gui.apps.PhoneApp.call(num);
                 return;
             }
+            // Message direct : « envoie salut à Mélissa », « écris je suis en retard à Paul », « envoie à Paul : salut »
+            {
+                Matcher m3 = Pattern.compile("^(?:envoie|envoi|envoyer|ecris|ecrit|ecrire|envoie lui|dis|dit)(?: un message| un texto| un sms)? (?!a )(.+) (?:a|au) (.+)$").matcher(c);
+                if (m3.find() && !m3.group(1).matches("(un )?(message|texto|sms)")) {
+                    String body = m3.group(1), tail = m3.group(2), num = null, who = null;
+                    String[] tw = tail.split(" ");
+                    for (int k = Math.min(3, tw.length); k >= 1 && num == null; k--) {
+                        String cand = String.join(" ", java.util.Arrays.copyOfRange(tw, 0, k));
+                        num = contact(cand);
+                        if (num != null) {
+                            who = cand;
+                            if (k < tw.length) body = body + " " + String.join(" ", java.util.Arrays.copyOfRange(tw, k, tw.length));
+                        }
+                    }
+                    if (num != null) {
+                        if (freeText != null) {
+                            Matcher fm = Pattern.compile("^(?:\S+ )?(?:envoie|envoi|envoyer|ecris|ecrit|ecrire|dis|dit)(?: un message| un texto| un sms)? (.+) (?:a|au) \S+.*$").matcher(plain(freeText));
+                            if (fm.find() && !fm.group(1).isBlank()) body = original(freeText, fm.group(1));
+                            else body = original(cmd, body);
+                        } else body = original(cmd, body);
+                        sendMsg(num, body);
+                        return;
+                    }
+                }
+            }
             // Message
             m = Pattern.compile("^(?:envoie|envoyer|ecris|ecrire)(?: un)? (?:message|texto|sms|imessage)? ?a (.+?)(?: (?:pour (?:lui )?dire|disant|qui dit|dis lui|que|en disant) (.+))?$").matcher(c);
             Matcher m2 = Pattern.compile("^(?:dis|dit) a (.+?) (?:que|qu) ?(.+)$").matcher(c);

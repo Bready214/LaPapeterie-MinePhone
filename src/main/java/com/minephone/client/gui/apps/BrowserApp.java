@@ -222,6 +222,7 @@ public class BrowserApp extends App {
         }
         // Zone navigateur (clics transmis à Chromium)
         os.hit(bx, by, bw, bh, () -> {});
+        renderCast(g, mx, my);
         if (appMode) {
             g.fill(x, y + h - 12, x + w, y + h, 0xFF0F0F0F);
             return;
@@ -243,6 +244,68 @@ public class BrowserApp extends App {
                     default -> go(home);
                 }
             });
+        }
+    }
+
+    // ---------- Cast vers un écran CinemaTV ----------
+
+    /** Icône « cast » : écran avec ondes, comme sur YouTube. */
+    private static void castIcon(GuiGraphics g, int x, int y, int c) {
+        g.fill(x, y, x + 12, y + 1, c);
+        g.fill(x + 11, y, x + 12, y + 9, c);
+        g.fill(x + 6, y + 8, x + 12, y + 9, c);
+        g.fill(x, y, x + 1, y + 3, c);
+        g.fill(x, y + 7, x + 2, y + 9, c);
+        g.fill(x, y + 4, x + 1, y + 5, c);
+        g.fill(x + 1, y + 5, x + 3, y + 6, c);
+        g.fill(x + 3, y + 6, x + 4, y + 9, c);
+    }
+
+    private void renderCast(GuiGraphics g, int mx, int my) {
+        if (browser == null) return;
+        boolean video = com.minephone.client.Cast.videoId(browser.getURL()) != null;
+        boolean casting = com.minephone.client.Cast.castingTo != 0;
+        if (!video && !casting && !com.minephone.client.Cast.open) return;
+        // pastille flottante en haut à droite
+        int cx = bx + bw - 24, cy = by + 6;
+        Ui.roundRect(g, cx, cy, 20, 15, 7, casting ? 0xE01A73E8 : 0xB0000000);
+        castIcon(g, cx + 4, cy + 3, 0xFFFFFFFF);
+        os.hit(cx, cy, 20, 15, () -> {
+            if (com.minephone.client.Cast.open) com.minephone.client.Cast.open = false;
+            else com.minephone.client.Cast.ask();
+        });
+        if (!com.minephone.client.Cast.open) return;
+        // feuille de choix de l'écran
+        os.hit(x, y, w, h, () -> com.minephone.client.Cast.open = false);
+        g.fill(x, y, x + w, y + h, 0x80000000);
+        var list = com.minephone.client.Cast.screens;
+        int rows = Math.max(1, list.size()) + (casting ? 1 : 0);
+        int sh = 30 + rows * 22 + 8, sy = y + h - sh - 6;
+        Ui.roundRect(g, x + 6, sy, w - 12, sh, 12, Ui.dark() ? 0xFF2C2C2E : 0xFFFFFFFF);
+        os.hit(x + 6, sy, w - 12, sh, () -> {});
+        castIcon(g, x + 16, sy + 10, Ui.fg());
+        Ui.text(g, "§lDiffuser sur un écran", x + 34, sy + 11, Ui.fg());
+        int ry = sy + 28;
+        if (com.minephone.client.Cast.loading) {
+            Ui.text(g, "Recherche des écrans…", x + 16, ry + 6, Ui.sub());
+        } else if (list.isEmpty()) {
+            Ui.text(g, "Aucun écran à proximité", x + 16, ry + 6, Ui.sub());
+        }
+        for (var s : list) {
+            long pos = s.getLong("pos");
+            boolean cur = pos == com.minephone.client.Cast.castingTo;
+            if (Ui.in(mx, my, x + 10, ry, w - 20, 20)) Ui.roundRect(g, x + 10, ry, w - 20, 20, 6, Ui.dark() ? 0x22FFFFFF : 0x11000000);
+            Ui.roundRect(g, x + 14, ry + 4, 16, 11, 2, cur ? Ui.BLUE : (s.getBoolean("on") ? 0xFF34C759 : 0xFF8E8E93));
+            g.fill(x + 19, ry + 15, x + 25, ry + 16, Ui.sub());
+            Ui.text(g, Ui.clip(Ui.font(), s.getString("name"), w - 90), x + 36, ry + 3, Ui.fg());
+            Ui.scaled(g, s.getInt("d") + " m" + (cur ? " · diffusion en cours" : ""), x + 36, ry + 12, 0.7f, Ui.sub(), false);
+            if (video) os.hit(x + 10, ry, w - 20, 20, () -> com.minephone.client.Cast.send(browser, pos));
+            ry += 22;
+        }
+        if (casting) {
+            Ui.roundRect(g, x + 14, ry + 2, w - 28, 18, 9, 0xFFFF3B30);
+            Ui.centered(g, "Arrêter la diffusion", x + w / 2, ry + 7, 0xFFFFFFFF);
+            os.hit(x + 14, ry + 2, w - 28, 18, com.minephone.client.Cast::stop);
         }
     }
 

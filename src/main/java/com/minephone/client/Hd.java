@@ -13,7 +13,27 @@ import java.util.Map;
 public final class Hd {
     private Hd() {}
 
-    public static final ResourceLocation ID = new ResourceLocation("minephone", "hd");
+    public static final ResourceLocation ID = new ResourceLocation("minephone", "hd2");
+    private static final String[] OS = {"hd1", "hd1_5", "hd2", "hd2_5", "hd3", "hd4"};
+    private static final float[] OSV = {1, 1.5f, 2, 2.5f, 3, 4};
+
+    /**
+     * Planche de glyphes adaptée à la taille d'interface : le texte (souvent réduit à 0,6-0,8) est affiché
+     * à peu près à 1 texel par pixel. Trop fine, la planche perd des traits (« l », « i », « r ») ;
+     * trop grossière, le texte devient flou.
+     */
+    static ResourceLocation current() {
+        double gs = Minecraft.getInstance().getWindow().getGuiScale();
+        float want = (float) (gs * 0.7);
+        int best = 0;
+        for (int i = 0; i < OSV.length; i++) if (Math.abs(OSV[i] - want) < Math.abs(OSV[best] - want)) best = i;
+        return new ResourceLocation("minephone", OS[best]);
+    }
+
+    /** Gras simulé (deux passages décalés d'un pixel) = effet « dédoublé » sur une police fine : on le retire. */
+    static String noBold(String t) {
+        return t == null || t.indexOf('§') < 0 ? t : t.replaceAll("(?i)§l", "");
+    }
     private static Font font;
     private static boolean failed;
 
@@ -21,7 +41,7 @@ public final class Hd {
     public static Font font() {
         Minecraft mc = Minecraft.getInstance();
         if (font != null) {
-            if (++calls % 300 == 0) smoothGlyphs();
+
             return font;
         }
         if (failed) return mc.font;
@@ -45,16 +65,21 @@ public final class Hd {
             }
             final Map<ResourceLocation, FontSet> s = sets;
             setMap = s;
-            font = new Font(id -> s.get(ID), false) {
+            font = new Font(id -> s.getOrDefault(current(), s.get(ID)), false) {
                 // police fine : l'ombre portée décalée d'un pixel la faisait paraître dédoublée
                 @Override
                 public int drawInBatch(String t, float x, float y, int c, boolean sh, org.joml.Matrix4f m, net.minecraft.client.renderer.MultiBufferSource b, Font.DisplayMode d, int bg, int l) {
-                    return super.drawInBatch(t, x, y, c, false, m, b, d, bg, l);
+                    return super.drawInBatch(noBold(t), x, y, c, false, m, b, d, bg, l);
                 }
 
                 @Override
                 public int drawInBatch(String t, float x, float y, int c, boolean sh, org.joml.Matrix4f m, net.minecraft.client.renderer.MultiBufferSource b, Font.DisplayMode d, int bg, int l, boolean bidi) {
-                    return super.drawInBatch(t, x, y, c, false, m, b, d, bg, l, bidi);
+                    return super.drawInBatch(noBold(t), x, y, c, false, m, b, d, bg, l, bidi);
+                }
+
+                @Override
+                public int width(String t) {
+                    return super.width(noBold(t));
                 }
 
                 @Override
@@ -81,13 +106,13 @@ public final class Hd {
     /** Les planches de glyphes de la police HD en filtrage lisse : réduite, elle ne perd plus de traits. */
     private static void smoothGlyphs() {
         try {
-            FontSet fs = setMap.get(ID);
-            if (fs == null) return;
+            for (FontSet fs : setMap.values()) {
             for (Field f : FontSet.class.getDeclaredFields()) {
                 if (!java.util.List.class.isAssignableFrom(f.getType())) continue;
                 f.setAccessible(true);
                 for (Object o : (java.util.List<?>) f.get(fs))
                     if (o instanceof net.minecraft.client.renderer.texture.AbstractTexture t && smoothed.add(t)) t.setFilter(true, false);
+            }
             }
         } catch (Throwable ignored) {}
     }
