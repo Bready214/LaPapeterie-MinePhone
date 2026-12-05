@@ -10,7 +10,7 @@ import net.minecraft.client.gui.GuiGraphics;
 public class LumiApp extends App {
     private static final String[] EXAMPLES = {
             "« Lumi, appelle Paul »",
-            "« Lumi, envoie un message à Léa pour dire j'arrive »",
+            "« Lumi, envoie un message à Léa : j'arrive »",
             "« Lumi, mets Daft Punk »",
             "« Lumi, emmène-moi à la mairie »",
             "« Lumi, monte le son » / « baisse le son »",
@@ -52,7 +52,7 @@ public class LumiApp extends App {
                 ly += 8;
             }
         }
-        if (!Lumi.answer.isEmpty() && !st.equals("listening")) {
+        if (!Lumi.answer.isEmpty() && !st.equals("listening") && !st.equals("error")) {
             ly += 3;
             for (String l : Ui.wrap(font, Lumi.answer, (int) ((w - 20) / 0.8f))) {
                 Ui.scaled(g, l, x + w / 2f, ly, 0.8f, 0xFFFFFFFF, true);
@@ -60,7 +60,7 @@ public class LumiApp extends App {
             }
         }
         // Activation de « Lumi »
-        int by = y + h - 30 - EXAMPLES.length * 9 - 26;
+        int by = y + h - 30 - EXAMPLES.length * 11 - 26;
         Ui.roundRect(g, x + 8, by, w - 16, 20, 8, 0x40FFFFFF);
         Ui.scaled(g, "Écouter « Lumi »", x + 14, by + 7, 0.75f, 0xFFFFFFFF, false);
         boolean on = Lumi.enabled();
@@ -75,8 +75,11 @@ public class LumiApp extends App {
         Ui.scaled(g, "§lEssaie :", x + 10, ey, 0.7f, 0xFFB8B8D0, false);
         ey += 9;
         for (String e : EXAMPLES) {
-            Ui.scaled(g, Ui.clip(font, e, (int) ((w - 20) / 0.6f)), x + 10, ey, 0.6f, 0xFF9A9AB8, false);
-            ey += 9;
+            for (String l : Ui.wrap(font, e, (int) ((w - 20) / 0.6f))) {
+                Ui.scaled(g, l, x + 10, ey, 0.6f, 0xFF9A9AB8, false);
+                ey += 7;
+            }
+            ey += 2;
         }
     }
 

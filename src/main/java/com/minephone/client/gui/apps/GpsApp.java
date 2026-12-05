@@ -345,38 +345,48 @@ public class GpsApp extends App {
     /** Carte flottante au-dessus du volet : lieu choisi, S'y rendre, favori, partage. */
     private void renderPin(GuiGraphics g) {
         var mc = Minecraft.getInstance();
-        int ch = 34, cy = sheetTop - ch - 6, cx = x + 8, cw = w - 16;
+        int cx = x + 8, cw = w - 16;
+        // Adresse complète sur plusieurs lignes : la carte grandit au lieu de faire défiler le texte
+        java.util.List<String> lines = Ui.wrap(font, "§l" + pinName, (int) ((cw - 26) / 0.75f));
+        if (lines.size() > 4) lines = lines.subList(0, 4);
+        int nameH = lines.size() * 9;
+        int ch = nameH + 32, cy = sheetTop - ch - 6;
         os.hit(cx, cy, cw, ch, () -> {});
         Ui.roundRect(g, cx, cy, cw, ch, 10, sheetBg());
         double d = Math.hypot(pinX + 0.5 - mc.player.getX(), pinZ + 0.5 - mc.player.getZ());
         int bw = 50, right = cx + cw - 8;
-        Ui.scaled(g, "§l" + Ui.clip(font, pinName, (int) ((cw - bw - 62) / 0.75f)), cx + 8, cy + 5, 0.75f, ink(), false);
-        Ui.scaled(g, pinX + ", " + pinZ + " · " + (d >= 1000 ? String.format("%.1f km", d / 1000) : (int) d + " m"), cx + 8, cy + 15, 0.65f, 0xFF8E8E93, false);
+        int ly = cy + 5;
+        for (String l : lines) {
+            Ui.scaled(g, l.startsWith("§l") ? l : "§l" + l, cx + 8, ly, 0.75f, ink(), false);
+            ly += 9;
+        }
+        int ry = cy + 5 + nameH; // ligne des boutons
+        Ui.scaled(g, pinX + ", " + pinZ + " · " + (d >= 1000 ? String.format("%.1f km", d / 1000) : (int) d + " m"), cx + 8, ry + 9, 0.65f, 0xFF8E8E93, false);
         int ty = pinY != Integer.MIN_VALUE ? pinY : mc.level.hasChunk(pinX >> 4, pinZ >> 4)
                 ? mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, pinX, pinZ) : mc.player.getBlockY();
         // ✕
         Ui.centered(g, "✕", right - 2, cy + 3, 0xFF8E8E93);
         os.hit(right - 8, cy + 1, 12, 11, () -> pin = false);
         // S'y rendre
-        int gx = right - bw - 8;
-        Ui.roundRect(g, gx, cy + 14, bw, 15, 7, BLUE);
-        Ui.scaled(g, "§lS'y rendre", gx + bw / 2f, cy + 18, 0.65f, 0xFFFFFFFF, true);
-        os.hit(gx, cy + 14, bw, 15, () -> {
+        int gx = right - bw;
+        Ui.roundRect(g, gx, ry + 5, bw, 15, 7, BLUE);
+        Ui.scaled(g, "§lS'y rendre", gx + bw / 2f, ry + 9, 0.65f, 0xFFFFFFFF, true);
+        os.hit(gx, ry + 5, bw, 15, () -> {
             pin = false;
             startTo(pinX, ty, pinZ, pinName.equals("Point sur la carte") ? "Point " + pinX + ", " + pinZ : pinName);
         });
         int round = Ui.dark() ? 0xFF3A3A3C : 0xFFE9E9EE;
         // Favori
         boolean fav = com.minephone.client.GpsFavs.is(pinX, pinZ);
-        int fx0 = gx - 12;
-        Ui.circle(g, fx0, cy + 21, 7, round);
-        Ui.centered(g, fav ? "★" : "☆", fx0, cy + 17, fav ? 0xFFFFCC00 : ink());
-        os.hit(fx0 - 7, cy + 14, 14, 15, () -> com.minephone.client.GpsFavs.toggle(pinName.equals("Point sur la carte") ? "Point " + pinX + ", " + pinZ : pinName, pinX, ty, pinZ, Gps.car));
+        int fx0 = gx - 11;
+        Ui.circle(g, fx0, ry + 12, 7, round);
+        Ui.centered(g, fav ? "★" : "☆", fx0, ry + 8, fav ? 0xFFFFCC00 : ink());
+        os.hit(fx0 - 7, ry + 5, 14, 15, () -> com.minephone.client.GpsFavs.toggle(pinName.equals("Point sur la carte") ? "Point " + pinX + ", " + pinZ : pinName, pinX, ty, pinZ, Gps.car));
         // Partager
         int sx0 = fx0 - 17;
-        Ui.circle(g, sx0, cy + 21, 7, round);
-        Ui.centered(g, "⇪", sx0, cy + 17, ink());
-        os.hit(sx0 - 7, cy + 14, 14, 15, () -> openShare(pinName, pinX, ty, pinZ));
+        Ui.circle(g, sx0, ry + 12, 7, round);
+        Ui.centered(g, "⇪", sx0, ry + 8, ink());
+        os.hit(sx0 - 7, ry + 5, 14, 15, () -> openShare(pinName, pinX, ty, pinZ));
     }
 
     private String shareName = "";

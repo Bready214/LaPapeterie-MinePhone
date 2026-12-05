@@ -32,7 +32,7 @@ import java.util.zip.ZipInputStream;
 public final class Lumi {
     private Lumi() {}
 
-    private static final String PACK = "1"; // à changer si les fichiers embarqués changent
+    private static final String PACK = "2"; // à changer si les fichiers embarqués changent
     private static final float RATE = 16000f;
 
     /** État affiché (HUD et appli). */
@@ -99,7 +99,7 @@ public final class Lumi {
 
     private static Path dir() throws Exception {
         if (dir != null) return dir;
-        Path d = Minecraft.getInstance().gameDirectory.toPath().resolve("minephone").resolve("lumi");
+        Path d = Minecraft.getInstance().gameDirectory.toPath().resolve("minephone").resolve("lumi").toAbsolutePath().normalize();
         Path mark = d.resolve("version.txt");
         if (!Files.exists(mark) || !Files.readString(mark).trim().equals(PACK)) {
             Files.createDirectories(d);
@@ -133,6 +133,7 @@ public final class Lumi {
 
     /** Décompresse en retirant le premier dossier de l'archive. */
     private static void unzip(String name, Path to) throws Exception {
+        to = to.toAbsolutePath().normalize();
         Files.createDirectories(to);
         try (ZipInputStream z = new ZipInputStream(res(name))) {
             ZipEntry e;
@@ -153,6 +154,24 @@ public final class Lumi {
 
     // ---------- Écoute (thread dédié) ----------
 
+    /** Micro de Simple Voice Chat (48 kHz mono) quand il est installé : pas de second accès au micro. */
+    private static final java.util.concurrent.LinkedBlockingQueue<byte[]> SVC = new java.util.concurrent.LinkedBlockingQueue<>();
+
+    private static boolean svc() {
+        return net.minecraftforge.fml.ModList.get().isLoaded("voicechat");
+    }
+
+    public static void svcAudio(short[] pcm) {
+        if (!want || pcm == null || SVC.size() > 200) return;
+        byte[] b = new byte[pcm.length / 3 * 2];
+        for (int i = 0, o = 0; i + 2 < pcm.length && o + 1 < b.length; i += 3, o += 2) {
+            int s = (pcm[i] + pcm[i + 1] + pcm[i + 2]) / 3;
+            b[o] = (byte) s;
+            b[o + 1] = (byte) (s >> 8);
+        }
+        SVC.add(b);
+    }
+
     private static void run() {
         try {
             show("loading", "", "Préparation de Lumi…");
@@ -163,6 +182,8 @@ public final class Lumi {
             AudioFormat fmt = new AudioFormat(RATE, 16, 1, true, false);
             TargetDataLine line = null;
             byte[] buf = new byte[3200];
+            boolean useSvc = svc();
+            int quiet = 99;
             show("idle", "", "");
             while (true) {
                 if (!want) {
@@ -175,6 +196,22 @@ public final class Lumi {
                     Thread.sleep(400);
                     continue;
                 }
+                int n;
+                if (useSvc) {
+                    byte[] b = SVC.poll(200, java.util.concurrent.TimeUnit.MILLISECONDS);
+                    if (state.equals("off") || state.equals("loading")) state = "idle";
+                    if (b != null) {
+                        quiet = 0;
+                        buf = b;
+                        n = b.length;
+                    } else if (quiet++ < 6) { // Voice Chat n'envoie rien dans les silences : on en ajoute pour finir la phrase
+                        buf = new byte[3200];
+                        n = buf.length;
+                    } else {
+                        if (System.currentTimeMillis() > awaitUntil && state.equals("listening")) show("idle", null, "");
+                        continue;
+                    }
+                } else {
                 if (line == null) {
                     line = AudioSystem.getTargetDataLine(fmt);
                     line.open(fmt, 16000);
@@ -182,10 +219,12 @@ public final class Lumi {
                     rec.reset();
                     if (state.equals("off") || state.equals("loading")) state = "idle";
                 }
-                int n = line.read(buf, 0, buf.length);
+                n = line.read(buf, 0, buf.length);
+                }
                 if (n <= 0) continue;
                 if (speaking) { // on n'écoute pas sa propre voix
                     rec.reset();
+                    SVC.clear();
                     continue;
                 }
                 long sum = 0;

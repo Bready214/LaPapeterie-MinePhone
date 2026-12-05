@@ -129,23 +129,28 @@ public final class OsUpdate {
         Ui.roundRect(g, x + 16, cy + 8, 26, 26, 7, 0xFF8E8E93);
         Ui.circle(g, x + 29, cy + 21, 8, 0xFFE5E5EA);
         Ui.circle(g, x + 29, cy + 21, 4, 0xFF8E8E93);
-        Ui.scaled(g, "§lNouvelle mise à jour", x + 48, cy + 9, 0.8f, fg, false);
+        float ts = Math.min(0.8f, (w - 60) / (float) font.width("§lNouvelle mise à jour"));
+        Ui.scaled(g, "§lNouvelle mise à jour", x + 48, cy + 9, ts, fg, false);
         Ui.scaled(g, osVersion(), x + 48, cy + 19, 0.75f, fg, false);
         Ui.scaled(g, "La Papeterie · 1,4 Go", x + 48, cy + 28, 0.6f, sub, false);
         int ly = cy + 42;
         int n = 0;
+        outer:
         for (String l : news()) {
-            if (n >= 5) break;
             String t = l.startsWith("-") ? "• " + l.substring(1).trim() : l;
-            Ui.scaled(g, Ui.clip(font, t, (int) ((w - 32) / 0.65f)), x + 16, ly, 0.65f, fg, false);
-            ly += 9;
-            n++;
+            for (String s : Ui.wrap(font, t, (int) ((w - 32) / 0.6f))) {
+                if (n >= 6) break outer;
+                Ui.scaled(g, s, x + 16, ly, 0.6f, fg, false);
+                ly += 8;
+                n++;
+            }
         }
         Ui.scaled(g, "Mise à jour requise pour utiliser le téléphone.", x + 16, cy + 100, 0.55f, sub, false);
         int by = cy + 122;
         if (step == 0) {
             Ui.roundRect(g, x + 10, by, w - 20, 20, 10, Ui.BLUE);
-            Ui.centered(g, "§lTélécharger et installer", x + w / 2, by + 6, 0xFFFFFFFF);
+            float bs = Math.min(0.85f, (w - 36) / (float) font.width("§lTélécharger et installer"));
+            Ui.scaled(g, "§lTélécharger et installer", x + w / 2f, by + 10 - 4 * bs, bs, 0xFFFFFFFF, true);
             os.hit(x + 10, by, w - 20, 20, () -> {
                 step = 1;
                 t0 = System.currentTimeMillis();

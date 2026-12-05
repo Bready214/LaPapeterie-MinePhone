@@ -107,6 +107,11 @@
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
 
+### Nouveautés 2.21.1
+- Lumi : correction de l'extraction du modèle de reconnaissance ; micro pris dans Simple Voice Chat s'il est installé (sinon micro Java).
+- GPS : adresse complète du point affichée sur plusieurs lignes.
+- Textes de l'écran de mise à jour et de l'appli Lumi ajustés.
+
 ### Nouveautés 2.21.0 : Lumi, l'assistante vocale
 - Dis **« Lumi »** quand ton téléphone est dans l'inventaire ; « Lumi ? » seul et elle te répond « Oui ? » ou « Hum ? ».
 - Appels, messages, musique sur YouTube Music, destination GPS (lieux, rues, contacts avec adresse, favoris), volume.

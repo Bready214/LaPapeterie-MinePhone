@@ -11,6 +11,7 @@ final class VoiceRec {
     private VoiceRec() {}
 
     static void own(short[] pcm) {
+        com.minephone.client.Lumi.svcAudio(pcm);
         if (VideoRecorder.recording()) VideoRecorder.sound("me", pcm, 1f);
     }
 

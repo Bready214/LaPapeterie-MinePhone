@@ -1,10 +1,5 @@
-Lumi, ton assistante vocale
-- Dis « Lumi » quand ton téléphone est dans ton inventaire, puis demande ce que tu veux.
-- « Lumi ? » tout seul : elle te répond « Oui ? » et attend ta demande.
-- Appels : « Lumi, appelle Paul ».
-- Messages : « Lumi, envoie un message à Léa pour dire j'arrive ».
-- Musique : « Lumi, mets Daft Punk » lance YouTube Music.
-- GPS : « Lumi, emmène-moi à la mairie » ou « chez Paul ».
-- Volume : « Lumi, monte le son » ou « baisse le son ».
-- Voix naturelle et reconnaissance vocale hors ligne, rien n'est envoyé sur Internet.
-- L'appli Lumi permet aussi de parler en touchant l'orbe et de couper l'écoute.
+Lumi et GPS
+- Lumi fonctionne maintenant : la reconnaissance vocale se prépare correctement au premier lancement.
+- Lumi utilise le micro de Simple Voice Chat s'il est installé.
+- GPS : l'adresse d'un point s'affiche en entier, la carte s'agrandit au lieu de faire défiler le texte.
+- Écran de mise à jour et appli Lumi : textes mieux ajustés.
