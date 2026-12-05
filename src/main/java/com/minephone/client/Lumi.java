@@ -458,6 +458,9 @@ public final class Lumi {
         }
         for (CompoundTag f : GpsFavs.all()) add.accept(f.getString("name"));
         for (Roads.Way w : Roads.WAYS) add.accept(w.name);
+        for (CompoundTag c : CUSTOM)
+            for (String v : variants(c))
+                for (String part : v.split("[{]x[}]")) add.accept(part);
         StringBuilder b = new StringBuilder("[");
         for (String x : set) b.append('"').append(x.replace("\\", "").replace("\"", "")).append("\",");
         b.append("\"[unk]\"]");
@@ -502,6 +505,8 @@ public final class Lumi {
             else reply("D'accord.");
             return;
         }
+        if (custom(cmd, c)) return;
+        if (freeText != null && custom(freeText, plain(freeText))) return;
         {
             // Volume
             if (c.matches(".*\\b(monte|augmente|plus fort|hausse|leve)\\b.*") && c.matches(".*\\b(son|volume|fort|musique)\\b.*")) {
@@ -640,6 +645,140 @@ public final class Lumi {
     }
 
     private static java.util.function.Consumer<String> nextCommand;
+
+    // ---------- Commandes personnalisées (Lumi Studio) ----------
+
+    public static final List<CompoundTag> CUSTOM = new ArrayList<>();
+    public static boolean admin;
+
+    public static void load(CompoundTag t) {
+        CUSTOM.clear();
+        for (var x : t.getList("l", 10)) CUSTOM.add((CompoundTag) x);
+        admin = t.getBoolean("admin");
+        gramTick = 0;
+    }
+
+    /** Variantes d'une commande (« quelle météo | il fait quel temps »). */
+    static String[] variants(CompoundTag c) {
+        return c.getString("phrases").split("[|\n]");
+    }
+
+    /** Une phrase de Lumi Studio correspond-elle ? Lance réponse et actions. */
+    private static boolean custom(String raw, String c) {
+        for (CompoundTag cmd : CUSTOM) {
+            if (cmd.getBoolean("off")) continue;
+            for (String v : variants(cmd)) {
+                String pv = v.trim().toLowerCase();
+                if (pv.isEmpty()) continue;
+                String x = null;
+                if (pv.contains("{x}")) {
+                    String[] parts = pv.split("[{]x[}]", -1);
+                    StringBuilder re = new StringBuilder("^.*?");
+                    for (int i = 0; i < parts.length; i++) {
+                        String pp = plain(parts[i]);
+                        if (!pp.isEmpty()) re.append(Pattern.quote(pp));
+                        if (i < parts.length - 1) re.append(" ?(.+?) ?");
+                    }
+                    re.append("$");
+                    Matcher m = Pattern.compile(re.toString()).matcher(c);
+                    if (!m.find()) continue;
+                    x = m.group(1).trim();
+                    if (x.isEmpty()) continue;
+                    x = original(raw, x);
+                } else {
+                    String pp = plain(pv);
+                    if (!(c.equals(pp) || (" " + c + " ").contains(" " + pp + " "))) continue;
+                }
+                runCustom(cmd, x == null ? "" : x);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String fill(String s, String x) {
+        var l = Minecraft.getInstance().level;
+        long dt = l == null ? 0 : l.getDayTime();
+        String[] hm = com.minephone.client.gui.Ui.hm(dt).split(":");
+        int hh = Integer.parseInt(hm[0].trim()), mm = Integer.parseInt(hm[1].trim());
+        String d = com.minephone.WorldCalendar.ofTime(dt).full().toLowerCase();
+        var pl = Minecraft.getInstance().player;
+        return s.replace("{x}", x).replace("{heure}", hh + (hh <= 1 ? " heure" : " heures") + (mm == 0 ? "" : " " + mm))
+                .replace("{date}", d).replace("{joueur}", pl == null ? "" : pl.getGameProfile().getName());
+    }
+
+    private static void runCustom(CompoundTag cmd, String x) {
+        String[] rs = cmd.getString("replies").split("[|\n]");
+        List<String> ok = new ArrayList<>();
+        for (String r : rs) if (!r.isBlank()) ok.add(r.trim());
+        String[] acts = cmd.getString("actions").split(";");
+        String said = ok.isEmpty() ? null : fill(ok.get(RND.nextInt(ok.size())), x);
+        if (said != null) reply(said);
+        actions(cmd.getLong("id"), acts, 0, x, said != null);
+    }
+
+    /** Exécute les actions à partir de l'indice i ; « question: » attend un oui avant de continuer. */
+    private static void actions(long id, String[] acts, int i, String x, boolean spoke) {
+        for (; i < acts.length; i++) {
+            String a = acts[i].trim();
+            if (a.isEmpty()) continue;
+            int k = a.indexOf(':');
+            String type = (k < 0 ? a : a.substring(0, k)).trim().toLowerCase(), arg = k < 0 ? "" : fill(a.substring(k + 1).trim(), x);
+            switch (type) {
+                case "question" -> {
+                    int next = i + 1;
+                    ask(arg, ans -> {
+                        if (plain(ans).matches(".*\b(oui|ouais|ok|okay|vas y|d accord|bien sur|yes|volontiers)\b.*")) actions(id, acts, next, x, false);
+                        else reply("D'accord.");
+                    });
+                    return;
+                }
+                case "dire" -> reply(arg);
+                case "app" -> {
+                    String app = arg.toLowerCase();
+                    needApp(app, () -> Minecraft.getInstance().setScreen(com.minephone.client.gui.PhoneScreen.openApp(app, null)));
+                }
+                case "musique" -> needApp("ytmusic", () -> Music.play(arg));
+                case "gps" -> needApp("gps", () -> destination(arg));
+                case "appel" -> {
+                    String num = contact(arg);
+                    if (num == null) reply("Je ne trouve pas " + arg + " dans tes contacts.");
+                    else if (!needPhone()) com.minephone.client.gui.apps.PhoneApp.call(num);
+                }
+                case "message" -> {
+                    int j = arg.indexOf(':');
+                    String num = contact(j < 0 ? arg : arg.substring(0, j));
+                    if (num != null && j > 0) sendMsg(num, arg.substring(j + 1).trim());
+                }
+                case "lampe" -> {
+                    boolean on = !arg.toLowerCase().matches("off|non|0|eteinte|éteinte");
+                    if (!needPhone() && ClientPhone.torch != on) ClientPhone.send("torch");
+                }
+                case "volume" -> {
+                    int v;
+                    try {
+                        v = arg.startsWith("+") || arg.startsWith("-") ? ClientPhone.setting("mediaVol", 80) + Integer.parseInt(arg.replace("+", ""))
+                                : Integer.parseInt(arg);
+                    } catch (NumberFormatException e) {
+                        v = ClientPhone.setting("mediaVol", 80);
+                    }
+                    ClientPhone.settings().putInt("mediaVol", Math.max(0, Math.min(100, v)));
+                    ClientPhone.saveSettings();
+                    BackgroundMedia.applyVolumeAll();
+                }
+                case "stop" -> BackgroundMedia.stop("ytmusic");
+                case "cmd" -> {
+                    CompoundTag t = new CompoundTag();
+                    t.putString("a", "lumi_run");
+                    t.putLong("id", id);
+                    t.putInt("i", i);
+                    t.putString("x", x);
+                    Net.toServer(t);
+                }
+                default -> MinePhone.LOGGER.warn("Lumi : action inconnue « {} »", a);
+            }
+        }
+    }
 
     /** Retrouve le passage du texte d'origine (avec ses accents) correspondant à la version simplifiée. */
     private static String original(String raw, String part) {

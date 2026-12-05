@@ -209,6 +209,10 @@ public final class ServerPhone {
             ServerGps.handle(p, t);
             return;
         }
+        if (a.startsWith("lumi_")) {
+            ServerLumi.handle(p, t);
+            return;
+        }
         if (a.startsWith("store_")) {
             ServerStore.handle(p, t);
             return;

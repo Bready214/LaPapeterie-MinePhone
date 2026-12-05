@@ -107,6 +107,14 @@
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
 
+### Nouveautés 2.23.0
+- Lumi Studio sur l'ordinateur (admins) : ajoute à Lumi tes propres phrases, avec variantes et morceau libre {x}.
+- Réponses au choix, avec {x}, {heure}, {date} et {joueur}.
+- Actions enchaînées : ouvrir une appli, musique, GPS, appel, message, lampe, volume, question oui/non et commande serveur.
+- Les commandes sont partagées avec tous les téléphones du serveur.
+
+**Exemple Lumi Studio** — Phrases : `donne moi un diamant | je veux un diamant` · Réponses : `Tout de suite, {joueur} !` · Actions : `question:Tu es sûr ? ; cmd:/give {joueur} diamond 1`
+
 ### Nouveautés 2.22.1
 - Lumi attend la fin de ta phrase avant d'agir (plus longtemps si la phrase semble inachevée).
 - Lumi ignore les mots parasites : « dis », « est-ce que », « s'il te plaît »…

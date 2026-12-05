@@ -156,6 +156,7 @@ public class MinePhone {
                 com.minephone.server.ServerPermit.refreshCards(p);
                 com.minephone.server.ServerWeather.send(p);
                 com.minephone.server.ServerGps.send(p);
+                com.minephone.server.ServerLumi.send(p);
                 com.minephone.server.ServerCalendar.send(p);
                 com.minephone.server.ServerAirPods.sendAll(p);
                 com.minephone.compat.Names.of(p); // mémorise le nom RP pour l'affichage hors ligne
