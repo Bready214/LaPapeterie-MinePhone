@@ -69,6 +69,10 @@ public final class Lumi {
         Runnable r;
         while ((r = PENDING.poll()) != null) r.run();
         Music.tick();
+        if (want && gramTick-- <= 0) {
+            gramTick = 100;
+            updateGrammar();
+        }
     }
 
     public static boolean enabled() {
@@ -179,7 +183,13 @@ public final class Lumi {
             System.setProperty("jna.encoding", "UTF-8"); // Vosk renvoie de l'UTF-8 (accents)
             org.vosk.LibVosk.setLogLevel(org.vosk.LogLevel.WARNINGS);
             org.vosk.Model model = new org.vosk.Model(d.resolve("model").toString());
+            // Deux reconnaissances en parallèle : G limitée au vocabulaire utile (commandes, contacts, lieux, rues)
+            // donc bien plus fiable, et F libre pour les titres de musique et le texte des messages.
             org.vosk.Recognizer rec = new org.vosk.Recognizer(model, RATE);
+            String gram = grammar;
+            org.vosk.Recognizer recG = gram == null ? null : new org.vosk.Recognizer(model, RATE, gram);
+            StringBuilder fAcc = new StringBuilder();
+            long gramCheck = 0;
             AudioFormat fmt = new AudioFormat(RATE, 16, 1, true, false);
             TargetDataLine line = null;
             byte[] buf = new byte[3200];
@@ -223,8 +233,25 @@ public final class Lumi {
                 n = line.read(buf, 0, buf.length);
                 }
                 if (n <= 0) continue;
+                if (System.currentTimeMillis() > gramCheck) {
+                    gramCheck = System.currentTimeMillis() + 3000;
+                    String ng = grammar;
+                    if (ng != null && !ng.equals(gram)) {
+                        try {
+                            org.vosk.Recognizer r2 = new org.vosk.Recognizer(model, RATE, ng);
+                            if (recG != null) recG.close();
+                            recG = r2;
+                            gram = ng;
+                        } catch (Throwable ex) {
+                            MinePhone.LOGGER.warn("Lumi : vocabulaire refusé ({})", ex.toString());
+                            gram = ng;
+                        }
+                    }
+                }
                 if (speaking) { // on n'écoute pas sa propre voix
                     rec.reset();
+                    if (recG != null) recG.reset();
+                    fAcc.setLength(0);
                     SVC.clear();
                     continue;
                 }
@@ -240,23 +267,35 @@ public final class Lumi {
                 if (!awaiting && state.equals("listening")) {
                     show("idle", null, "");
                 }
-                if (rec.acceptWaveForm(buf, n)) {
-                    String text = utf8(text(rec.getResult()));
-                    if (!text.isEmpty()) {
-                        MinePhone.LOGGER.info("Lumi entend : {}", text);
-                        hear(text, awaiting);
+                boolean fEnd = rec.acceptWaveForm(buf, n);
+                boolean gEnd = recG != null && recG.acceptWaveForm(buf, n);
+                if (fEnd) {
+                    String tf = utf8(text(rec.getResult()));
+                    if (!tf.isEmpty()) fAcc.append(fAcc.length() > 0 ? " " : "").append(tf);
+                }
+                if (gEnd || (recG == null && fEnd)) {
+                    String tg = recG == null ? "" : utf8(text(recG.getResult())).replace("[unk]", "").replaceAll("\\s+", " ").trim();
+                    if (recG != null) {
+                        String rest = utf8(text(rec.getFinalResult()));
+                        if (!rest.isEmpty()) fAcc.append(fAcc.length() > 0 ? " " : "").append(rest);
                     }
-                } else if (!awaiting) {
-                    // « Lumi » repéré en cours de phrase : on écoute la suite comme une commande
-                    String p = utf8(text(rec.getPartialResult(), "partial"));
-                    if (!p.isEmpty() && wakeEnd(p.toLowerCase()) >= 0) {
-                        awaitUntil = System.currentTimeMillis() + 6000;
-                        show("listening", p, "");
+                    String tf = fAcc.toString().trim();
+                    fAcc.setLength(0);
+                    if (!tg.isEmpty() || !tf.isEmpty()) {
+                        MinePhone.LOGGER.info("Lumi entend : « {} » (vocabulaire) / « {} » (libre)", tg, tf);
+                        hear(tg, tf, awaiting);
                     }
                 } else {
                     String p = utf8(text(rec.getPartialResult(), "partial"));
-                    if (!p.isEmpty()) {
-                        heard = p;
+                    String pg = recG == null ? "" : utf8(text(recG.getPartialResult(), "partial")).replace("[unk]", "").trim();
+                    if (!awaiting) {
+                        // « Lumi » repéré en cours de phrase : on écoute la suite comme une commande
+                        if (wakeEnd(p.toLowerCase()) >= 0 || wakeEnd(pg.toLowerCase()) >= 0) {
+                            awaitUntil = System.currentTimeMillis() + 6000;
+                            show("listening", pg.isEmpty() ? p : pg, "");
+                        }
+                    } else if (!p.isEmpty() || !pg.isEmpty()) {
+                        heard = pg.length() >= p.length() / 2 && !pg.isEmpty() ? pg : p;
                         shownAt = System.currentTimeMillis();
                         awaitUntil = Math.max(awaitUntil, System.currentTimeMillis() + 2500);
                     }
@@ -312,30 +351,71 @@ public final class Lumi {
 
     private static final Pattern WAKE = Pattern.compile("\\b(dis |dit |hey |h[eé] |ok )?(lumi|lumie|lumis|lumy|loumi|lou mi|lu mi|l'humi|humi|lumière|l'umi|lu mie)\\b");
 
-    private static void hear(String raw, boolean awaiting) {
-        String t = raw.toLowerCase();
-        if (awaiting) {
-            awaitUntil = 0;
-            pushToTalk = false;
-            int we = wakeEnd(t);
-            String cmd = (we >= 0 ? t.substring(we) : t).replaceFirst("^[ ,?]+", "").trim();
-            if (cmd.isEmpty()) {
-                wake();
-                return;
-            }
-            show("thinking", raw, "…");
-            onGame(() -> command(cmd));
-            return;
-        }
+    private static String afterWake(String t) {
         int we = wakeEnd(t);
-        if (we < 0) return;
-        String cmd = t.substring(we).replaceFirst("^[ ,?]+", "").trim();
-        if (cmd.split(" ").length < 2) { // « Lumi ? » tout seul → « Oui ? »
+        return (we >= 0 ? t.substring(we) : t).replaceFirst("^[ ,?]+", "").trim();
+    }
+
+    private static void hear(String rawG, String rawF, boolean awaiting) {
+        String g = rawG.toLowerCase(), f = rawF.toLowerCase();
+        boolean woke = wakeEnd(g) >= 0 || wakeEnd(f) >= 0;
+        if (!awaiting && !woke) return;
+        awaitUntil = 0;
+        pushToTalk = false;
+        String cg = afterWake(g), cf = afterWake(f);
+        // « Lumi ? » tout seul → « Oui ? »
+        if (cg.isEmpty() && cf.split(" ").length < 2 || (!awaiting && cg.split(" ").length < 2 && cf.split(" ").length < 2)) {
             wake();
             return;
         }
-        show("thinking", raw, "…");
-        onGame(() -> command(cmd));
+        String cmd = cg.split(" ").length >= 2 ? cg : cf;
+        show("thinking", rawG.isEmpty() ? rawF : rawG, "…");
+        String free = cf;
+        onGame(() -> {
+            freeText = free;
+            command(cmd);
+            freeText = null;
+        });
+    }
+
+    /** Ce que la reconnaissance libre a entendu (titres de musique, texte des messages). */
+    private static String freeText;
+
+    /** Vocabulaire de la reconnaissance guidée (JSON), refait quand les contacts, lieux ou rues changent. */
+    private static volatile String grammar;
+    private static int gramTick;
+
+    private static final String[] PHRASES = {
+            "dis lumi", "lumi", "hey lumi", "ok lumi", "oui", "non", "merci", "merci beaucoup", "annule", "laisse tomber", "rien",
+            "appelle", "appeler", "téléphone à", "passe un appel à", "compose le numéro",
+            "envoie un message à", "envoie un texto à", "envoie un sms à", "écris à", "dis à", "pour dire", "pour lui dire", "que", "qu'il", "qu'elle",
+            "mets", "met", "joue", "lance", "mets moi", "de la musique", "la musique", "la chanson", "du", "de", "des", "sur youtube music", "sur youtube",
+            "emmène moi", "amène moi", "conduis moi", "guide moi", "va", "aller", "à", "au", "aux", "vers", "chez", "chez moi", "à la maison", "la maison",
+            "itinéraire vers", "itinéraire pour", "trajet vers", "comment aller à", "où est",
+            "monte le son", "augmente le son", "augmente le volume", "monte le volume", "plus fort", "baisse le son", "baisse le volume", "moins fort",
+            "coupe le son", "arrête la musique", "stop la musique", "arrête le gps", "arrête le guidage", "annule le trajet",
+            "quelle heure est il", "bonjour", "salut",
+            "rue", "avenue", "boulevard", "place", "chemin", "allée", "impasse", "route", "quai", "la", "le", "les", "l'", "bis",
+            "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze", "douze", "treize", "quatorze", "quinze",
+            "seize", "dix sept", "dix huit", "dix neuf", "vingt", "trente", "quarante", "cinquante", "cent"};
+
+    private static void updateGrammar() {
+        java.util.LinkedHashSet<String> set = new java.util.LinkedHashSet<>(java.util.Arrays.asList(PHRASES));
+        java.util.function.Consumer<String> add = n -> {
+            String v = n.toLowerCase().replaceAll("[^\\p{L}0-9' -]", " ").replaceAll("\\s+", " ").trim();
+            if (!v.isEmpty() && v.length() < 60) set.add(v);
+        };
+        for (String k : ClientPhone.contacts.getAllKeys()) add.accept(ClientPhone.contacts.getString(k));
+        for (CompoundTag p : Gps.PLACES) {
+            add.accept(p.getString("label"));
+            if (!p.contains("way")) add.accept(p.getString("name"));
+        }
+        for (CompoundTag f : GpsFavs.all()) add.accept(f.getString("name"));
+        for (Roads.Way w : Roads.WAYS) add.accept(w.name);
+        StringBuilder b = new StringBuilder("[");
+        for (String x : set) b.append('"').append(x.replace("\\", "").replace("\"", "")).append("\",");
+        b.append("\"[unk]\"]");
+        grammar = b.toString();
     }
 
     private static void wake() {
@@ -420,22 +500,34 @@ public final class Lumi {
                     });
                     return;
                 }
+                if (freeText != null) { // le texte du message vient de la reconnaissance libre
+                    Matcher fm = Pattern.compile("(?:pour (?:lui )?dire|disant|qui dit|dis lui|en disant|que|qu) (.+)$").matcher(plain(freeText));
+                    if (fm.find()) msg = original(freeText, fm.group(1));
+                }
                 sendMsg(num, original(cmd, msg));
                 return;
             }
             // Musique
             if ((m = Pattern.compile("^(?:mets|met|joue|lance|ecoute|ecouter|jouer|mettre)(?: moi)?(?: de la| la| le| du| les| des| un| une)?(?: musique| chanson| morceau| titre| album| playlist)?(?: de| du| des)? ?(.*)$").matcher(c)).find()
                     && !c.startsWith("lance le gps") && !c.startsWith("lance l itineraire")) {
-                String q = m.group(1).replaceFirst("^(sur |avec )?youtube( music)?", "").replaceFirst(" sur youtube( music)?$", "").trim();
+                String src = m.group(1);
+                if (freeText != null) {
+                    Matcher fm = Pattern.compile("(?:mets|met|joue|lance|ecoute|jouer|mettre)(?: moi)?(?: de la| la| le| du| les| des| un| une)?(?: musique| chanson| morceau| titre| album| playlist)?(?: de| du| des)? (.+)$").matcher(plain(freeText));
+                    if (fm.find()) src = fm.group(1);
+                }
+                String q = src.replaceFirst("^(sur |avec )?youtube( music)?", "").replaceFirst(" sur youtube( music)?$", "").trim();
                 if (q.isEmpty()) q = "musique du moment";
-                reply("Je lance " + q + " sur YouTube Music.");
-                Music.play(q);
+                String fq = q;
+                needApp("ytmusic", () -> {
+                    reply("Je lance " + fq + " sur YouTube Music.");
+                    Music.play(fq);
+                });
                 return;
             }
             // GPS
             if ((m = Pattern.compile("^(?:emmene|amene|conduis|guide|dirige)(?: moi| nous)?(?: jusqu)? ?(?:a|au|aux|vers|chez|en|jusqu a)? (.+)$|^(?:aller|va|allons|itineraire|trajet|direction|navigation|gps)(?: jusqu)?(?: pour aller)? ?(?:a|au|aux|vers|chez|pour|jusqu a)? (.+)$|^(?:comment aller|comment je vais|ou est|ou se trouve) ?(?:a|au|aux|chez)? (.+)$").matcher(c)).find()) {
                 String q = m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : m.group(3);
-                destination(q);
+                needApp("gps", () -> destination(q));
                 return;
             }
             if (c.matches(".*\\b(arrete|annule|stop) (le |la )?(gps|guidage|navigation|itineraire|trajet)\\b.*")) {
@@ -454,6 +546,12 @@ public final class Lumi {
             if (c.matches(".*\\b(quelle heure|l heure)\\b.*")) {
                 var l = Minecraft.getInstance().level;
                 reply("Il est " + com.minephone.client.gui.Ui.hm(l == null ? 0 : l.getDayTime()).replace(":", " heures ") + ".");
+                return;
+            }
+            if (freeText != null && !plain(freeText).equals(c) && !freeText.isBlank()) {
+                String f = freeText;
+                freeText = null;
+                command(f);
                 return;
             }
             reply("Désolée, je n'ai pas compris « " + cmd + " ».");
@@ -601,6 +699,54 @@ public final class Lumi {
         return q.replaceFirst("^(au |a |aux )", "");
     }
 
+    /** Pose une question et écoute la réponse suivante (sans redire « Lumi »). */
+    private static void ask(String q, java.util.function.Consumer<String> then) {
+        nextCommand = then;
+        show("speaking", null, q);
+        say(q, () -> {
+            awaitUntil = System.currentTimeMillis() + 9000;
+            pushToTalk = true;
+        });
+    }
+
+    /** L'appli nécessaire est-elle installée ? Sinon Lumi propose de la télécharger (réponse oui / non). */
+    private static void needApp(String id, Runnable then) {
+        if (ClientPhone.id == null) {
+            needPhone();
+            return;
+        }
+        if (ClientPhone.apps().contains(id)) {
+            then.run();
+            return;
+        }
+        var info = com.minephone.client.gui.Apps.ALL.get(id);
+        String name = info == null ? id : info.name();
+        ask("L'application " + name + " n'est pas installée. Veux-tu que je la télécharge ?", ans -> {
+            String a = plain(ans);
+            if (!a.matches(".*\b(oui|ouais|ok|okay|vas y|d accord|bien sur|telecharge|installe|yes|volontiers)\b.*")) {
+                reply("D'accord, je ne la télécharge pas.");
+                return;
+            }
+            if (!ClientPhone.internet()) {
+                reply("Pas de connexion Internet, je ne peux pas télécharger " + name + ".");
+                return;
+            }
+            if (info != null && ClientStorage.free() < (long) (info.sizeMo() * 1024 * 1024)) {
+                reply("Il n'y a plus assez d'espace sur ton téléphone pour " + name + ".");
+                return;
+            }
+            reply("Je télécharge " + name + "…");
+            int ticks = info == null ? 40 : (int) Math.max(40, info.sizeMo() / 3);
+            Scheduler.later(ticks, () -> {
+                List<String> l = new ArrayList<>(ClientPhone.apps());
+                if (!l.contains(id)) l.add(id);
+                ClientPhone.setApps(l);
+                ClientPhone.notify(id, name, "Application installée par Lumi");
+                then.run();
+            });
+        });
+    }
+
     private static void go(int x, int y, int z, String name) {
         Gps.start(x, y, z, name);
         reply("C'est parti pour " + name + ".");
@@ -657,15 +803,16 @@ public final class Lumi {
             AudioFormat f = new AudioFormat(22050f, 16, 1, true, false);
             SourceDataLine out = AudioSystem.getSourceDataLine(f);
             out.open(f, 22050);
-            float vol = ClientPhone.setting("mediaVol", 80) / 100f;
             out.start();
             byte[] b = new byte[4410];
             try (InputStream in = p.getInputStream()) {
                 int n;
                 while ((n = in.read(b)) > 0) {
                     if ((n & 1) == 1) n--;
+                    // volume « Médias » du téléphone, relu en continu (boutons de volume pendant qu'elle parle)
+                    float vol = ClientPhone.setting("mediaVol", 80) / 100f * ClientBt.hostFactor();
                     for (int i = 0; i + 1 < n; i += 2) {
-                        int s = (int) ((short) ((b[i] & 0xFF) | (b[i + 1] << 8)) * Math.max(0.15f, vol));
+                        int s = (int) ((short) ((b[i] & 0xFF) | (b[i + 1] << 8)) * vol);
                         b[i] = (byte) s;
                         b[i + 1] = (byte) (s >> 8);
                     }

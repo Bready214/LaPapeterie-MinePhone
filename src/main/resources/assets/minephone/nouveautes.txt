@@ -1,5 +1,5 @@
-Lumi comprend mieux
-- Les accents sont bien reconnus (« emmène-moi… »).
-- « Lumi » est mieux repéré, même au milieu d'une phrase.
-- Les numéros dictés en lettres sont compris : « emmène-moi au deux rue de la paix ».
-- Les réponses ne débordent plus sur le bouton de l'appli Lumi.
+Lumi comprend beaucoup mieux
+- Double reconnaissance : une guidée par tes contacts, les lieux et les rues, une libre pour les musiques et les messages.
+- La voix de Lumi suit le volume du téléphone, même pendant qu'elle parle.
+- Si l'appli nécessaire n'est pas installée, Lumi propose de la télécharger : réponds oui ou non.
+- Accents bien reconnus et numéros dictés en lettres compris.

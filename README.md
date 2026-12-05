@@ -107,6 +107,11 @@
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
 
+### Nouveautés 2.21.4
+- Lumi : deux reconnaissances Vosk en parallèle (vocabulaire guidé : commandes, contacts, lieux, rues, favoris ; libre : titres et texte des messages).
+- Voix de Lumi au volume « Médias » du téléphone, relu en continu.
+- Appli manquante (YouTube Music, GPS) : Lumi propose de la télécharger, réponse oui / non.
+
 ### Nouveautés 2.21.3
 - Lumi : texte de Vosk décodé en UTF-8 (accents), repérage approché du mot « Lumi » (aussi en cours de phrase), numéros de maison dictés en lettres, phrases entendues écrites dans les logs (« Lumi entend : … »).
 
