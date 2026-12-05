@@ -447,7 +447,7 @@ public final class Lumi {
             "itinéraire vers", "itinéraire pour", "trajet vers", "comment aller à", "où est",
             "monte le son", "augmente le son", "augmente le volume", "monte le volume", "plus fort", "baisse le son", "baisse le volume", "moins fort",
             "coupe le son", "arrête la musique", "stop la musique", "arrête le gps", "arrête le guidage", "annule le trajet",
-            "quelle heure est il", "quel jour on est", "quel jour sommes nous", "on est quel jour", "quelle date", "la date", "qu'est ce que tu sais faire", "tu sais faire quoi", "que sais tu faire", "aide moi", "s'il te plaît", "est ce que", "tu peux", "bonjour", "salut", "allume", "éteins", "la lampe", "la lampe torche", "la torche", "le flash",
+            "quelle heure est il", "plus proche", "la plus proche", "le plus proche", "combien font", "combien fait", "plus", "moins", "fois", "divisé par", "racine de", "pour cent de", "minuteur", "minutes", "secondes", "météo", "quel temps fait il", "pile ou face", "lance un dé", "raconte moi une blague", "où suis je", "mille", "soixante", "soixante dix", "quatre vingt", "quel jour on est", "quel jour sommes nous", "on est quel jour", "quelle date", "la date", "qu'est ce que tu sais faire", "tu sais faire quoi", "que sais tu faire", "aide moi", "s'il te plaît", "est ce que", "tu peux", "bonjour", "salut", "allume", "éteins", "la lampe", "la lampe torche", "la torche", "le flash",
             "rue", "avenue", "boulevard", "place", "chemin", "allée", "impasse", "route", "quai", "la", "le", "les", "l'", "bis",
             "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze", "douze", "treize", "quatorze", "quinze",
             "seize", "dix sept", "dix huit", "dix neuf", "vingt", "trente", "quarante", "cinquante", "cent"};
@@ -458,7 +458,11 @@ public final class Lumi {
             String v = n.toLowerCase().replaceAll("[^\\p{L}0-9' -]", " ").replaceAll("\\s+", " ").trim();
             if (!v.isEmpty() && v.length() < 60) set.add(v);
         };
-        for (String k : ClientPhone.contacts.getAllKeys()) add.accept(ClientPhone.contacts.getString(k));
+        for (String k : ClientPhone.contacts.getAllKeys()) {
+            add.accept(ClientPhone.contacts.getString(k));
+            add.accept(ClientPhone.contacts.getString(k).split(" ")[0]); // le prénom seul
+        }
+        for (CompoundTag p : Gps.PLACES) add.accept(p.getString("cat"));
         for (CompoundTag p : Gps.PLACES) {
             add.accept(p.getString("label"));
             if (!p.contains("way")) add.accept(p.getString("name"));
@@ -540,7 +544,12 @@ public final class Lumi {
             if ((m = Pattern.compile("^(?:appelle|appeler|telephone a|telephoner a|passe un appel a|compose)(?: le numero)? (.+)$").matcher(c)).find()) {
                 String num = contact(m.group(1));
                 if (num == null) {
-                    reply("Je ne trouve pas " + m.group(1) + " dans tes contacts.");
+                    if (retryFree(c)) return;
+                    askContact(m.group(1), n -> {
+                        if (needPhone()) return;
+                        reply("J'appelle " + ClientPhone.name(n) + ".");
+                        com.minephone.client.gui.apps.PhoneApp.call(n);
+                    });
                     return;
                 }
                 if (needPhone()) return;
@@ -563,7 +572,14 @@ public final class Lumi {
                         msg = String.join(" ", java.util.Arrays.copyOfRange(words, k, words.length));
                 }
                 if (num == null) {
-                    reply("Je ne trouve pas " + who + " dans tes contacts.");
+                    if (retryFree(c)) return;
+                    String fmsg = msg, fcmd = cmd;
+                    askContact(who, n -> {
+                        if (fmsg != null && !fmsg.isBlank()) sendMsg(n, original(fcmd, fmsg));
+                        else {
+                            ask("Que veux-tu dire à " + ClientPhone.name(n) + " ?", text -> sendMsg(n, text));
+                        }
+                    });
                     return;
                 }
                 if (msg == null || msg.isBlank()) {
@@ -583,6 +599,21 @@ public final class Lumi {
                 sendMsg(num, original(cmd, msg));
                 return;
             }
+            // Calculs : « combien font 12 fois 7 », « 20 pour cent de 150 », « racine de 81 »
+            if (c.matches(".*\\b(plus|moins|fois|multiplie|divise|sur|racine|puissance|au carre|pour cent de|pourcent de|x)\\b.*")
+                    && c.matches("^(combien (font|fait|ca fait|de)|calcule|ca fait combien|c est combien|quel est le resultat de|resultat de|)? ?.*") && Calc.looksLike(c)) {
+                String r = Calc.eval(c);
+                if (r != null) {
+                    reply(r);
+                    return;
+                }
+            }
+            // Lieu le plus proche : « où est le McDo le plus proche », « la gare la plus proche »
+            if (c.matches(".*\\b(plus proche|plus pres|a proximite|pres d ici|autour de moi|dans le coin)\\b.*")) {
+                nearest(c);
+                return;
+            }
+            if (siri(c)) return;
             // Volume précis : « mets le son à 15 % », « volume à quinze pour cent »
             if (c.matches(".*\\b(son|volume)\\b.*") && (c.matches(".*\\bpour ?cent.*") || c.matches(".*\\b(son|volume) (a|est|et|au|de) .*") || c.matches(".*[0-9].*"))) {
                 int v = spokenNumber(c.replaceFirst("^.*?\\b(son|volume)\\b", ""));
@@ -701,6 +732,301 @@ public final class Lumi {
     }
 
     private static java.util.function.Consumer<String> nextCommand;
+
+    private static boolean retrying;
+
+    /** La reconnaissance guidée s'est trompée de nom : on réessaie avec ce qu'a entendu la reconnaissance libre. */
+    private static boolean retryFree(String c) {
+        if (retrying || freeText == null || freeText.isBlank() || plain(afterWake(freeText.toLowerCase())).equals(c)) return false;
+        String f = afterWake(freeText.toLowerCase());
+        freeText = null;
+        retrying = true;
+        try {
+            command(f);
+        } finally {
+            retrying = false;
+        }
+        return true;
+    }
+
+    /** Contact introuvable : Lumi demande de répéter le nom. */
+    private static void askContact(String who, java.util.function.Consumer<String> then) {
+        ask("Je ne trouve pas « " + who + " ». Quel contact ?", ans -> {
+            String n = contact(ans);
+            if (n == null) reply("Je ne trouve pas " + ans + " dans tes contacts.");
+            else then.accept(n);
+        });
+    }
+
+    // ---------- Lieu le plus proche (données du GPS) ----------
+
+    private static void nearest(String c) {
+        String q = c.replaceAll("\\b(ou est|ou se trouve|trouve moi|trouve|cherche|il y a|y a t il|y a|quel est|quelle est|c est ou|est ce qu|montre moi|emmene moi|va|aller)\\b", " ")
+                .replaceAll("\\b(le|la|les|l|un|une|des|du|de|d|plus proche|plus pres|a proximite|pres d ici|autour de moi|dans le coin|qu|il|est|ici|moi)\\b", " ")
+                .replaceAll("\\b(mcdo|macdo|mc do|mac do)\\b", "mcdonald").replaceAll("\\s+", " ").trim();
+        if (q.isEmpty()) {
+            reply("Que veux-tu trouver ?");
+            return;
+        }
+        var pl = Minecraft.getInstance().player;
+        if (pl == null) return;
+        String dim = pl.level().dimension().location().toString();
+        CompoundTag best = null;
+        double bd = Double.MAX_VALUE;
+        String[] words = q.split(" ");
+        for (CompoundTag p : Gps.PLACES) {
+            if (!p.getString("dim").isEmpty() && !p.getString("dim").equals(dim)) continue;
+            String hay = " " + plain(p.getString("name") + " " + p.getString("cat") + " " + p.getString("label")).replace("mc donald", "mcdonald") + " ";
+            boolean ok = true;
+            for (String w : words) {
+                String st = w.length() > 4 ? w.substring(0, w.length() - 1) : w; // « gares » ≈ « gare »
+                if (!hay.contains(" " + st)) {
+                    ok = false;
+                    break;
+                }
+            }
+            if (!ok) continue;
+            double d = pl.distanceToSqr(p.getInt("x"), p.getInt("y"), p.getInt("z"));
+            if (d < bd) {
+                bd = d;
+                best = p;
+            }
+        }
+        if (best == null) {
+            reply("Je n'ai trouvé aucun « " + q + " » dans le GPS.");
+            return;
+        }
+        CompoundTag b = best;
+        String name = b.getString("name");
+        var way = Roads.nearest(dim, b.getInt("x"), b.getInt("y"), b.getInt("z"), 24);
+        String addr = !b.getString("label").isEmpty() && !b.getString("label").equals(name) ? b.getString("label") : way == null ? "" : way.label();
+        String city = way == null ? "" : Roads.place(way);
+        int dist = (int) Math.sqrt(bd);
+        String where = (addr.isEmpty() ? "" : ", " + addr) + (city.isEmpty() ? "" : ", à " + city);
+        ask("Le plus proche est " + name + where + ", à " + (dist >= 1000 ? String.format("%.1f km", dist / 1000f).replace('.', ',') : dist + " mètres")
+                + ". Veux-tu que je lance le GPS ?", ans -> {
+            if (plain(ans).matches(".*\\b(oui|ouais|ok|okay|vas y|d accord|bien sur|yes|volontiers|lance|go)\\b.*"))
+                needApp("gps", () -> go(b.getInt("x"), b.getInt("y"), b.getInt("z"), name));
+            else reply("D'accord.");
+        });
+    }
+
+    // ---------- Petites fonctions façon Siri ----------
+
+    private static final String[] JOKES = {
+            "Pourquoi les plongeurs plongent-ils toujours en arrière ? Parce que sinon ils tombent dans le bateau.",
+            "Qu'est-ce qu'un crocodile qui surveille la pharmacie ? Un Lacoste garde.",
+            "Que dit une imprimante dans l'eau ? J'ai papier.",
+            "Pourquoi le livre de maths est-il triste ? Parce qu'il a trop de problèmes.",
+            "Quel est le comble pour un électricien ? De ne pas être au courant."};
+
+    private static boolean siri(String c) {
+        var mc = Minecraft.getInstance();
+        if (c.matches(".*\\b(minuteur|timer|chrono|compte a rebours)\\b.*") || c.matches(".*\\breveille moi dans \\b.*")) {
+            int n = Calc.number(c.replaceAll("^.*?\\b(de|dans|pour)\\b", ""));
+            if (n <= 0) n = Calc.number(c);
+            if (n <= 0) {
+                reply("Pour combien de temps ?");
+                return true;
+            }
+            boolean sec = c.contains("seconde"), hour = c.contains("heure");
+            long ms = n * (sec ? 1000L : hour ? 3_600_000L : 60_000L);
+            String lab = n + (sec ? " seconde" : hour ? " heure" : " minute") + (n > 1 ? "s" : "");
+            reply("Minuteur de " + lab + " lancé.");
+            Thread t = new Thread(() -> {
+                try {
+                    Thread.sleep(ms);
+                } catch (InterruptedException ignored) {}
+                onGame(() -> {
+                    ClientPhone.notify("lumi", "Minuteur", "Le minuteur de " + lab + " est terminé");
+                    reply("Ton minuteur de " + lab + " est terminé !");
+                });
+            }, "Lumi-minuteur");
+            t.setDaemon(true);
+            t.start();
+            return true;
+        }
+        if (c.matches(".*\\b(meteo|quel temps|il fait beau|il pleut|va pleuvoir|pleuvoir)\\b.*")) {
+            var l = mc.level;
+            reply(l == null ? "Je ne sais pas." : l.isThundering() ? "Il y a de l'orage, reste à l'abri !"
+                    : l.isRaining() ? "Il pleut en ce moment, prends un parapluie." : "Il fait beau, pas de pluie en vue.");
+            return true;
+        }
+        if (c.matches(".*\\bpile ou face\\b.*")) {
+            reply(RND.nextBoolean() ? "Pile !" : "Face !");
+            return true;
+        }
+        if (c.matches(".*\\b(lance un de|lance le de|lance des des|jette un de)\\b.*")) {
+            reply("Le dé indique " + (RND.nextInt(6) + 1) + ".");
+            return true;
+        }
+        if (c.matches(".*\\bnombre (au hasard|aleatoire)\\b.*")) {
+            int max = Calc.number(c.replaceAll("^.*?\\b(et|a)\\b", ""));
+            if (max <= 1) max = 100;
+            reply("Je choisis " + (RND.nextInt(max) + 1) + ".");
+            return true;
+        }
+        if (c.matches(".*\\b(blague|raconte moi quelque chose|fais moi rire)\\b.*")) {
+            reply(JOKES[RND.nextInt(JOKES.length)]);
+            return true;
+        }
+        if (c.matches(".*\\b(qui es tu|tu es qui|comment tu t appelles|ton nom|t es qui)\\b.*")) {
+            reply("Je suis Lumi, l'assistante de ton téléphone.");
+            return true;
+        }
+        if (c.matches(".*\\b(ca va|comment vas tu|comment tu vas|tu vas bien)\\b.*")) {
+            reply("Je vais très bien, merci ! Et toi ?");
+            return true;
+        }
+        if (c.matches(".*\\b(ou suis je|ou je suis|ma position|je suis ou)\\b.*")) {
+            var pl = mc.player;
+            if (pl == null) return false;
+            var w = Roads.nearest(pl.level().dimension().location().toString(), pl.getX(), pl.getY(), pl.getZ(), 30);
+            reply(w == null ? "Tu es en X " + pl.getBlockX() + ", Z " + pl.getBlockZ() + "."
+                    : "Tu es " + w.label() + (Roads.place(w).isEmpty() ? "" : ", à " + Roads.place(w)) + ".");
+            return true;
+        }
+        return false;
+    }
+
+    /** Calculs dits à voix haute (nombres en lettres ou en chiffres). */
+    static final class Calc {
+        private static final java.util.Map<String, Integer> W = new java.util.HashMap<>();
+
+        static {
+            String[] u = {"zero", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze", "douze", "treize", "quatorze", "quinze", "seize"};
+            for (int i = 0; i < u.length; i++) W.put(u[i], i);
+            W.put("une", 1);
+            W.put("vingt", 20);
+            W.put("vingts", 20);
+            W.put("trente", 30);
+            W.put("quarante", 40);
+            W.put("cinquante", 50);
+            W.put("soixante", 60);
+        }
+
+        static boolean looksLike(String c) {
+            for (String w : c.split(" ")) if (W.containsKey(w) || w.matches("[0-9]+") || w.equals("cent") || w.equals("mille")) return true;
+            return false;
+        }
+
+        /** Nombre en mots (jusqu'aux millions) à partir du début de la liste ; pos[0] avance. */
+        private static Double read(String[] t, int[] pos) {
+            long total = 0, cur = 0;
+            boolean any = false;
+            int i = pos[0];
+            for (; i < t.length; i++) {
+                String w = t[i];
+                if (w.matches("[0-9]+([,.][0-9]+)?")) {
+                    if (any) break;
+                    pos[0] = i + 1;
+                    return Double.parseDouble(w.replace(',', '.'));
+                }
+                if (w.equals("et") && any && i + 1 < t.length && (t[i + 1].equals("un") || t[i + 1].equals("onze"))) continue;
+                if (W.containsKey(w)) {
+                    int v = W.get(w);
+                    if (v == 20 && cur % 100 == 4) cur = cur - 4 + 80; // quatre-vingt
+                    else cur += v;
+                    any = true;
+                } else if (w.equals("cent") || w.equals("cents")) {
+                    cur = Math.max(1, cur) * 100;
+                    any = true;
+                } else if (w.equals("mille")) {
+                    total += Math.max(1, cur) * 1000;
+                    cur = 0;
+                    any = true;
+                } else if (w.equals("million") || w.equals("millions")) {
+                    total += Math.max(1, cur) * 1_000_000;
+                    cur = 0;
+                    any = true;
+                } else break;
+            }
+            if (!any) return null;
+            pos[0] = i;
+            return (double) (total + cur);
+        }
+
+        static int number(String c) {
+            String[] t = c.replace("-", " ").split(" ");
+            for (int i = 0; i < t.length; i++) {
+                int[] p = {i};
+                Double d = read(t, p);
+                if (d != null) return (int) Math.round(d);
+            }
+            return -1;
+        }
+
+        static String eval(String c) {
+            String s = (" " + c + " ").replace(" multiplie par ", " fois ").replace(" divise par ", " sur ").replace(" x ", " fois ")
+                    .replace(" au carre ", " puissance deux ").replace(" pourcent de ", " pour cent de ").replace("-", " ").trim();
+            String[] t = s.split(" ");
+            java.util.List<Double> nums = new java.util.ArrayList<>();
+            java.util.List<String> ops = new java.util.ArrayList<>();
+            boolean sqrt = false;
+            for (int i = 0; i < t.length; ) {
+                String w = t[i];
+                if (w.equals("racine")) {
+                    sqrt = true;
+                    i++;
+                    continue;
+                }
+                int[] p = {i};
+                Double d = read(t, p);
+                if (d != null) {
+                    if (sqrt) d = Math.sqrt(d);
+                    sqrt = false;
+                    if (nums.size() > ops.size()) break;
+                    nums.add(d);
+                    i = p[0];
+                    continue;
+                }
+                String op = switch (w) {
+                    case "plus" -> "+";
+                    case "moins" -> "-";
+                    case "fois" -> "*";
+                    case "sur" -> "/";
+                    case "puissance" -> "^";
+                    case "pour" -> i + 2 < t.length && t[i + 1].equals("cent") && t[i + 2].equals("de") ? "%" : null;
+                    default -> null;
+                };
+                if (op != null && nums.size() == ops.size() + 1) {
+                    ops.add(op);
+                    i += op.equals("%") ? 3 : 1;
+                    continue;
+                }
+                i++;
+            }
+            if (nums.isEmpty() || nums.size() != ops.size() + 1 || ops.isEmpty() && !c.contains("racine")) return null;
+            // priorités : ^ puis % * / puis + -
+            for (String level : new String[]{"^", "%*/", "+-"})
+                for (int k = 0; k < ops.size(); ) {
+                    String o = ops.get(k);
+                    if (!level.contains(o)) {
+                        k++;
+                        continue;
+                    }
+                    double a = nums.get(k), b = nums.get(k + 1), r;
+                    switch (o) {
+                        case "^" -> r = Math.pow(a, b);
+                        case "%" -> r = a * b / 100;
+                        case "*" -> r = a * b;
+                        case "/" -> {
+                            if (b == 0) return "On ne peut pas diviser par zéro !";
+                            r = a / b;
+                        }
+                        case "+" -> r = a + b;
+                        default -> r = a - b;
+                    }
+                    nums.set(k, r);
+                    nums.remove(k + 1);
+                    ops.remove(k);
+                }
+            double r = nums.get(0);
+            String out = Math.abs(r - Math.round(r)) < 1e-9 ? String.valueOf(Math.round(r))
+                    : String.format("%.2f", r).replaceAll("0+$", "").replace('.', ',');
+            return "Ça fait " + out + ".";
+        }
+    }
 
     // ---------- Commandes personnalisées (Lumi Studio) ----------
 

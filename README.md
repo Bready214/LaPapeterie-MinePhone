@@ -107,6 +107,12 @@
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
 
+### Nouveautés 2.25.0
+- Lumi trouve le lieu le plus proche dans le GPS (« où est le McDo le plus proche », « la gare la plus proche ») : nom, adresse, ville, distance, puis propose le guidage.
+- Calculs : « combien font 12 fois 7 », « 20 pour cent de 150 », « racine de 81 »…
+- Minuteur, météo, pile ou face, dé, nombre au hasard, blagues, « où suis-je ? ».
+- Contacts mieux reconnus (prénom seul) ; si un nom est mal compris, Lumi demande « Quel contact ? ».
+
 ### Nouveautés 2.24.6
 - Quand Lumi croit entendre son nom, elle écoute 3 secondes en silence : elle ne répond que si une demande suit.
 - Si elle ne comprend pas, elle ne dit plus rien (fini les « je n'ai pas compris » après un simple « hey »).
