@@ -1,9 +1,4 @@
-Première configuration et Lumi
-- Téléphone neuf : installation de MineOS, présentation, thème clair ou sombre, taille des icônes, texte en gras et connexion au compte.
-- Le compte est ton adresse MineMail créée avec ton personnage : Mail est déjà connecté.
-- Mises à jour manquées : le résumé de toutes les nouveautés depuis ta dernière version.
-- Lumi : « oui » bien compris, lampe torche à la voix, heure dite naturellement.
-- Lumi te laisse le temps de finir ta phrase, et redire « Lumi » coupe sa réponse.
-- Volume plus doux en bas du curseur.
-- Touche R : plus de rotation pendant une saisie, et rotation fiable même avec Verr. Num.
-- Réglages : taille des icônes de l'écran d'accueil.
+- Lumi attend la fin de ta phrase avant d'agir (plus longtemps si la phrase semble inachevée).
+- Lumi ignore les mots parasites : « dis », « est-ce que », « s'il te plaît »…
+- « Quel jour on est ? » : Lumi donne la date du monde.
+- « Qu'est-ce que tu sais faire ? » : Lumi présente ses fonctions.

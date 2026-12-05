@@ -1,3 +1,8 @@
+# 2.22.1
+- Lumi attend la fin de ta phrase avant d'agir (plus longtemps si la phrase semble inachevée).
+- Lumi ignore les mots parasites : « dis », « est-ce que », « s'il te plaît »…
+- « Quel jour on est ? » : Lumi donne la date du monde.
+- « Qu'est-ce que tu sais faire ? » : Lumi présente ses fonctions.
 # 2.22.0
 - Téléphone neuf : installation de MineOS, présentation, thème clair ou sombre, taille des icônes, texte en gras et connexion au compte.
 - Le compte est ton adresse MineMail créée avec ton personnage : Mail est déjà connecté.

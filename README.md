@@ -107,6 +107,12 @@
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
 
+### Nouveautés 2.22.1
+- Lumi attend la fin de ta phrase avant d'agir (plus longtemps si la phrase semble inachevée).
+- Lumi ignore les mots parasites : « dis », « est-ce que », « s'il te plaît »…
+- « Quel jour on est ? » : Lumi donne la date du monde.
+- « Qu'est-ce que tu sais faire ? » : Lumi présente ses fonctions.
+
 ### Nouveautés 2.22.0
 - Première configuration des téléphones neufs : installation de MineOS, présentation, thème, taille des icônes, texte en gras, connexion au compte MineMail (créé avec PersoManager), Mail connecté.
 - Écran de mise à jour : résumé de toutes les versions manquées (`assets/minephone/historique.txt`).

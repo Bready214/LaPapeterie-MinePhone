@@ -285,6 +285,16 @@ public final class Lumi {
                 if (!awaiting && state.equals("listening")) {
                     show("idle", null, "");
                 }
+                if (pendAt > 0 && System.currentTimeMillis() - pendAt > pauseFor(pG + " " + pF) && !talking) {
+                    String a = pG.toString().trim(), b = pF.toString().trim();
+                    boolean aw = pAwait;
+                    pG.setLength(0);
+                    pF.setLength(0);
+                    pAwait = false;
+                    pendAt = 0;
+                    hear(a, b, aw);
+                    continue;
+                }
                 boolean fEnd = rec.acceptWaveForm(buf, n);
                 boolean gEnd = recG != null && recG.acceptWaveForm(buf, n);
                 if (fEnd) {
@@ -301,7 +311,12 @@ public final class Lumi {
                     fAcc.setLength(0);
                     if (!tg.isEmpty() || !tf.isEmpty()) {
                         MinePhone.LOGGER.info("Lumi entend : « {} » (vocabulaire) / « {} » (libre)", tg, tf);
-                        hear(tg, tf, awaiting);
+                        // on attend la fin de la phrase : une pause plus longue avant d'agir
+                        pG.append(pG.length() > 0 ? " " : "").append(tg);
+                        pF.append(pF.length() > 0 ? " " : "").append(tf);
+                        pAwait |= awaiting;
+                        pendAt = System.currentTimeMillis();
+                        awaitUntil = Math.max(awaitUntil, pendAt + 3000);
                     }
                 } else {
                     String p = utf8(text(rec.getPartialResult(), "partial"));
@@ -312,9 +327,13 @@ public final class Lumi {
                             awaitUntil = System.currentTimeMillis() + 6000;
                             show("listening", pg.isEmpty() ? p : pg, "");
                         }
-                    } else if (!p.isEmpty() || !pg.isEmpty()) {
+                    } else if (p.isEmpty() && pg.isEmpty()) {
+                        talking = false;
+                    } else {
+                        talking = true;
                         wakeAt = 0; // il continue de parler : pas de « Oui ? »
                         heard = pg.length() >= p.length() / 2 && !pg.isEmpty() ? pg : p;
+                        if (pendAt > 0) pendAt = System.currentTimeMillis();
                         shownAt = System.currentTimeMillis();
                         awaitUntil = Math.max(awaitUntil, System.currentTimeMillis() + 2500);
                     }
@@ -381,7 +400,7 @@ public final class Lumi {
         if (!awaiting && !woke) return;
         awaitUntil = 0;
         pushToTalk = false;
-        String cg = afterWake(g), cf = afterWake(f);
+        String cg = filler(afterWake(g)), cf = filler(afterWake(f));
         // « Lumi ? » tout seul → « Oui ? »
         // la reconnaissance guidée n'a entendu que « Lumi » : la libre a sûrement mal compris le nom
         if (cg.isEmpty() && (!awaiting || cf.isEmpty())) {
@@ -396,6 +415,13 @@ public final class Lumi {
             command(cmd);
             freeText = null;
         });
+    }
+
+    /** Retire les mots qui n'apportent rien (« dis », « est-ce que », « s'il te plaît »). */
+    private static String filler(String t) {
+        String r = t.replaceAll("^((dis|dit|di|hey|eh|euh|ok|alors|bon|est ce que|est-ce que|tu peux|peux tu|tu pourrais|s'il te plaît|stp)[ ,?]*)+", "")
+                .replaceAll("[ ,]*(s'il te plaît|s'il te plait|stp|merci)$", "").trim();
+        return r.matches("(dis|dit|euh|hein|quoi)?") ? "" : r;
     }
 
     /** Ce que la reconnaissance libre a entendu (titres de musique, texte des messages). */
@@ -414,7 +440,7 @@ public final class Lumi {
             "itinéraire vers", "itinéraire pour", "trajet vers", "comment aller à", "où est",
             "monte le son", "augmente le son", "augmente le volume", "monte le volume", "plus fort", "baisse le son", "baisse le volume", "moins fort",
             "coupe le son", "arrête la musique", "stop la musique", "arrête le gps", "arrête le guidage", "annule le trajet",
-            "quelle heure est il", "bonjour", "salut", "allume", "éteins", "la lampe", "la lampe torche", "la torche", "le flash",
+            "quelle heure est il", "quel jour on est", "quel jour sommes nous", "on est quel jour", "quelle date", "la date", "qu'est ce que tu sais faire", "tu sais faire quoi", "que sais tu faire", "aide moi", "s'il te plaît", "est ce que", "tu peux", "bonjour", "salut", "allume", "éteins", "la lampe", "la lampe torche", "la torche", "le flash",
             "rue", "avenue", "boulevard", "place", "chemin", "allée", "impasse", "route", "quai", "la", "le", "les", "l'", "bis",
             "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze", "douze", "treize", "quatorze", "quinze",
             "seize", "dix sept", "dix huit", "dix neuf", "vingt", "trente", "quarante", "cinquante", "cent"};
@@ -436,6 +462,18 @@ public final class Lumi {
         for (String x : set) b.append('"').append(x.replace("\\", "").replace("\"", "")).append("\",");
         b.append("\"[unk]\"]");
         grammar = b.toString();
+    }
+
+    private static final StringBuilder pG = new StringBuilder(), pF = new StringBuilder();
+    private static boolean pAwait, talking;
+    private static long pendAt;
+
+    /** Pause à attendre avant d'agir : plus longue si la phrase semble inachevée (« mets », « de », « à »…). */
+    private static long pauseFor(String t) {
+        String c = plain(t);
+        if (c.matches(".*\b(mets|met|joue|lance|de|du|des|a|au|vers|chez|que|dire|appelle|message|ecris|la|le|les|et)$")) return 2200;
+        if (wakeEnd(c) >= 0 && afterWake(c).isEmpty()) return 1300;
+        return 1100;
     }
 
     private static volatile long wakeAt;
@@ -578,6 +616,17 @@ public final class Lumi {
                 String[] hm = com.minephone.client.gui.Ui.hm(l == null ? 0 : l.getDayTime()).split(":");
                 int hh = Integer.parseInt(hm[0].trim()), mm = Integer.parseInt(hm[1].trim());
                 reply("Il est " + hh + (hh <= 1 ? " heure" : " heures") + (mm == 0 ? "" : " " + mm) + ".");
+                return;
+            }
+            if (c.matches(".*\b(quel jour|quelle date|la date|on est le combien|sommes nous)\b.*")) {
+                var l = Minecraft.getInstance().level;
+                String d = com.minephone.WorldCalendar.ofTime(l == null ? 0 : l.getDayTime()).full();
+                reply("Nous sommes le " + d.substring(0, 1).toLowerCase() + d.substring(1).toLowerCase() + ".");
+                return;
+            }
+            if (c.matches(".*\b(sais faire|sait faire|tu fais quoi|peux faire|que fais tu|aide moi|tes fonctions|t es capable)\b.*")) {
+                reply("Je peux appeler ou envoyer un message à tes contacts, lancer de la musique sur YouTube Music, "
+                        + "te guider avec le GPS, régler le volume, allumer la lampe, et te dire l'heure ou la date. Dis « Lumi » puis ta demande !");
                 return;
             }
             if (freeText != null && !plain(freeText).equals(c) && !freeText.isBlank()) {
