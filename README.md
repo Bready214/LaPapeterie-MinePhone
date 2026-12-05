@@ -107,6 +107,10 @@
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
 
+### Nouveautés 2.20.2
+- **Mise à jour de MineOS** : à chaque nouvelle version du mod, le téléphone impose l'installation (téléchargement, installation, puis page des nouveautés, une seule fois par version). Version affichée dans Réglages. Texte des nouveautés : `src/main/resources/assets/minephone/nouveautes.txt`.
+- GPS : toucher la carte sur une adresse affiche l'adresse.
+
 ### Nouveautés 2.20.1
 - Carte GPS : clic gauche glissé = déplacer, **clic droit glissé = tourner** ; boussole en aiguille (toucher = nord en haut).
 - Volet ouvert : toucher la carte le replie (le point ne se pose qu'en plein écran).

@@ -391,6 +391,14 @@ public class PhoneScreen extends Screen {
         }
         if (showCall) menu = null;
         else renderMenu(g);
+        // Nouvelle version du mod : mise à jour de MineOS obligatoire (une fois par version)
+        if (!showCall && !mode.equals("lock") && !mode.equals("pin") && !mode.equals("puk") && !mode.equals("code") && OsUpdate.pending()) {
+            hits.clear();
+            dragHits.clear();
+            menu = null;
+            OsUpdate.render(this, g, sx, sy, sw, sh);
+            lightStatus = Ui.dark();
+        }
         renderStatus(g, lightStatus);
         // Barre d'accueil
         if (!mode.equals("lock") && !mode.equals("pin") && !mode.equals("puk") && !mode.equals("code")) {

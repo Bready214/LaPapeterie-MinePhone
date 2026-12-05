@@ -1,0 +1,10 @@
+Plans (GPS)
+- Toucher la carte sur une adresse affiche l'adresse au lieu de « Point sur la carte ».
+- Clic gauche glissé pour déplacer, clic droit glissé pour tourner la carte ; boussole en aiguille.
+- Noms des rues écrits le long des routes ; volet repliable.
+- Favoris et partage de lieux dans Messages, MineChats et MineGram.
+- Carte de Xaero's World Map affichée telle quelle.
+Contacts
+- Adresse des contacts (avec ville et pays) : la toucher lance le GPS.
+Système
+- Mises à jour de MineOS : nouvelle page d'installation et nouveautés à chaque version.

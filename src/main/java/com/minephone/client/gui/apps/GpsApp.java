@@ -321,6 +321,22 @@ public class GpsApp extends App {
             pinZ = (int) Math.floor(viewZ + l[1] / ppb);
             pinY = Integer.MIN_VALUE;
             pinName = "Point sur la carte";
+            // Une adresse (ou un lieu) à moins de 5 blocs : on affiche son nom à la place
+            var lvl = Minecraft.getInstance().level;
+            String dm = lvl == null ? "" : lvl.dimension().location().toString();
+            double bestD = 5;
+            for (var pl : Gps.PLACES) {
+                if (!pl.getString("dim").equals(dm)) continue;
+                double dd = Math.hypot(pl.getInt("x") - pinX, pl.getInt("z") - pinZ);
+                if (dd < bestD) {
+                    bestD = dd;
+                    pinX = pl.getInt("x");
+                    pinZ = pl.getInt("z");
+                    pinY = pl.getInt("y");
+                    String where = com.minephone.client.Roads.addressPlace(pl);
+                    pinName = pl.getString("name") + (where.isEmpty() ? "" : ", " + where);
+                }
+            }
             pin = true;
         }
         mapPress = false;

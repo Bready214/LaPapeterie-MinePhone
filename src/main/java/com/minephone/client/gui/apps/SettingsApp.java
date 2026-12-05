@@ -465,7 +465,7 @@ public class SettingsApp extends App {
         String name = ClientPhone.settings().getString("name");
         if (name.isEmpty()) name = "iPhone de " + Minecraft.getInstance().getUser().getName();
         row(g, 0, null, "Nom", name, null);
-        row(g, 0, null, "Version d'iOS", "MineOS 18.1", null);
+        row(g, 0, null, "Version d'iOS", com.minephone.client.gui.OsUpdate.installed(), null);
         row(g, 0, null, "Modèle", "iPhone 16 Pro", null);
         row(g, 0, null, "Numéro", ClientPhone.hasSim() ? SimCardItem.format(ClientPhone.number) : "—", null);
         row(g, 0, null, "Applications", String.valueOf(ClientPhone.apps().size()), null);
