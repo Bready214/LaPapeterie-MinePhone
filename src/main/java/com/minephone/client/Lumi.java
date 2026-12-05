@@ -121,6 +121,13 @@ public final class Lumi {
             }
             Files.writeString(mark, PACK);
         }
+        if (!Files.exists(d.resolve("model_en").resolve("am"))) {
+            try {
+                unzip("model_en.zip", d.resolve("model_en"));
+            } catch (Throwable t) {
+                MinePhone.LOGGER.warn("Lumi : modèle anglais absent ({})", t.toString());
+            }
+        }
         dir = d;
         return d;
     }
@@ -192,6 +199,17 @@ public final class Lumi {
             // Deux reconnaissances en parallèle : G limitée au vocabulaire utile (commandes, contacts, lieux, rues)
             // donc bien plus fiable, et F libre pour les titres de musique et le texte des messages.
             org.vosk.Recognizer rec = new org.vosk.Recognizer(model, RATE);
+            rec.setWords(true);
+            // troisième écoute, en anglais : les titres de musique anglais (« Believer », « Blinding Lights »)
+            org.vosk.Recognizer recE = null;
+            try {
+                if (Files.exists(d.resolve("model_en").resolve("am"))) {
+                    recE = new org.vosk.Recognizer(new org.vosk.Model(d.resolve("model_en").toString()), RATE);
+                    recE.setWords(true);
+                }
+            } catch (Throwable t) {
+                MinePhone.LOGGER.warn("Lumi : écoute anglaise indisponible ({})", t.toString());
+            }
             String gram = grammar;
             org.vosk.Recognizer recG = gram == null ? null : new org.vosk.Recognizer(model, RATE, gram);
             StringBuilder fAcc = new StringBuilder();
@@ -234,6 +252,9 @@ public final class Lumi {
                     line.open(fmt, 16000);
                     line.start();
                     rec.reset();
+                    if (recE != null) recE.reset();
+                    fW.clear();
+                    eW.clear();
                     if (state.equals("off") || state.equals("loading")) state = "idle";
                 }
                 n = line.read(buf, 0, buf.length);
@@ -257,7 +278,10 @@ public final class Lumi {
                 if (speaking) {
                     // pendant qu'elle parle, seul « Lumi » compte : il coupe sa phrase et elle réécoute
                     rec.reset();
+                    if (recE != null) recE.reset();
                     fAcc.setLength(0);
+                    fW.clear();
+                    eW.clear();
                     if (recG != null) {
                         boolean end = recG.acceptWaveForm(buf, n);
                         String pg = utf8(text(end ? recG.getResult() : recG.getPartialResult(), end ? "text" : "partial"));
@@ -296,6 +320,10 @@ public final class Lumi {
                     boolean aw = pAwait;
                     pG.setLength(0);
                     pF.setLength(0);
+                    heardFr = new java.util.ArrayList<>(pFW);
+                    heardEn = new java.util.ArrayList<>(pEW);
+                    pFW.clear();
+                    pEW.clear();
                     pAwait = false;
                     pendAt = 0;
                     hear(a, b, aw);
@@ -303,18 +331,27 @@ public final class Lumi {
                 }
                 boolean fEnd = rec.acceptWaveForm(buf, n);
                 boolean gEnd = recG != null && recG.acceptWaveForm(buf, n);
+                if (recE != null && recE.acceptWaveForm(buf, n)) eW.addAll(voskWords(recE.getResult()));
                 if (fEnd) {
-                    String tf = utf8(text(rec.getResult()));
+                    String fr = rec.getResult();
+                    fW.addAll(voskWords(fr));
+                    String tf = utf8(text(fr));
                     if (!tf.isEmpty()) fAcc.append(fAcc.length() > 0 ? " " : "").append(tf);
                 }
                 if (gEnd || (recG == null && fEnd)) {
                     String tg = recG == null ? "" : utf8(text(recG.getResult())).replace("[unk]", "").replaceAll("\\s+", " ").trim();
                     if (recG != null) {
-                        String rest = utf8(text(rec.getFinalResult()));
+                        String fin = rec.getFinalResult();
+                        fW.addAll(voskWords(fin));
+                        if (recE != null) eW.addAll(voskWords(recE.getFinalResult()));
+                        String rest = utf8(text(fin));
                         if (!rest.isEmpty()) fAcc.append(fAcc.length() > 0 ? " " : "").append(rest);
                     }
                     String tf = fAcc.toString().trim();
                     fAcc.setLength(0);
+                    java.util.List<W> curF = new java.util.ArrayList<>(fW), curE = new java.util.ArrayList<>(eW);
+                    fW.clear();
+                    eW.clear();
                     // hors demande en cours, seule une phrase contenant « Lumi » compte (chanter ou parler ne la réveille pas)
                     boolean called = awaiting || pendAt > 0 || wakeEnd(tg.toLowerCase()) >= 0 || wakeEnd(tf.toLowerCase()) >= 0;
                     if (called && (!tg.isEmpty() || !tf.isEmpty())) {
@@ -322,6 +359,8 @@ public final class Lumi {
                         // on attend la fin de la phrase : une pause plus longue avant d'agir
                         pG.append(pG.length() > 0 ? " " : "").append(tg);
                         pF.append(pF.length() > 0 ? " " : "").append(tf);
+                        pFW.addAll(curF);
+                        pEW.addAll(curE);
                         pAwait |= awaiting;
                         pendAt = System.currentTimeMillis();
                         awaitUntil = Math.max(awaitUntil, pendAt + 3000);
@@ -353,6 +392,61 @@ public final class Lumi {
                     ? "Reconnaissance vocale non disponible sur ce système." : "Micro ou fichiers indisponibles.";
             show("error", "", error);
         }
+    }
+
+    /** Un mot entendu, avec sa place dans le temps et la confiance du modèle. */
+    record W(String w, double s, double e, double c) {}
+
+    private static final java.util.List<W> fW = new java.util.ArrayList<>(), eW = new java.util.ArrayList<>();
+    private static final java.util.List<W> pFW = new java.util.ArrayList<>(), pEW = new java.util.ArrayList<>();
+    /** Mots de la dernière demande : écoute libre française et écoute anglaise. */
+    static volatile java.util.List<W> heardFr = java.util.List.of(), heardEn = java.util.List.of();
+
+    private static final Pattern WORD = Pattern.compile("\"conf\"\\s*:\\s*([0-9.]+)\\s*,\\s*\"end\"\\s*:\\s*([0-9.]+)\\s*,\\s*\"start\"\\s*:\\s*([0-9.]+)\\s*,\\s*\"word\"\\s*:\\s*\"(.*?)\"");
+
+    private static java.util.List<W> voskWords(String json) {
+        java.util.List<W> l = new java.util.ArrayList<>();
+        Matcher m = WORD.matcher(json);
+        while (m.find())
+            l.add(new W(utf8(m.group(4)), Double.parseDouble(m.group(3)), Double.parseDouble(m.group(2)), Double.parseDouble(m.group(1))));
+        return l;
+    }
+
+    /**
+     * Titre de musique entendu en français (« bilive ») : si l'écoute anglaise a entendu ce passage avec plus
+     * d'assurance (« believer »), on prend la version anglaise. Lumi répond toujours en français.
+     */
+    static String bestTitle(String fr) {
+        if (fr == null || fr.isBlank()) return fr;
+        var F = heardFr;
+        var E = heardEn;
+        if (F.isEmpty() || E.isEmpty()) return fr;
+        String[] want = plain(fr).split(" ");
+        // le passage du titre dans la phrase française
+        int start = -1;
+        for (int i = 0; i + want.length <= F.size() && start < 0; i++) {
+            boolean ok = true;
+            for (int k = 0; k < want.length && ok; k++) ok = plain(F.get(i + k).w()).equals(want[k]);
+            if (ok) start = i;
+        }
+        if (start < 0) return fr;
+        double t0 = F.get(start).s(), t1 = F.get(start + want.length - 1).e(), cf = 0;
+        for (int k = 0; k < want.length; k++) cf += F.get(start + k).c();
+        cf /= want.length;
+        StringBuilder en = new StringBuilder();
+        double ce = 0;
+        int ne = 0;
+        for (W w : E) {
+            double mid = (w.s() + w.e()) / 2;
+            if (mid < t0 - 0.05 || mid > t1 + 0.05) continue;
+            en.append(en.length() > 0 ? " " : "").append(w.w());
+            ce += w.c();
+            ne++;
+        }
+        if (ne == 0) return fr;
+        ce /= ne;
+        MinePhone.LOGGER.info("Lumi titre : « {} » ({}) / anglais « {} » ({})", fr, String.format("%.2f", cf), en, String.format("%.2f", ce));
+        return ce > cf + 0.08 ? en.toString() : fr;
     }
 
     private static String text(String json) {
@@ -690,7 +784,9 @@ public final class Lumi {
                     }
                 }
                 String q = src.replaceFirst("^(sur |avec )?youtube( music)?", "").replaceFirst(" sur youtube( music)?$", "").trim();
+                q = q.replaceFirst(" sur youtube musique$", "").trim();
                 if (q.isEmpty()) q = "musique du moment";
+                else q = bestTitle(q); // titre anglais mieux entendu par l'écoute anglaise
                 String fq = q;
                 needApp("ytmusic", () -> {
                     reply("Je lance " + fq + " sur YouTube Music.");
@@ -1212,6 +1308,7 @@ public final class Lumi {
                 .replaceFirst("^(la |de la |une |du |des )?(musique|chanson|son|morceau|video|lecture|titre)( en cours)?$", "").trim();
         if (title.matches("(la |le |l |de la |du )?")) title = "";
         title = title.replaceFirst("^(la musique|la chanson|le morceau|le titre|la video) (de |d )?", "");
+        if (!title.isEmpty()) title = bestTitle(title);
         var b = title.isEmpty() ? Cast.playingBrowser() : null;
         if (b == null) {
             String q = title.isEmpty() ? "hits du moment" : title, label = title.isEmpty() ? "de la musique" : title;
