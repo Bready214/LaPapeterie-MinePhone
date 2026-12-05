@@ -107,6 +107,10 @@
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
 
+### Nouveautés 2.32.0
+- Vrai cast : pendant une diffusion, YouTube et YouTube Music affichent une télécommande avec l'image de la télé, le titre, la barre d'avance (cliquable), lecture/pause, ±10 s et arrêt. Choisir une autre vidéo sur le téléphone l'envoie directement sur la télé.
+- Lumi comprend mieux les titres et les lieux : « mets Ciel de Gims » ne part plus sur la météo, « où est la station de métro la plus proche » est bien compris (transcription libre utilisée quand la grammaire se trompe, nouveaux mots de lieux).
+
 ### Nouveautés 2.31.0
 - Lumi lance directement sur la télé : « mets Ciel de Gims sur la télé » cherche le titre et le diffuse sur l'écran CinemaTV le plus proche ; « mets de la musique sur la télé » sans rien en cours lance une sélection de hits.
 

@@ -168,6 +168,11 @@ public final class ClientBt {
                     Minecraft.getInstance().execute(() -> BackgroundMedia.now(m));
                     return true;
                 }
+                if (msg != null && msg.startsWith("MPTV|")) {
+                    String m = msg.substring(5);
+                    Minecraft.getInstance().execute(() -> Cast.state(m));
+                    return true;
+                }
                 if (msg != null && msg.startsWith("MPCAST|")) {
                     String m = msg.substring(7);
                     Minecraft.getInstance().execute(() -> Cast.time(m));

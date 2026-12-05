@@ -74,6 +74,7 @@ public final class Lumi {
         Runnable r;
         while ((r = PENDING.poll()) != null) r.run();
         Music.tick();
+        Cast.tick();
         if (want && gramTick-- <= 0) {
             gramTick = 100;
             updateGrammar();
@@ -448,6 +449,7 @@ public final class Lumi {
             "monte le son", "augmente le son", "augmente le volume", "monte le volume", "plus fort", "baisse le son", "baisse le volume", "moins fort",
             "coupe le son", "arrête la musique", "stop la musique", "arrête le gps", "arrête le guidage", "annule le trajet",
             "quelle heure est il", "plus proche", "la plus proche", "le plus proche", "combien font", "combien fait", "plus", "moins", "fois", "divisé par", "racine de", "pour cent de", "minuteur", "minutes", "secondes", "météo", "quel temps fait il", "pile ou face", "lance un dé", "raconte moi une blague", "où suis je", "mille", "soixante", "soixante dix", "quatre vingt", "quel jour on est", "quel jour sommes nous", "on est quel jour", "quelle date", "la date", "qu'est ce que tu sais faire", "tu sais faire quoi", "que sais tu faire", "aide moi", "s'il te plaît", "est ce que", "tu peux", "bonjour", "salut", "ouvre", "ouvre moi", "ouvrir", "démarre", "affiche", "l'application", "l'appli", "appareil photo", "l'appareil photo", "la caméra", "allume", "éteins", "la lampe", "la lampe torche", "la torche", "le flash",
+            "station", "station de métro", "métro", "gare", "arrêt de bus", "bus", "tramway", "aéroport", "hôpital", "pharmacie", "boulangerie", "supermarché", "magasin", "restaurant", "banque", "poste", "mairie", "école", "parc", "plage", "hôtel", "commissariat", "police", "pompiers", "garage", "station service", "parking", "cinéma", "bar", "musée", "église", "stade", "ciel", "gims", "maître gims", "sur youtube musique",
             "rue", "avenue", "boulevard", "place", "chemin", "allée", "impasse", "route", "quai", "la", "le", "les", "l'", "bis",
             "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze", "douze", "treize", "quatorze", "quinze",
             "sur la télé", "sur la télévision", "sur la tv", "sur l'écran", "sur le cinéma", "la télé", "la télévision", "l'écran", "télé", "écran",
@@ -530,6 +532,17 @@ public final class Lumi {
         cmd = cmd.replaceFirst("(?i)^(oui|non|ben|bah|euh) ", "");
         if (custom(cmd, c)) return;
         if (freeText != null && custom(freeText, plain(freeText))) return;
+        // « mets ciel de Gims » : la grammaire fermée entend « météo » ; la transcription libre a le vrai titre
+        if (freeText != null) {
+            String f = plain(afterWake(freeText.toLowerCase()));
+            String mv = "^(mets|met|mais|mes|joue|ecoute|mettre|jouer|lance|diffuse|caste|cast) .*";
+            if (f.matches(mv) && (!c.matches(mv) || c.matches(".*(meteo|temps).*"))) c = f;
+            if (f.matches(mv) && f.matches(".*(tele|television|tv|ecran|cinema).*")) c = f;
+            // lieux : « où est la station de métro la plus proche » (la grammaire fermée entendait « sur de météo »)
+            String lv = "^(ou est|ou se trouve|ou sont|trouve moi|cherche|emmene moi|amene moi|conduis moi|guide moi|itineraire|va a|aller a|comment aller) .*";
+            if (f.matches(lv) && (!c.matches(lv) || f.matches(".*plus proche.*") || f.split(" ").length > c.split(" ").length)) c = f;
+            if (f.matches(".*plus proche.*") && c.matches(".*(meteo|sur de).*")) c = f;
+        }
         if (castCmd(c)) return;
         // phrase de Lumi Studio à peu près reconnue (un mot mal entendu, un article en trop…)
         if (fuzzyCustom(c) || (freeText != null && fuzzyCustom(plain(freeText)))) return;

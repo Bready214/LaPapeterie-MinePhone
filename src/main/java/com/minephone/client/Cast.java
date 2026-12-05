@@ -79,6 +79,7 @@ public final class Cast {
         pendingPos = pos;
         pendingUrl = id == null ? null : "https://www.youtube.com/watch?v=" + id;
         pendingAsk = true;
+        source = b;
         // le lecteur donne lui-même le morceau en cours (YouTube Music : la page reste sur la recherche)
         b.executeJavaScript("(function(){var v=document.querySelector('video');var t=v?Math.floor(v.currentTime||0):0;var id='';"
                 + "try{var p=document.getElementById('movie_player');if(p&&p.getVideoData)id=p.getVideoData().video_id||'';}catch(e){}"
@@ -104,12 +105,16 @@ public final class Cast {
         } catch (Exception ignored) {}
         push(pendingPos, pendingUrl + (s > 2 ? "&t=" + s + "s" : ""));
         castingTo = pendingPos;
+        castId = videoId(pendingUrl);
         pendingUrl = null;
     }
 
     public static void stop() {
         if (castingTo != 0) push(castingTo, "");
         castingTo = 0;
+        source = null;
+        castId = null;
+        tvTitle = "";
         open = false;
     }
 
@@ -119,5 +124,100 @@ public final class Cast {
         t.putLong("pos", pos);
         t.putString("url", url);
         Net.toServer(t);
+    }
+
+    // ---------- Télécommande : le téléphone suit et pilote l'écran ----------
+
+    /** Navigateur du téléphone d'où vient la diffusion, et vidéo envoyée. */
+    private static org.cef.browser.CefBrowser source;
+    private static String castId;
+    public static double tvTime, tvDur;
+    public static boolean tvPaused;
+    public static String tvTitle = "";
+    private static int tick;
+
+    /** Entrée CinemaTV (navigateur + image) de l'écran diffusé : seul le diffuseur la fait tourner. */
+    private static Object tvEntry() {
+        if (castingTo == 0) return null;
+        try {
+            Class<?> bm = Class.forName("com.cinematv.client.BrowserManager");
+            Object inst = bm.getMethod("get").invoke(null);
+            return bm.getMethod("browser", net.minecraft.core.BlockPos.class, int.class).invoke(inst, net.minecraft.core.BlockPos.of(castingTo), 0);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static Object field(Object o, String f) {
+        try {
+            return o == null ? null : o.getClass().getField(f).get(o);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    public static org.cef.browser.CefBrowser tvBrowser() {
+        return (org.cef.browser.CefBrowser) field(tvEntry(), "browser");
+    }
+
+    /** Image de la télé (pour l'afficher en miniature sur le téléphone), avec sa résolution. */
+    public static net.minecraft.resources.ResourceLocation tvTexture() {
+        return (net.minecraft.resources.ResourceLocation) field(tvEntry(), "texture");
+    }
+
+    public static int[] tvRes() {
+        Object e = tvEntry();
+        Object w = field(e, "resW"), h = field(e, "resH");
+        return w instanceof Integer a && h instanceof Integer b ? new int[]{a, b} : new int[]{16, 9};
+    }
+
+    private static final String MEDIA = "var v=document.querySelector('video[data-ctv-main]')||document.querySelector('video')||document.querySelector('audio');";
+
+    public static void control(String js) {
+        var b = tvBrowser();
+        if (b != null) b.executeJavaScript("(function(){" + MEDIA + "if(!v)return;" + js + "})();", b.getURL(), 0);
+        tick = 15; // état rafraîchi juste après
+    }
+
+    public static void togglePause() {
+        tvPaused = !tvPaused;
+        control("if(v.paused){var r=v.play();if(r&&r.catch)r.catch(function(){});}else v.pause();");
+    }
+
+    public static void seek(double d) {
+        tvTime = Math.max(0, tvTime + d);
+        control("v.currentTime=Math.max(0,v.currentTime+(" + d + "));");
+    }
+
+    public static void seekTo(double frac) {
+        tvTime = frac * tvDur;
+        control("if(v.duration)v.currentTime=v.duration*" + frac + ";");
+    }
+
+    static void state(String m) {
+        String[] p = m.split("[|]", 4);
+        if (p.length < 4) return;
+        try {
+            tvTime = Double.parseDouble(p[0]);
+            tvDur = Double.parseDouble(p[1]);
+        } catch (Exception ignored) {}
+        tvPaused = p[2].equals("1");
+        tvTitle = p[3].replaceFirst(" - YouTube( Music)?$", "").trim();
+    }
+
+    /** Chaque tick : état de la télé, et nouvelle vidéo choisie sur le téléphone → envoyée sur la télé. */
+    public static void tick() {
+        if (castingTo == 0 || ++tick < 20) return;
+        tick = 0;
+        var b = tvBrowser();
+        if (b != null) b.executeJavaScript("(function(){" + MEDIA + "var t=document.title||'';try{var md=navigator.mediaSession&&navigator.mediaSession.metadata;if(md&&md.title)t=md.title+(md.artist?' · '+md.artist:'');}catch(e){}"
+                + "console.log('MPTV|'+(v?v.currentTime:0)+'|'+(v&&isFinite(v.duration)?v.duration:0)+'|'+(v&&v.paused?1:0)+'|'+t.replace(/[|]/g,' '));})();", b.getURL(), 0);
+        if (source != null && !pendingAsk) {
+            String id = videoId(source.getURL());
+            if (id != null && castId != null && !id.equals(castId)) {
+                castId = id;
+                send(source, castingTo); // vraie diffusion : une autre vidéo choisie sur le téléphone passe sur la télé
+            }
+        }
     }
 }

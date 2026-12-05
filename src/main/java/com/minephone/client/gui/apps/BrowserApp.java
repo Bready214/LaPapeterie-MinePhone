@@ -266,6 +266,7 @@ public class BrowserApp extends App {
         boolean video = com.minephone.client.Cast.videoId(browser.getURL()) != null;
         boolean casting = com.minephone.client.Cast.castingTo != 0;
         castChip = null;
+        remote = null;
         if (!video && !casting && !com.minephone.client.Cast.open) return;
         // bouton flottant à droite, au-dessus de la barre du bas de YouTube (hors des icônes du lecteur)
         int cx = bx + bw - 30, cy = by + bh - 64;
@@ -277,6 +278,7 @@ public class BrowserApp extends App {
             if (com.minephone.client.Cast.open) com.minephone.client.Cast.open = false;
             else com.minephone.client.Cast.ask();
         });
+        if (casting && !com.minephone.client.Cast.open) renderRemote(g, mx, my);
         if (!com.minephone.client.Cast.open) return;
         // feuille de choix de l'écran
         os.hit(x, y, w, h, () -> com.minephone.client.Cast.open = false);
@@ -312,6 +314,67 @@ public class BrowserApp extends App {
         }
     }
 
+    /** Télécommande de la télé pendant la diffusion : image de l'écran, titre, avance, lecture/pause. */
+    private int[] remote;
+
+    private static String clock(double s) {
+        int t = (int) Math.max(0, s);
+        return t >= 3600 ? String.format("%d:%02d:%02d", t / 3600, t / 60 % 60, t % 60) : String.format("%d:%02d", t / 60, t % 60);
+    }
+
+    private void renderRemote(GuiGraphics g, int mx, int my) {
+        int pw = bw - 12, ph = 92, px = bx + 6, py = by + bh - 70 - ph;
+        remote = new int[]{px, py, pw, ph};
+        os.hit(px, py, pw, ph, () -> {});
+        Ui.roundRect(g, px - 1, py - 1, pw + 2, ph + 2, 11, 0x60000000);
+        Ui.roundRect(g, px, py, pw, ph, 10, 0xF0202124);
+        // miniature : ce que montre la télé
+        int tw = 72, th = 40;
+        var tex = com.minephone.client.Cast.tvTexture();
+        g.fill(px + 8, py + 8, px + 8 + tw, py + 8 + th, 0xFF000000);
+        if (tex != null) {
+            int[] r = com.minephone.client.Cast.tvRes();
+            g.blit(tex, px + 8, py + 8, tw, th, 0, 0, r[0], r[1], r[0], r[1]);
+        } else Ui.scaled(g, "Écran", px + 8 + tw / 2 - 10, py + 8 + th / 2 - 3, 0.7f, 0xFF8E8E93, false);
+        Ui.scaled(g, "Diffusion sur la télé", px + 86, py + 9, 0.65f, 0xFF8AB4F8, false);
+        String title = com.minephone.client.Cast.tvTitle.isEmpty() ? "Chargement…" : com.minephone.client.Cast.tvTitle;
+        int ly = py + 19;
+        for (String l : Ui.wrap(Ui.font(), title, (int) ((pw - 92) / 0.8f)).stream().limit(3).toList()) {
+            Ui.scaled(g, l, px + 86, ly, 0.8f, 0xFFFFFFFF, false);
+            ly += 8;
+        }
+        // barre d'avance (cliquable)
+        double dur = com.minephone.client.Cast.tvDur, cur = com.minephone.client.Cast.tvTime;
+        int barX = px + 10, barW = pw - 20, barY = py + 54;
+        g.fill(barX, barY, barX + barW, barY + 3, 0xFF5F6368);
+        int fillW = dur > 0 ? (int) (barW * Math.min(1, cur / dur)) : 0;
+        g.fill(barX, barY, barX + fillW, barY + 3, 0xFFFF0033);
+        Ui.circle(g, barX + fillW, barY + 1, 3, 0xFFFF0033);
+        if (dur > 0) os.hit(barX, barY - 4, barW, 11, () -> com.minephone.client.Cast.seekTo(Math.max(0, Math.min(1, (mx - barX) / (double) barW))));
+        Ui.scaled(g, clock(cur), barX, barY + 6, 0.6f, 0xFFBDC1C6, false);
+        String d = dur > 0 ? clock(dur) : "--:--";
+        Ui.scaled(g, d, barX + barW - (int) (Ui.font().width(d) * 0.6f), barY + 6, 0.6f, 0xFFBDC1C6, false);
+        // boutons
+        int cy = py + ph - 16, mid = px + pw / 2;
+        String[][] b = {{"« 10", "-10"}, {com.minephone.client.Cast.tvPaused ? "▶" : "❚❚", "pp"}, {"10 »", "10"}};
+        for (int i = 0; i < 3; i++) {
+            int bxx = mid + (i - 1) * 40 - 15;
+            boolean hov = Ui.in(mx, my, bxx, cy - 8, 30, 16);
+            if (i == 1) Ui.circle(g, bxx + 15, cy, 9, 0xFFFFFFFF);
+            else if (hov) Ui.roundRect(g, bxx, cy - 8, 30, 16, 8, 0x33FFFFFF);
+            Ui.centered(g, b[i][0], bxx + 15, cy - 4, i == 1 ? 0xFF202124 : 0xFFFFFFFF);
+            String k = b[i][1];
+            os.hit(bxx, cy - 8, 30, 16, () -> {
+                if (k.equals("pp")) com.minephone.client.Cast.togglePause();
+                else com.minephone.client.Cast.seek(Double.parseDouble(k));
+            });
+        }
+        // arrêter
+        Ui.roundRect(g, px + pw - 30, cy - 7, 22, 14, 7, 0xFFFF3B30);
+        Ui.centered(g, "■", px + pw - 19, cy - 4, 0xFFFFFFFF);
+        os.hit(px + pw - 30, cy - 7, 22, 14, com.minephone.client.Cast::stop);
+    }
+
     // ---------- Entrées transmises au navigateur ----------
 
     /** Pastille « cast » affichée (zone à ne pas transmettre à la page). */
@@ -319,6 +382,7 @@ public class BrowserApp extends App {
 
     private boolean inside(double mx, double my) {
         if (com.minephone.client.Cast.open) return false; // feuille de choix d'écran ouverte : rien ne passe à la page
+        if (remote != null && Ui.in(mx, my, remote[0], remote[1], remote[2], remote[3])) return false;
         if (castChip != null && Ui.in(mx, my, castChip[0] - 2, castChip[1] - 2, castChip[2] + 4, castChip[3] + 4)) return false;
         return browser != null && Ui.in(mx, my, bx, by, bw, bh);
     }
