@@ -1,4 +1,3 @@
-- Lumi répond plus vite une fois que tu as fini de parler.
-- « Quel jour on est ? » et « quelle date » fonctionnent (la détection était cassée).
-- Titres de musique mieux compris, même quand « mets » est mal entendu.
-- Un « oui » ou « euh » parasite en début de phrase est ignoré.
+- Écran verrouillé : le morceau en cours (titre, artiste) avec précédent, lecture/pause et suivant.
+- Rotation de YouTube Music corrigée : la page se réadapte en paysage comme en portrait.
+- Lumi règle le volume précisément : « mets le son à 15 % », « volume à cinquante pour cent ».

@@ -618,6 +618,35 @@ public class PhoneScreen extends Screen {
             pendingApp = null;
             unlockFlow();
         });
+        // Lecture en cours (YouTube Music) : titre, artiste, précédent / lecture-pause / suivant
+        for (var en : com.minephone.client.BackgroundMedia.all().entrySet()) {
+            var e = en.getValue();
+            String key = en.getKey();
+            int mx0 = sx + 8, mw = sw - 16, my0 = sy + 66, mh = 46;
+            Ui.roundRect(g, mx0, my0, mw, mh, 10, 0xD0303035);
+            Apps.drawIcon(g, e.app, mx0 + 6, my0 + 6, 16);
+            String t = e.title.isEmpty() ? "Lecture en cours" : e.title;
+            g.drawString(font, Ui.clip(font, t, mw - 34), mx0 + 28, my0 + 6, 0xFFFFFFFF, false);
+            Ui.scaled(g, Ui.clip(font, e.artist, (int) ((mw - 34) / 0.75f)), mx0 + 28, my0 + 16, 0.75f, 0xFFB0B0B8, false);
+            int cy = my0 + 34, cx = mx0 + mw / 2;
+            // précédent
+            g.fill(cx - 42, cy - 4, cx - 40, cy + 4, 0xFFFFFFFF);
+            for (int i = 0; i < 5; i++) g.fill(cx - 39 + i, cy - i + 0, cx - 38 + i, cy + i + 1, 0xFFFFFFFF);
+            // lecture / pause
+            if (e.paused) for (int i = 0; i < 6; i++) g.fill(cx - 3 + i, cy - 6 + i, cx - 2 + i, cy + 7 - i, 0xFFFFFFFF);
+            else {
+                g.fill(cx - 4, cy - 5, cx - 1, cy + 6, 0xFFFFFFFF);
+                g.fill(cx + 2, cy - 5, cx + 5, cy + 6, 0xFFFFFFFF);
+            }
+            // suivant
+            for (int i = 0; i < 5; i++) g.fill(cx + 34 + i, cy - 4 + i, cx + 35 + i, cy + 5 - i, 0xFFFFFFFF);
+            g.fill(cx + 40, cy - 4, cx + 42, cy + 5, 0xFFFFFFFF);
+            hit(cx - 50, cy - 9, 20, 18, () -> com.minephone.client.BackgroundMedia.prev(key));
+            hit(cx - 10, cy - 9, 20, 18, () -> com.minephone.client.BackgroundMedia.togglePause(key));
+            hit(cx + 30, cy - 9, 20, 18, () -> com.minephone.client.BackgroundMedia.next(key));
+            hit(mx0, my0, mw, 26, () -> {});
+            break;
+        }
         // Gauche : appareil photo (code demandé s'il est activé). Droite : lampe torche.
         int ly = sy + sh - 28, lxl = sx + 26, lxr = sx + sw - 26;
         Ui.circle(g, lxl, ly, 12, 0x80303035);

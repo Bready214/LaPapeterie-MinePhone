@@ -15,9 +15,11 @@ public final class BackgroundMedia {
     public static final class Entry {
         public final MCEFBrowser browser;
         public final ResourceLocation tex;
-        public final int resW, resH;
+        public int resW, resH;
         public final String app;
         public boolean paused;
+        /** Morceau en cours (lu dans la page) : titre, artiste. */
+        public String title = "", artist = "";
 
         Entry(MCEFBrowser browser, ResourceLocation tex, int resW, int resH, String app) {
             this.browser = browser;
@@ -87,6 +89,32 @@ public final class BackgroundMedia {
         if (e == null) return;
         e.browser.executeJavaScript("(function(){var b=document.querySelector('.next-button,[aria-label*=\"Suivant\"],[aria-label*=\"Next\"]');"
                 + "if(b)b.click();})();", "", 0);
+    }
+
+    public static void prev(String key) {
+        Entry e = ENTRIES.get(key);
+        if (e == null) return;
+        e.browser.executeJavaScript("(function(){var b=document.querySelector('.previous-button,[aria-label*=Previous],[aria-label*=Précédent]');"
+                + "if(b)b.click();})();", "", 0);
+    }
+
+    /** Demande à chaque page le morceau en cours (réponse « MPNOW|clé|titre|artiste|lecture » dans la console). */
+    public static void pollNow() {
+        for (var en : ENTRIES.entrySet())
+            en.getValue().browser.executeJavaScript("(function(){try{var m=navigator.mediaSession&&navigator.mediaSession.metadata;"
+                    + "var v=document.querySelector('video,audio');var c=function(s){return (s||'').replace(/[|]/g,' ');};"
+                    + "console.log('MPNOW|" + en.getKey() + "|'+c(m&&m.title)+'|'+c(m&&m.artist)+'|'+(v&&!v.paused?1:0));}catch(e){}})();", "", 0);
+    }
+
+    public static void now(String msg) {
+        String[] p = msg.split("[|]", -1);
+        if (p.length < 5) return;
+        Entry e = ENTRIES.get(p[1]);
+        if (e == null) return;
+        e.title = p[2].trim();
+        e.artist = p[3].trim();
+        e.paused = !p[4].equals("1");
+        if (!e.paused) Lumi.Music.started();
     }
 
     public static void stop(String key) {

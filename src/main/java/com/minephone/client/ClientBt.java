@@ -163,6 +163,11 @@ public final class ClientBt {
         MCEF.getClient().addDisplayHandler(new CefDisplayHandlerAdapter() {
             @Override
             public boolean onConsoleMessage(CefBrowser b, org.cef.CefSettings.LogSeverity level, String msg, String src, int line) {
+                if (msg != null && msg.startsWith("MPNOW|")) {
+                    String m = msg;
+                    Minecraft.getInstance().execute(() -> BackgroundMedia.now(m));
+                    return true;
+                }
                 if (msg != null && msg.startsWith("MPFOCUS|")) {
                     com.minephone.client.gui.apps.BrowserApp.webInput = msg.endsWith("1");
                     return true;

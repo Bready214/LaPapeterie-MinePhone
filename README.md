@@ -107,6 +107,11 @@
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
 
+### Nouveautés 2.24.0
+- Écran verrouillé : le morceau en cours (titre, artiste) avec précédent, lecture/pause et suivant.
+- Rotation de YouTube Music corrigée : la page se réadapte en paysage comme en portrait.
+- Lumi règle le volume précisément : « mets le son à 15 % », « volume à cinquante pour cent ».
+
 ### Nouveautés 2.23.1
 - Lumi répond plus vite une fois que tu as fini de parler.
 - « Quel jour on est ? » et « quelle date » fonctionnent (la détection était cassée).

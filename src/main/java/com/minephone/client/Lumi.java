@@ -575,6 +575,14 @@ public final class Lumi {
                 sendMsg(num, original(cmd, msg));
                 return;
             }
+            // Volume précis : « mets le son à 15 % », « volume à quinze pour cent »
+            if (c.matches(".*\\b(son|volume)\\b.*") && (c.matches(".*\\bpour ?cent.*") || c.matches(".*\\b(son|volume) (a|est|et|au|de) .*") || c.matches(".*[0-9].*"))) {
+                int v = spokenNumber(c.replaceFirst("^.*?\\b(son|volume)\\b", ""));
+                if (v >= 0) {
+                    volume(Math.min(100, v) - ClientPhone.setting("mediaVol", 80));
+                    return;
+                }
+            }
             // Musique
             if ((m = Pattern.compile("^(?:mets|met|joue|lance|ecoute|ecouter|jouer|mettre)(?: moi)?(?: de la| la| le| du| les| des| un| une)?(?: musique| chanson| morceau| titre| album| playlist)?(?: de| du| des)? ?(.*)$").matcher(c)).find()
                     && !c.startsWith("lance le gps") && !c.startsWith("lance l itineraire")) {
@@ -649,6 +657,37 @@ public final class Lumi {
             }
             reply("Désolée, je n'ai pas compris « " + cmd + " ».");
         }
+    }
+
+    private static final String[] UNITS = {"zero", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze", "douze",
+            "treize", "quatorze", "quinze", "seize"};
+    private static final String[] TENS = {"", "dix", "vingt", "trente", "quarante", "cinquante", "soixante"};
+
+    /** Premier nombre (chiffres ou lettres, jusqu'à cent) du texte, ou -1. */
+    static int spokenNumber(String t) {
+        Matcher d = Pattern.compile("([0-9]+)").matcher(t);
+        if (d.find()) return Integer.parseInt(d.group(1));
+        int total = -1, cur = 0;
+        boolean any = false;
+        for (String w : t.replace("-", " ").split(" ")) {
+            if (w.equals("et")) continue;
+            int u = java.util.Arrays.asList(UNITS).indexOf(w), te = java.util.Arrays.asList(TENS).indexOf(w);
+            if (w.equals("cent") || w.equals("cents")) {
+                if (any && !t.contains("pour cent") ) cur = Math.max(1, cur) * 100;
+                else if (!any) cur = 100;
+                any = true;
+                if (t.contains("pour cent")) break;
+                continue;
+            }
+            if (w.equals("quatre") && t.contains("quatre vingt")) { cur += 80; any = true; continue; }
+            if (w.equals("vingt") && t.contains("quatre vingt")) continue;
+            if (te > 0) { cur += te * 10; any = true; continue; }
+            if (u >= 0) { cur += u; any = true; continue; }
+            if (w.equals("pour")) break;
+            if (any) break;
+        }
+        if (any) total = cur;
+        return total;
     }
 
     private static java.util.function.Consumer<String> nextCommand;
@@ -1103,6 +1142,11 @@ public final class Lumi {
             MinePhone.LOGGER.info("Lumi : YouTube Music → {}", url);
         }
 
+        /** Le morceau joue : Lumi arrête de cliquer, l'appli est rendue au joueur. */
+        static void started() {
+            autoplay = 0;
+        }
+
         static void tick() {
             if (autoplay <= 0) return;
             autoplay--;
@@ -1113,7 +1157,7 @@ public final class Lumi {
                 return;
             }
             // Clique « lecture » sur le meilleur résultat tant que rien ne joue
-            e.browser.executeJavaScript("(function(){var v=document.querySelector('video');if(v&&!v.paused&&v.currentTime>0)return;"
+            e.browser.executeJavaScript("(function(){if(location.pathname!=='/search')return;var v=document.querySelector('video');if(v&&!v.paused&&v.currentTime>0)return;"
                     + "var b=document.querySelector('ytmusic-card-shelf-renderer ytmusic-play-button-renderer,"
                     + "ytmusic-shelf-renderer ytmusic-responsive-list-item-renderer ytmusic-play-button-renderer,"
                     + "ytmusic-responsive-list-item-renderer ytmusic-play-button-renderer');"

@@ -189,13 +189,18 @@ public class BrowserApp extends App {
     public void render(GuiGraphics g, int mx, int my, float pt) {
         layout();
         ensure();
-        if (browser != null && persist == null) {
-            // Rotation paysage/portrait : la page est redimensionnée (seulement quand la forme change vraiment).
+        if (browser != null) {
+            // Rotation paysage/portrait : la page est redimensionnée à la nouvelle taille (YouTube Music compris).
             int rw = Math.max(200, (int) (bw * RES)), rh = Math.max(200, (int) (bh * RES));
-            if ((rw > rh) != (resW > resH)) {
+            if (Math.abs(rw - resW) > 4 || Math.abs(rh - resH) > 4) {
                 resW = rw;
                 resH = rh;
                 browser.resize(rw, rh);
+                var bg = persist == null ? null : com.minephone.client.BackgroundMedia.get(persist);
+                if (bg != null) {
+                    bg.resW = rw;
+                    bg.resH = rh;
+                }
             }
         }
         g.fill(x, y, x + w, y + h, appMode ? 0xFF0F0F0F : Ui.bg());
