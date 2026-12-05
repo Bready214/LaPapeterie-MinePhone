@@ -107,6 +107,10 @@
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
 
+### Nouveautés 2.19.1
+- **Carte du GPS** : on la fait glisser à la souris pour se déplacer, bouton ⌖ pour revenir sur sa position.
+- **Mini-carte** pendant un trajet : noms des rues, et rue actuelle affichée au-dessus.
+
 ### Nouveautés 2.19.0
 - **Appli GPS redessinée** façon Plans : volet du bas avec recherche, liste « À proximité » des lieux et des rues, bandeau de guidage sombre, panneau de limitation de vitesse, boutons de carte regroupés.
 - **Recherche** : les rues tracées et les adresses numérotées apparaissent directement dans le GPS.

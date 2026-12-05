@@ -73,9 +73,15 @@ public class GpsApp extends App {
     /** Met à jour quelques lignes de la carte à chaque image (rafraîchissement complet ~ 1 s). */
     private static void updateMap() {
         var mc = Minecraft.getInstance();
+        if (mc.player == null) return;
+        updateMap(mc.player.getBlockX(), mc.player.getBlockZ());
+    }
+
+    /** Carte centrée sur (px, pz) : le joueur, ou l'endroit où l'on a fait glisser la carte. */
+    private static void updateMap(int px, int pz) {
+        var mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return;
         ensureTex();
-        int px = mc.player.getBlockX(), pz = mc.player.getBlockZ();
         String d = mc.level.dimension().location().toString();
         if (centerX == Integer.MIN_VALUE || Math.abs(px - centerX) > 48 || Math.abs(pz - centerZ) > 48 || !d.equals(dim)) {
             centerX = px;
@@ -126,11 +132,15 @@ public class GpsApp extends App {
         var mc = Minecraft.getInstance();
         g.fill(x, y, x + w, y + h, 0xFF1C1C1E);
         if (mc.player == null) return;
-        updateMap();
+        if (follow) {
+            viewX = mc.player.getX();
+            viewZ = mc.player.getZ();
+        }
+        updateMap((int) Math.floor(viewX), (int) Math.floor(viewZ));
         int top = y + TOP, mh = h - TOP;
-        // Carte : nord en haut, centrée sur le joueur
+        // Carte : nord en haut, centrée sur le joueur (ou sur l'endroit choisi en faisant glisser)
         int ppb = zoom; // pixels écran par bloc
-        double px = mc.player.getX(), pz = mc.player.getZ();
+        double px = viewX, pz = viewZ;
         os.pushClip(g, x, top, x + w, y + h);
         float u0 = (float) (px - centerX + SIZE / 2.0 - (w / 2.0) / ppb), v0 = (float) (pz - centerZ + SIZE / 2.0 - (mh / 2.0) / ppb);
         g.pose().pushPose();
@@ -160,8 +170,9 @@ public class GpsApp extends App {
         }
         // Joueur : flèche orientée
         float yaw = mc.player.getYRot();
+        int ax = cxs + (int) ((mc.player.getX() - px) * ppb), az = cys + (int) ((mc.player.getZ() - pz) * ppb);
         g.pose().pushPose();
-        g.pose().translate(cxs, cys, 0);
+        g.pose().translate(ax, az, 0);
         g.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees(yaw + 180));
         Ui.circle(g, 0, 0, 6, 0xFFFFFFFF);
         Ui.circle(g, 0, 0, 5, 0xFF1A73E8);
@@ -180,8 +191,27 @@ public class GpsApp extends App {
         Ui.centered(g, "−", bxc + 9, byc + 41, ink);
         os.hit(bxc, byc + 18, 18, 18, () -> zoom = Math.min(3, zoom + 1));
         os.hit(bxc, byc + 36, 18, 18, () -> zoom = Math.max(1, zoom - 1));
+        // Recentrer sur ma position
+        Ui.roundRect(g, bxc, byc + 58, 18, 18, 6, ctl);
+        Ui.centered(g, "⌖", bxc + 9, byc + 63, follow ? 0xFF007AFF : ink);
+        os.hit(bxc, byc + 58, 18, 18, () -> follow = true);
+        sheetTop = y + h;
         if (search || !Gps.active) renderSearch(g, top);
         else renderGuidance(g, top);
+    }
+
+    /** Centre de la carte affichée ; suit le joueur tant qu'on n'a pas fait glisser la carte. */
+    private static double viewX, viewZ;
+    private static boolean follow = true;
+    private int sheetTop;
+
+    @Override
+    public boolean drag(double mx, double my, double dx, double dy) {
+        if (my < y + TOP || my > sheetTop - 2) return false;
+        follow = false;
+        viewX -= dx / zoom;
+        viewZ -= dy / zoom;
+        return true;
     }
 
     private String mode = "places"; // places, waypoints, coords
@@ -252,6 +282,7 @@ public class GpsApp extends App {
         var mc = Minecraft.getInstance();
         int ch = Math.min(h - TOP - 46, 200);
         int cy = y + h - ch;
+        sheetTop = cy;
         sheet(g, cy);
         int fg = ink(), sub = 0xFF8E8E93, field = fieldBg();
         int cx = x + 10, cw = w - 20;
@@ -419,6 +450,7 @@ public class GpsApp extends App {
         float u0 = (float) (px - centerX + SIZE / 2.0 - s / 2.0), v0 = (float) (pz - centerZ + SIZE / 2.0 - s / 2.0);
         g.blit(texId, x, y, s, s, u0, v0, s, s, SIZE, SIZE);
         int cx = x + s / 2, cy = y + s / 2;
+        drawRoads(g, x, y, s, s, cx, cy, px, pz, 1, 0.5f);
         for (int i = Math.max(0, Gps.nearest); i < Gps.ROUTE.size(); i++) {
             int[] p = Gps.ROUTE.get(i);
             int sx = cx + (int) (p[0] + 0.5 - px), sy = cy + (int) (p[1] + 0.5 - pz);
@@ -436,11 +468,24 @@ public class GpsApp extends App {
         g.pose().popPose();
         g.disableScissor();
         g.drawString(mc.font, "N", x + s - 8, y + 2, 0xFFEA4335, true);
+        // Rue actuelle au-dessus de la mini-carte
+        var cur = Gps.currentWay();
+        if (cur != null) {
+            String name = Ui.clip(mc.font, cur.label(), (int) ((s + 4) / 0.7f));
+            int tw = (int) (mc.font.width(name) * 0.7f);
+            Ui.roundRect(g, x + s / 2 - tw / 2 - 4, y - 16, tw + 8, 10, 5, 0xE0101012);
+            Ui.scaled(g, name, x + s / 2f, y - 14, 0.7f, 0xFFFFFFFF, true);
+        }
     }
 
     /** Voies du réseau dessinées sur la carte, avec le nom des rues (sans chevauchement). */
-    private void drawRoads(GuiGraphics g, int x, int top, int w, int mh, int cxs, int cys, double px, double pz, int ppb) {
+    private static void drawRoads(GuiGraphics g, int x, int top, int w, int mh, int cxs, int cys, double px, double pz, int ppb) {
+        drawRoads(g, x, top, w, mh, cxs, cys, px, pz, ppb, 0.55f);
+    }
+
+    private static void drawRoads(GuiGraphics g, int x, int top, int w, int mh, int cxs, int cys, double px, double pz, int ppb, float sc) {
         var mc = Minecraft.getInstance();
+        var font = mc.font;
         if (mc.level == null || com.minephone.client.Roads.WAYS.isEmpty()) return;
         String dim = mc.level.dimension().location().toString();
         int r = ppb >= 2 ? 2 : 1;
@@ -473,7 +518,6 @@ public class GpsApp extends App {
             }
             if (best != null && !wy.name.isBlank() && bestLen > 20) labels.add(new Object[]{wy.name, best});
         }
-        float sc = 0.55f;
         for (Object[] l : labels) {
             String name = (String) l[0];
             int[] p = (int[]) l[1];
@@ -526,6 +570,7 @@ public class GpsApp extends App {
         }
         // Volet du bas : durée, distance, heure d'arrivée
         int sh = 58, cy = y + h - sh;
+        sheetTop = cy - 30;
         var cur = Gps.currentWay();
         // Panneau de limitation de vitesse
         if (cur != null && Gps.car) {
