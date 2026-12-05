@@ -30,6 +30,11 @@ public class BrowserApp extends App {
     private int ticks;
     private long lastSwipe;
     private static BrowserApp current;
+    /** Un champ de saisie de la page a le focus (signalé par la page via la console). */
+    public static volatile boolean webInput;
+    private static final String FOCUS_JS = "(function(){if(window.__mpFocus)return;window.__mpFocus=1;"
+            + "var f=function(){var a=document.activeElement;var t=a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.isContentEditable);"
+            + "console.log('MPFOCUS|'+(t?1:0));};document.addEventListener('focusin',f,true);document.addEventListener('focusout',function(){setTimeout(f,0);},true);f();})();";
 
     /** Volume appliqué tout de suite au navigateur ouvert (boutons de volume). */
     public static com.cinemamod.mcef.MCEFBrowser currentBrowser() {
@@ -134,6 +139,7 @@ public class BrowserApp extends App {
         if (browser != null && ticks % 5 == 0) com.minephone.client.BackgroundMedia.applyVolume(browser);
         if (browser != null && ++ticks % 10 == 0 && os.focused != url) {
             String cur = browser.getURL();
+            browser.executeJavaScript(FOCUS_JS, cur == null ? "" : cur, 0);
             // YouTube Music : page d'erreur (« Une erreur s'est produite », hors ligne, plantage du rendu)
             // → rechargement automatique, au plus toutes les 15 s.
             if (persist != null && ticks % 60 == 0) {
@@ -164,6 +170,7 @@ public class BrowserApp extends App {
 
     @Override
     public void close() {
+        webInput = false;
         if (current == this) current = null;
         if (persist != null) {
             // La musique continue : le navigateur reste ouvert en arrière-plan.

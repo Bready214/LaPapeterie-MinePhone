@@ -205,7 +205,7 @@ public final class VideoCache {
         private void audioLoop(int g) {
             short[] pcm = Mp4Reader.audio(f);
             if (pcm.length == 0) return;
-            float vol = ClientPhone.setting("mediaVol", 80) / 100f;
+            float vol = ClientPhone.mediaGain();
             try {
                 AudioFormat fmt = new AudioFormat(48000f, 16, 1, true, false);
                 SourceDataLine line = AudioSystem.getSourceDataLine(fmt);

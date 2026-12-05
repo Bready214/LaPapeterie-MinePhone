@@ -129,6 +129,12 @@ public final class ClientPhone {
         return s.contains(k) ? s.getInt(k) : def;
     }
 
+    /** Volume « Médias » réellement appliqué : courbe douce (le bas du curseur est vraiment faible). */
+    public static float mediaGain() {
+        float v = setting("mediaVol", 80) / 100f;
+        return (float) Math.pow(v, 2.2) * 0.75f;
+    }
+
     public static boolean flag(String k) {
         return settings().getBoolean(k);
     }

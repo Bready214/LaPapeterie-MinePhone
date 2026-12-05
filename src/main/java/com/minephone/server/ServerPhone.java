@@ -36,6 +36,7 @@ public final class ServerPhone {
         CompoundTag t = s.getOrCreateTag();
         if (!t.hasUUID("pid")) {
             t.putUUID("pid", UUID.randomUUID());
+            t.putBoolean("fresh", true); // téléphone neuf : première configuration à faire
             ListTag apps = new ListTag();
             for (String a : DEFAULT_APPS) apps.add(StringTag.valueOf(a));
             t.put("apps", apps);

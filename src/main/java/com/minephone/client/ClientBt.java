@@ -163,6 +163,10 @@ public final class ClientBt {
         MCEF.getClient().addDisplayHandler(new CefDisplayHandlerAdapter() {
             @Override
             public boolean onConsoleMessage(CefBrowser b, org.cef.CefSettings.LogSeverity level, String msg, String src, int line) {
+                if (msg != null && msg.startsWith("MPFOCUS|")) {
+                    com.minephone.client.gui.apps.BrowserApp.webInput = msg.endsWith("1");
+                    return true;
+                }
                 if (msg != null && msg.startsWith("MPOWN|")) {
                     if (msg.equals("MPOWN|1")) ownAt = System.currentTimeMillis();
                     return true;
@@ -243,7 +247,7 @@ public final class ClientBt {
         }
         // Auditeurs : un navigateur caché par enceinte proche.
         String dim = mc.level == null ? "" : mc.level.dimension().location().toString();
-        float base = ClientPhone.setting("mediaVol", 80) / 100f;
+        float base = ClientPhone.mediaGain();
         for (var it = LISTEN.entrySet().iterator(); it.hasNext(); ) {
             var e = it.next();
             Listener l = e.getValue();

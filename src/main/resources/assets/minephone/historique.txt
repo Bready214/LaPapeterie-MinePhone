@@ -1,0 +1,91 @@
+# 2.22.0
+- Téléphone neuf : installation de MineOS, présentation, thème clair ou sombre, taille des icônes, texte en gras et connexion au compte.
+- Le compte est ton adresse MineMail créée avec ton personnage : Mail est déjà connecté.
+- Mises à jour manquées : le résumé de toutes les nouveautés depuis ta dernière version.
+- Lumi : « oui » bien compris, lampe torche à la voix, heure dite naturellement.
+- Lumi te laisse le temps de finir ta phrase, et redire « Lumi » coupe sa réponse.
+- Volume plus doux en bas du curseur.
+- Touche R : plus de rotation pendant une saisie, et rotation fiable même avec Verr. Num.
+- Réglages : taille des icônes de l'écran d'accueil.
+# 2.21.5
+- Store : téléchargements en arrière-plan (continuent hors du Store), icône sur l'écran d'accueil avec anneau de progression ; Lumi utilise le même téléchargement.
+# 2.21.4
+- Lumi : deux reconnaissances Vosk en parallèle (vocabulaire guidé : commandes, contacts, lieux, rues, favoris ; libre : titres et texte des messages).
+- Voix de Lumi au volume « Médias » du téléphone, relu en continu.
+- Appli manquante (YouTube Music, GPS) : Lumi propose de la télécharger, réponse oui / non.
+# 2.21.3
+- Lumi : texte de Vosk décodé en UTF-8 (accents), repérage approché du mot « Lumi » (aussi en cours de phrase), numéros de maison dictés en lettres, phrases entendues écrites dans les logs (« Lumi entend : … »).
+# 2.21.2
+- Écran de mise à jour : détecté aussi quand les nouveautés changent, trace dans les logs (« MineOS : installé … »).
+# 2.21.1
+- Lumi : correction de l'extraction du modèle de reconnaissance ; micro pris dans Simple Voice Chat s'il est installé (sinon micro Java).
+- GPS : adresse complète du point affichée sur plusieurs lignes.
+- Textes de l'écran de mise à jour et de l'appli Lumi ajustés.
+# 2.21.0
+- Dis « Lumi » quand ton téléphone est dans l'inventaire ; « Lumi ? » seul et elle te répond « Oui ? » ou « Hum ? ».
+- Appels, messages, musique sur YouTube Music, destination GPS (lieux, rues, contacts avec adresse, favoris), volume.
+- Tout est hors ligne : reconnaissance Vosk (modèle français *small 0.22*) et voix neuronale Piper (*fr_FR-siwis-medium*, Windows). Sur Mac/Linux, la reconnaissance n'est pas incluse.
+- Appli Lumi par défaut : toucher l'orbe pour parler, interrupteur pour couper l'écoute.
+- Compiler avec Lumi : placer vosk-0.3.45.jar dans lumi_dl/ et les fichiers model.zip, piper.zip (dossier piper/ de Piper Windows), voice.onnx, voice.onnx.json dans lumi_assets/assets/minephone/lumi/ (non versionnés).
+# 2.20.2
+- Mise à jour de MineOS : à chaque nouvelle version du mod, le téléphone impose l'installation (téléchargement, installation, puis page des nouveautés, une seule fois par version). Version affichée dans Réglages. Texte des nouveautés : src/main/resources/assets/minephone/nouveautes.txt.
+- GPS : toucher la carte sur une adresse affiche l'adresse.
+# 2.20.1
+- Carte GPS : clic gauche glissé = déplacer, clic droit glissé = tourner ; boussole en aiguille (toucher = nord en haut).
+- Volet ouvert : toucher la carte le replie (le point ne se pose qu'en plein écran).
+- Noms des rues orientés le long de la route.
+- Contacts : suggestions d'adresse avec ville et pays.
+# 2.20.0
+- GPS : plus de tracé bleu des rues (noms seulement) ; boussole — toucher le N = mode boussole (la carte suit ton regard) / retour au nord, Maj + molette = rotation libre.
+- GPS : toucher un lieu de la liste l'affiche sur la carte (S'y rendre, ☆ favori, ⇪ partager) ; onglet Favoris (trajet + mode voiture/à pied) ; ☆ aussi pendant le guidage.
+- Partage d'un lieu, d'un point ou d'une destination dans Messages (iMessage), MineChats, MineGram.
+- Contacts : adresse (recherche dans les lieux du GPS ou position actuelle) ; la toucher sur la fiche lance le GPS.
+# 2.19.6
+- Carte GPS rendue avec le shader de carte de Xaero (le même que sa minimap) : terrain identique à la World Map.
+- Outil Adresses : clic droit sur un numéro déjà posé → il s'ouvre en modification (numéro, complément, nom, suppression).
+# 2.19.5
+- Carte Xaero dans le GPS : terrain complet (plus seulement les villages).
+- Zoom à la molette partout sur la carte (centré sur la souris), 10 niveaux de ×0,125 à ×4.
+# 2.19.4
+- Carte GPS : affiche directement les textures de Xaero's World Map (comme sa minimap, sans dépendre d'elle) ; les régions explorées sont chargées à la demande.
+- Navigation libre sur la carte sans trajet ; volet repliable (toucher la poignée).
+- Toucher la carte pose un point → S'y rendre.
+# 2.19.3
+- Carte de l'appli GPS et mini-carte lues depuis Xaero's World Map s'il est installé : tout ce que tu as exploré s'affiche, sans recalcul (scan local en secours).
+- Appli GPS : zoom bien plus large (5 niveaux, jusqu'à ×0,25).
+- Mini-carte : 4 niveaux de zoom (touche N), seul l'itinéraire bleu est tracé, sans noms de rue dans la carte.
+# 2.19.2
+- Mini-carte : vitesse réelle en km/h (en rouge au-dessus de la limite) et panneau de limitation de la rue ; zoom à 3 niveaux avec la touche N (modifiable dans les commandes), zoom moyen par défaut.
+# 2.19.1
+- Carte du GPS : on la fait glisser à la souris pour se déplacer, bouton ⌖ pour revenir sur sa position.
+- Mini-carte pendant un trajet : noms des rues, et rue actuelle affichée au-dessus.
+# 2.19.0
+- Appli GPS redessinée façon Plans : volet du bas avec recherche, liste « À proximité » des lieux et des rues, bandeau de guidage sombre, panneau de limitation de vitesse, boutons de carte regroupés.
+- Recherche : les rues tracées et les adresses numérotées apparaissent directement dans le GPS.
+- Rues : ville, code postal et pays (préremplis d'une rue à l'autre), aussi modifiables sur l'ordinateur.
+- Outil Adresses : clic droit sur une maison pour lui donner un numéro (bis, ter… et nom de commerce facultatif) dans la rue la plus proche ; numéro proposé selon le côté (pairs à droite, impairs à gauche dans le sens du tracé). Numéros et noms de rues affichés en étiquettes quand on tient un des outils.
+# 2.18.1
+- Péages débités : en véhicule sur une voie à péage, le montant est prélevé sur le compte bancaire (Économie si présent), une fois par passage.
+- Carte du GPS : les rues tracées y sont dessinées (tunnels en pointillés) avec leur nom.
+- Accès au réseau : le trajet entre ta position et la première rue, puis entre la dernière rue et l'arrivée, suit le terrain (A*) au lieu d'une ligne droite.
+# 2.18.0
+- Outil Voirie : clic droit sur la route pour poser les points (raccord automatique aux carrefours, y compris au milieu d'une rue existante), clic gauche pour retirer le dernier, accroupi + clic gauche pour supprimer un point, clic droit dans le vide pour la fiche de la voie. Le réseau s'affiche en couleur dans le monde avec des flèches pour les sens uniques.
+- Ponts et tunnels : les points sont en 3D, une voie qui passe au-dessus ou en dessous n'est pas reliée à l'autre.
+- GPS : itinéraire sur le réseau quand il couvre le départ et l'arrivée (sinon calcul sur les blocs comme avant), « tournez à droite sur Rue de la Paix », annonces de péage, pont et tunnel, total des péages, option « Sans péage ».
+# 2.15.4
+- Correctif : plantage au rendu d'un joueur qui tient un téléphone (vue 3ᵉ personne).
+# 2.14.0
+- CréditCraft : connexion avec l'e-mail et le mot de passe du personnage (PersoManager), session gardée. Liste de bénéficiaires avec ✕ pour changer de destinataire sans retaper le montant.
+- Appareils : chaque téléphone (UUID) et chaque PC a sa propre mémoire (comptes, banque, photos, applis). Le propriétaire est le premier qui équipe le téléphone ou ouvre le PC. Un téléphone copié en créatif est vierge.
+- Reconnexion automatique réparée après un redémarrage du serveur (MineGram, MineChats, mail, banque).
+- Groupes : photo de groupe ; MineChats : photo de profil.
+- Le jour du calendrier change à minuit (18000 ticks). Les icônes des applis système se déplacent aussi.
+- Téléphone tenu droit, bras levé, en vue 3ᵉ personne. Widget Météo et détail d'opération recadrés.
+# 2.13.0
+- 🔤 Textes toujours dans l'écran : sur le téléphone et le PC, un texte trop long est réduit puis coupé proprement (« … ») au lieu de déborder ; barres de titre et lignes de Réglages ne se chevauchent plus.
+- 🖥️ Grandes tailles d'interface : si l'interface de Minecraft est trop grande, le téléphone et le PC baissent automatiquement d'un cran le temps d'être ouverts (tout reste visible).
+- 🎵 Les vidéos enregistrent aussi la musique de CinemaTV (≥ 1.10.0) : enceintes, tables DJ, écrans.
+# 2.12.0
+- 🎬 Vraies vidéos : la caméra filme le monde en MP4 H.264 (20 images/s, 640 px de large) avec le son : ton micro et les voix des joueurs proches via Simple Voice Chat (atténuées par la distance). Durée illimitée.
+- ☁️ Les vidéos sont stockées sur le serveur (minephone_photos/videos/<id>.mp4) et téléchargées à la demande par chaque joueur (cache local minephone/cache/). Les anciennes vidéos sont converties automatiquement.
+- 💾 Stockage réel de 32 Go par téléphone (Réglages › Général) : applis + photos + vidéos, selon la taille réelle des fichiers. Téléphone plein = plus de photo, de vidéo ni d'installation d'appli.

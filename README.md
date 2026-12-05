@@ -107,6 +107,12 @@
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
 
+### Nouveautés 2.22.0
+- Première configuration des téléphones neufs : installation de MineOS, présentation, thème, taille des icônes, texte en gras, connexion au compte MineMail (créé avec PersoManager), Mail connecté.
+- Écran de mise à jour : résumé de toutes les versions manquées (`assets/minephone/historique.txt`).
+- Lumi : réponses oui/non corrigées, lampe torche, heure naturelle, délai avant « Oui ? », « Lumi » coupe sa phrase.
+- Volume médias sur une courbe douce ; touche R ignorée pendant une saisie (aussi dans les pages web) et avec Verr. Num.
+
 ### Nouveautés 2.21.5
 - Store : téléchargements en arrière-plan (continuent hors du Store), icône sur l'écran d'accueil avec anneau de progression ; Lumi utilise le même téléchargement.
 

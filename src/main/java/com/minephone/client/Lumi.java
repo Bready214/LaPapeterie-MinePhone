@@ -248,11 +248,29 @@ public final class Lumi {
                         }
                     }
                 }
-                if (speaking) { // on n'écoute pas sa propre voix
+                if (speaking) {
+                    // pendant qu'elle parle, seul « Lumi » compte : il coupe sa phrase et elle réécoute
                     rec.reset();
-                    if (recG != null) recG.reset();
                     fAcc.setLength(0);
-                    SVC.clear();
+                    if (recG != null) {
+                        boolean end = recG.acceptWaveForm(buf, n);
+                        String pg = utf8(text(end ? recG.getResult() : recG.getPartialResult(), end ? "text" : "partial"));
+                        if (wakeEnd(pg.toLowerCase()) >= 0) {
+                            cancelSpeech = true;
+                            recG.reset();
+                            wakeAt = 0;
+                            awaitUntil = System.currentTimeMillis() + 7000;
+                            show("listening", "", "Je t'écoute…");
+                        }
+                    }
+                    continue;
+                }
+                // « Lumi » seul : on laisse 1,3 s pour enchaîner avant de répondre « Oui ? »
+                if (wakeAt > 0 && System.currentTimeMillis() > wakeAt) {
+                    wakeAt = 0;
+                    String r = RND.nextInt(3) == 0 ? "Hum ?" : "Oui ?";
+                    show("listening", "", r);
+                    say(r, () -> awaitUntil = System.currentTimeMillis() + 7000);
                     continue;
                 }
                 long sum = 0;
@@ -295,6 +313,7 @@ public final class Lumi {
                             show("listening", pg.isEmpty() ? p : pg, "");
                         }
                     } else if (!p.isEmpty() || !pg.isEmpty()) {
+                        wakeAt = 0; // il continue de parler : pas de « Oui ? »
                         heard = pg.length() >= p.length() / 2 && !pg.isEmpty() ? pg : p;
                         shownAt = System.currentTimeMillis();
                         awaitUntil = Math.max(awaitUntil, System.currentTimeMillis() + 2500);
@@ -332,7 +351,7 @@ public final class Lumi {
     private static boolean wakeWord(String w) {
         w = w.replaceFirst("^[ld]'", "");
         if (w.length() < 3 || w.length() > 7) return false;
-        if (w.startsWith("lumi") || w.startsWith("loumi") || w.startsWith("lumy")) return true;
+        if (w.startsWith("lumi") || w.startsWith("loumi") || w.startsWith("lumy") || w.matches("h?umi[eh]?s?")) return true;
         return w.length() <= 5 && lev(w, "lumi") <= 1 && !w.equals("lui") && !w.equals("lumière".substring(0, 3));
     }
 
@@ -364,11 +383,12 @@ public final class Lumi {
         pushToTalk = false;
         String cg = afterWake(g), cf = afterWake(f);
         // « Lumi ? » tout seul → « Oui ? »
-        if (cg.isEmpty() && cf.split(" ").length < 2 || (!awaiting && cg.split(" ").length < 2 && cf.split(" ").length < 2)) {
+        // la reconnaissance guidée n'a entendu que « Lumi » : la libre a sûrement mal compris le nom
+        if (cg.isEmpty() && (!awaiting || cf.isEmpty())) {
             wake();
             return;
         }
-        String cmd = cg.split(" ").length >= 2 ? cg : cf;
+        String cmd = cg.isEmpty() ? cf : cg;
         show("thinking", rawG.isEmpty() ? rawF : rawG, "…");
         String free = cf;
         onGame(() -> {
@@ -394,7 +414,7 @@ public final class Lumi {
             "itinéraire vers", "itinéraire pour", "trajet vers", "comment aller à", "où est",
             "monte le son", "augmente le son", "augmente le volume", "monte le volume", "plus fort", "baisse le son", "baisse le volume", "moins fort",
             "coupe le son", "arrête la musique", "stop la musique", "arrête le gps", "arrête le guidage", "annule le trajet",
-            "quelle heure est il", "bonjour", "salut",
+            "quelle heure est il", "bonjour", "salut", "allume", "éteins", "la lampe", "la lampe torche", "la torche", "le flash",
             "rue", "avenue", "boulevard", "place", "chemin", "allée", "impasse", "route", "quai", "la", "le", "les", "l'", "bis",
             "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze", "douze", "treize", "quatorze", "quinze",
             "seize", "dix sept", "dix huit", "dix neuf", "vingt", "trente", "quarante", "cinquante", "cent"};
@@ -418,10 +438,13 @@ public final class Lumi {
         grammar = b.toString();
     }
 
+    private static volatile long wakeAt;
+    private static volatile boolean cancelSpeech;
+
     private static void wake() {
-        String r = RND.nextInt(3) == 0 ? "Hum ?" : "Oui ?";
-        show("listening", "", r);
-        say(r, () -> awaitUntil = System.currentTimeMillis() + 7000);
+        show("listening", "", "");
+        awaitUntil = System.currentTimeMillis() + 8000;
+        wakeAt = System.currentTimeMillis() + 1300;
     }
 
     // ---------- Commandes (thread client) ----------
@@ -543,9 +566,18 @@ public final class Lumi {
                 reply("Bonjour ! Que puis-je faire pour toi ?");
                 return;
             }
+            if (c.matches(".*\\b(allume|eteins|eteint|eteindre|allumer|coupe|active|desactive)\\b.*\\b(lampe|torche|lumiere|flash)\\b.*")) {
+                boolean on = c.matches(".*\\b(allume|allumer|active)\\b.*");
+                if (needPhone()) return;
+                if (ClientPhone.torch != on) ClientPhone.send("torch");
+                reply(on ? "Lampe allumée." : "Lampe éteinte.");
+                return;
+            }
             if (c.matches(".*\\b(quelle heure|l heure)\\b.*")) {
                 var l = Minecraft.getInstance().level;
-                reply("Il est " + com.minephone.client.gui.Ui.hm(l == null ? 0 : l.getDayTime()).replace(":", " heures ") + ".");
+                String[] hm = com.minephone.client.gui.Ui.hm(l == null ? 0 : l.getDayTime()).split(":");
+                int hh = Integer.parseInt(hm[0].trim()), mm = Integer.parseInt(hm[1].trim());
+                reply("Il est " + hh + (hh <= 1 ? " heure" : " heures") + (mm == 0 ? "" : " " + mm) + ".");
                 return;
             }
             if (freeText != null && !plain(freeText).equals(c) && !freeText.isBlank()) {
@@ -723,7 +755,7 @@ public final class Lumi {
         String name = info == null ? id : info.name();
         ask("L'application " + name + " n'est pas installée. Veux-tu que je la télécharge ?", ans -> {
             String a = plain(ans);
-            if (!a.matches(".*\b(oui|ouais|ok|okay|vas y|d accord|bien sur|telecharge|installe|yes|volontiers)\b.*")) {
+            if (!a.matches(".*\\b(oui|ouais|ok|okay|vas y|d accord|bien sur|telecharge|installe|yes|volontiers)\\b.*")) {
                 reply("D'accord, je ne la télécharge pas.");
                 return;
             }
@@ -805,12 +837,20 @@ public final class Lumi {
             byte[] b = new byte[4410];
             try (InputStream in = p.getInputStream()) {
                 int n;
+                cancelSpeech = false;
                 while ((n = in.read(b)) > 0) {
+                    if (cancelSpeech) {
+                        p.destroy();
+                        out.stop();
+                        out.flush();
+                        out.close();
+                        return true;
+                    }
                     if ((n & 1) == 1) n--;
                     // volume « Médias » du téléphone, relu en continu (boutons de volume pendant qu'elle parle)
-                    float vol = ClientPhone.setting("mediaVol", 80) / 100f * ClientBt.hostFactor();
+                    float vol = Math.min(1f, ClientPhone.mediaGain() * 1.4f) * ClientBt.hostFactor();
                     for (int i = 0; i + 1 < n; i += 2) {
-                        int s = (int) ((short) ((b[i] & 0xFF) | (b[i + 1] << 8)) * vol);
+                        int s = Math.max(-32768, Math.min(32767, (int) ((short) ((b[i] & 0xFF) | (b[i + 1] << 8)) * vol)));
                         b[i] = (byte) s;
                         b[i + 1] = (byte) (s >> 8);
                     }

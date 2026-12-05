@@ -1,6 +1,9 @@
-Store et Lumi
-- Les téléchargements du Store continuent même si tu quittes le Store.
-- L'appli en cours de téléchargement apparaît sur l'écran d'accueil avec une animation de progression.
-- Lumi comprend beaucoup mieux : reconnaissance guidée par tes contacts, les lieux et les rues.
-- La voix de Lumi suit le volume du téléphone.
-- Si l'appli nécessaire manque, Lumi propose de la télécharger : réponds oui ou non.
+Première configuration et Lumi
+- Téléphone neuf : installation de MineOS, présentation, thème clair ou sombre, taille des icônes, texte en gras et connexion au compte.
+- Le compte est ton adresse MineMail créée avec ton personnage : Mail est déjà connecté.
+- Mises à jour manquées : le résumé de toutes les nouveautés depuis ta dernière version.
+- Lumi : « oui » bien compris, lampe torche à la voix, heure dite naturellement.
+- Lumi te laisse le temps de finir ta phrase, et redire « Lumi » coupe sa réponse.
+- Volume plus doux en bas du curseur.
+- Touche R : plus de rotation pendant une saisie, et rotation fiable même avec Verr. Num.
+- Réglages : taille des icônes de l'écran d'accueil.

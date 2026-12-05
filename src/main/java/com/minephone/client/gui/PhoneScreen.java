@@ -392,6 +392,14 @@ public class PhoneScreen extends Screen {
         }
         if (showCall) menu = null;
         else renderMenu(g);
+        // Téléphone neuf : première configuration (installation de MineOS, thème, compte…)
+        if (!showCall && !mode.equals("lock") && !mode.equals("pin") && !mode.equals("puk") && !mode.equals("code") && Setup.pending()) {
+            hits.clear();
+            dragHits.clear();
+            menu = null;
+            Setup.render(this, g, sx, sy, sw, sh);
+            lightStatus = Ui.dark();
+        }
         // Nouvelle version du mod : mise à jour de MineOS obligatoire (une fois par version)
         if (!showCall && !mode.equals("lock") && !mode.equals("pin") && !mode.equals("puk") && !mode.equals("code") && OsUpdate.pending()) {
             hits.clear();
@@ -866,7 +874,7 @@ public class PhoneScreen extends Screen {
 
     private void renderHome(GuiGraphics g) {
         Ui.wallpaper(g, sx, sy, sw, sh);
-        int icon = Math.max(18, sw * 16 / 100);
+        int icon = Math.max(16, sw * (13 + 3 * ClientPhone.setting("iconSize", 1)) / 100); // taille des icônes (réglage)
         int cellW = sw / 4;
         int wy = sy + App.TOP + 6, wh = Math.max(icon + 18, 52);
         int dh = icon + 14, dy = sy + sh - dh - 10;
@@ -1266,7 +1274,9 @@ public class PhoneScreen extends Screen {
     @Override
     public boolean keyPressed(int key, int scan, int mods) {
         // R : tourner le téléphone (paysage ⇄ portrait) sur les vidéos et les photos
-        if (key == GLFW.GLFW_KEY_R && mods == 0 && focused == null && "app".equals(mode) && app != null && app.landscapeOk()) {
+        // (Verr. Maj / Verr. Num ignorés ; jamais pendant une saisie, ni dans un champ de page web)
+        if (key == GLFW.GLFW_KEY_R && (mods & ~(GLFW.GLFW_MOD_CAPS_LOCK | GLFW.GLFW_MOD_NUM_LOCK)) == 0 && focused == null
+                && !com.minephone.client.gui.apps.BrowserApp.webInput && "app".equals(mode) && app != null && app.landscapeOk()) {
             landscape = !landscape;
             init();
             return true;

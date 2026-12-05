@@ -23,7 +23,7 @@ public final class OsUpdate {
     private static String modVersion;
     private static List<String> news;
     private static int step; // 0 proposition, 1 téléchargement, 2 installation, 3 nouveautés
-    private static long t0;
+    static long t0;
     private static int scroll;
 
     public static String modVersion() {
@@ -53,6 +53,7 @@ public final class OsUpdate {
     /** Téléphone pas encore à jour : vrai dès que la version du mod (ou ses nouveautés) a changé. */
     public static boolean pending() {
         if (ClientPhone.id == null) return false; // téléphone pas encore reçu du serveur
+        if (Setup.pending()) return false; // téléphone neuf : la première configuration installe MineOS
         String seen = ClientPhone.settings().getString("osSeen");
         boolean p = !seen.equals(modVersion()) || !ClientPhone.settings().getString("osNews").equals(newsKey());
         String l = seen + "|" + p;
@@ -64,20 +65,82 @@ public final class OsUpdate {
     }
 
     private static String newsKey() {
-        return Integer.toHexString(news().hashCode());
+        return newsKeyPublic();
     }
 
-    private static List<String> news() {
-        if (news != null) return news;
-        news = new ArrayList<>();
+    private static List<String> lines(String file) {
+        List<String> out = new ArrayList<>();
         try (var in = Minecraft.getInstance().getResourceManager()
-                .open(new ResourceLocation(MinePhone.MODID, "nouveautes.txt"));
+                .open(new ResourceLocation(MinePhone.MODID, file));
              var r = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
             String l;
-            while ((l = r.readLine()) != null) if (!l.isBlank()) news.add(l.trim());
+            while ((l = r.readLine()) != null) if (!l.isBlank()) out.add(l.trim());
         } catch (Exception ignored) {}
-        if (news.isEmpty()) news.add("Améliorations et corrections.");
+        return out;
+    }
+
+    private static int cmp(String a, String b) {
+        String[] x = a.split("[.]"), y = b.split("[.]");
+        for (int i = 0; i < Math.max(x.length, y.length); i++) {
+            int u = i < x.length ? parse(x[i]) : 0, v = i < y.length ? parse(y[i]) : 0;
+            if (u != v) return Integer.compare(u, v);
+        }
+        return 0;
+    }
+
+    private static int parse(String s) {
+        try {
+            return Integer.parseInt(s.replaceAll("[^0-9]", ""));
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    private static String newsFor;
+
+    /**
+     * Nouveautés à afficher : celles de cette version, ou, si le téléphone a sauté des mises à jour
+     * (joueur absent), le résumé de toutes les versions manquées (historique.txt).
+     */
+    private static List<String> news() {
+        String seen = ClientPhone.settings().getString("osSeen");
+        if (news != null && seen.equals(newsFor)) return news;
+        newsFor = seen;
+        if (!seen.isEmpty() && cmp(seen, modVersion()) < 0) {
+            List<String> all = new ArrayList<>();
+            int versions = 0;
+            boolean take = false;
+            for (String l : lines("historique.txt")) {
+                if (l.startsWith("#")) {
+                    String v = l.substring(1).trim();
+                    take = cmp(v, seen) > 0 && cmp(v, modVersion()) <= 0;
+                    if (take) {
+                        versions++;
+                        all.add("Version " + v);
+                    }
+                } else if (take) all.add(l.startsWith("-") ? l : "- " + l);
+            }
+            if (versions >= 2) {
+                all.add(0, versions + " mises à jour manquées depuis la " + seen + " :");
+                news = all;
+                return news;
+            }
+        }
+        news = baseNews();
         return news;
+    }
+
+    private static List<String> base;
+
+    private static List<String> baseNews() {
+        if (base != null) return base;
+        base = lines("nouveautes.txt");
+        if (base.isEmpty()) base.add("Améliorations et corrections.");
+        return base;
+    }
+
+    public static String newsKeyPublic() {
+        return Integer.toHexString(baseNews().hashCode());
     }
 
     private static void finish() {
@@ -86,6 +149,20 @@ public final class OsUpdate {
         ClientPhone.saveSettings();
         step = 0;
     }
+
+    /** Installation (proposition, téléchargement, écran noir) pour la première configuration : true une fois finie. */
+    public static boolean renderInstall(PhoneScreen os, GuiGraphics g, int x, int y, int w, int h) {
+        installOnly = true;
+        render(os, g, x, y, w, h);
+        installOnly = false;
+        if (step == 3) {
+            step = 0;
+            return true;
+        }
+        return false;
+    }
+
+    private static boolean installOnly;
 
     public static void render(PhoneScreen os, GuiGraphics g, int x, int y, int w, int h) {
         var font = Ui.font();
@@ -138,7 +215,7 @@ public final class OsUpdate {
             return;
         }
         // Page « Mise à jour logicielle »
-        Ui.scaled(g, "§lMise à jour logicielle", x + w / 2f, top, 0.9f, fg, true);
+        Ui.scaled(g, installOnly ? "§lInstallation de MineOS" : "§lMise à jour logicielle", x + w / 2f, top, 0.9f, fg, true);
         int cy = top + 22;
         Ui.roundRect(g, x + 8, cy, w - 16, 112, 10, Ui.card());
         // Icône (engrenage stylisé)
@@ -146,7 +223,7 @@ public final class OsUpdate {
         Ui.circle(g, x + 29, cy + 21, 8, 0xFFE5E5EA);
         Ui.circle(g, x + 29, cy + 21, 4, 0xFF8E8E93);
         float ts = Math.min(0.8f, (w - 60) / (float) font.width("§lNouvelle mise à jour"));
-        Ui.scaled(g, "§lNouvelle mise à jour", x + 48, cy + 9, ts, fg, false);
+        Ui.scaled(g, installOnly ? "§lMineOS" : "§lNouvelle mise à jour", x + 48, cy + 9, ts, fg, false);
         Ui.scaled(g, osVersion(), x + 48, cy + 19, 0.75f, fg, false);
         Ui.scaled(g, "La Papeterie · 1,4 Go", x + 48, cy + 28, 0.6f, sub, false);
         int ly = cy + 42;
@@ -161,7 +238,7 @@ public final class OsUpdate {
                 n++;
             }
         }
-        Ui.scaled(g, "Mise à jour requise pour utiliser le téléphone.", x + 16, cy + 100, 0.55f, sub, false);
+        Ui.scaled(g, installOnly ? "Installation requise pour utiliser le téléphone." : "Mise à jour requise pour utiliser le téléphone.", x + 16, cy + 100, 0.55f, sub, false);
         int by = cy + 122;
         if (step == 0) {
             Ui.roundRect(g, x + 10, by, w - 20, 20, 10, Ui.BLUE);

@@ -364,6 +364,9 @@ public class SettingsApp extends App {
         sliderRow(g, "☼", ClientPhone.setting("bright", 100), v -> setInt("bright", Math.max(15, v)));
         header(g, "Affichage");
         toggleRow(g, Ui.ORANGE, "☀", "Texte en gras", ClientPhone.flag("bold"), () -> set("bold", !ClientPhone.flag("bold")));
+        int isz = ClientPhone.setting("iconSize", 1);
+        toggleRow(g, Ui.BLUE, "▦", "Grandes icônes (" + new String[]{"petites", "normales", "grandes"}[Math.max(0, Math.min(2, isz))] + ")", isz == 2,
+                () -> setInt("iconSize", (isz + 1) % 3));
         toggleRow(g, Ui.BLUE, "⤢", "Zoom de l'écran", ClientPhone.flag("zoom"), () -> {
             set("zoom", !ClientPhone.flag("zoom"));
             os.init(Minecraft.getInstance(), os.width, os.height);
