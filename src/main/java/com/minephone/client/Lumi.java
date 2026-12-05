@@ -44,6 +44,11 @@ public final class Lumi {
     private static volatile boolean want, pushToTalk;
     private static volatile long awaitUntil;
     private static volatile boolean speaking;
+
+    /** Lumi parle ou écoute une demande : la musique est baissée (sans pause). */
+    public static boolean ducking() {
+        return speaking || System.currentTimeMillis() < awaitUntil || pendAt > 0;
+    }
     private static Thread worker;
     private static Path dir;
     private static final Random RND = new Random();
@@ -469,7 +474,7 @@ public final class Lumi {
 
     private static final StringBuilder pG = new StringBuilder(), pF = new StringBuilder();
     private static boolean pAwait, talking;
-    private static long pendAt;
+    private static volatile long pendAt;
 
     /** Pause à attendre avant d'agir : plus longue si la phrase semble inachevée (« mets », « de », « à »…). */
     private static long pauseFor(String t) {

@@ -62,7 +62,7 @@ public final class BackgroundMedia {
     /** Applique le volume « Médias » du téléphone à toutes les vidéos/musiques d'une page. */
     public static void applyVolume(MCEFBrowser b) {
         if (b == null) return;
-        float v = ClientPhone.mediaGain() * ClientBt.hostFactor();
+        float v = ClientPhone.mediaGain() * ClientBt.hostFactor() * (Lumi.ducking() ? 0.2f : 1f);
         b.executeJavaScript(volumeJs(v), "", 0);
     }
 

@@ -60,6 +60,7 @@ public final class ClientSetup {
         }
 
         private static int ringback, volTick;
+        private static boolean ducked;
 
         @SubscribeEvent
         public static void tick(TickEvent.ClientTickEvent e) {
@@ -67,6 +68,11 @@ public final class ClientSetup {
             Scheduler.tick();
             if (++volTick % 40 == 0) BackgroundMedia.applyVolumeAll();
             if (volTick % 20 == 5) BackgroundMedia.pollNow();
+            boolean duck = Lumi.ducking();
+            if (duck != ducked) {
+                ducked = duck;
+                BackgroundMedia.applyVolumeAll();
+            }
             if (volTick % 5 == 0) Gps.tick();
             ClientBt.tick();
             Lumi.tick();
