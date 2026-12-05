@@ -107,6 +107,9 @@
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
 
+### Nouveautés 2.31.0
+- Lumi lance directement sur la télé : « mets Ciel de Gims sur la télé » cherche le titre et le diffuse sur l'écran CinemaTV le plus proche ; « mets de la musique sur la télé » sans rien en cours lance une sélection de hits.
+
 ### Nouveautés 2.30.1
 - Lumi diffuse aussi la musique lancée par elle-même sur YouTube Music (« mets de la musique sur la télé » répondait à tort qu'aucune musique ne jouait).
 

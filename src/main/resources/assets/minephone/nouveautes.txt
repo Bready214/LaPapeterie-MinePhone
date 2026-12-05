@@ -1,1 +1,1 @@
-- Lumi diffuse aussi la musique lancée par elle-même sur YouTube Music (« mets de la musique sur la télé » répondait à tort qu'aucune musique ne jouait).
+- Lumi lance directement sur la télé : « mets Ciel de Gims sur la télé » cherche le titre et le diffuse sur l'écran CinemaTV le plus proche ; « mets de la musique sur la télé » sans rien en cours lance une sélection de hits.

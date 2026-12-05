@@ -1192,9 +1192,26 @@ public final class Lumi {
         boolean target = c.matches(".*\\b(sur|vers|a|dans) (la |l |les |le |mon |ma )?(tele|teles|television|tv|ecran|ecrans|cinema|enceinte|enceintes|projecteur)\\b.*");
         boolean verb = c.matches(".*\\b(mets|met|mais|mettre|envoie|envoi|envoyer|diffuse|diffuser|cast|caste|caster|passe|lance|joue|transfere|balance|partage)\\b.*");
         if (!(target && verb) && !c.matches("^(cast|caste|caster|diffuse|diffuser)\\b.*")) return false;
-        var b = Cast.playingBrowser();
+        // titre demandé : « mets ciel de gims sur la télé » → on le lance puis on le diffuse
+        String title = c.replaceFirst("^(lumi |dis lumi |ok lumi )?(mets moi|mets|met|mais|mettre|envoie|envoi|envoyer|diffuse|diffuser|cast|caste|caster|passe|lance|joue|transfere|balance|partage) ", "")
+                .replaceFirst(" ?(sur|vers|a|dans) (la |l |les |le |mon |ma )?(tele|teles|television|tv|ecran|ecrans|cinema|enceinte|enceintes|projecteur).*$", "")
+                .replaceFirst(" ?sur youtube( music| musique)?$", "")
+                .replaceFirst("^(la |de la |une |du |des )?(musique|chanson|son|morceau|video|lecture|titre)( en cours)?$", "").trim();
+        if (title.matches("(la |le |l |de la |du )?")) title = "";
+        title = title.replaceFirst("^(la musique|la chanson|le morceau|le titre|la video) (de |d )?", "");
+        var b = title.isEmpty() ? Cast.playingBrowser() : null;
         if (b == null) {
-            reply("Aucune musique ni vidéo en cours à diffuser.");
+            String q = title.isEmpty() ? "hits du moment" : title, label = title.isEmpty() ? "de la musique" : title;
+            Cast.nearest(sc -> {
+                if (sc == null) {
+                    reply("Aucun appareil connecté à proximité.");
+                    return;
+                }
+                reply("Je lance " + label + " sur " + sc.getString("name") + ".");
+                Music.castTo = sc.getLong("pos");
+                Music.castAfter = System.currentTimeMillis() + 3000;
+                Music.play(q);
+            });
             return true;
         }
         Cast.nearest(sc -> {
@@ -1639,8 +1656,17 @@ public final class Lumi {
         }
 
         /** Le morceau joue : Lumi arrête de cliquer, l'appli est rendue au joueur. */
+        /** Écran où diffuser le morceau dès qu'il démarre (demande « mets X sur la télé »). */
+        static long castTo, castAfter;
+
         static void started() {
             autoplay = 0;
+            if (castTo != 0 && System.currentTimeMillis() > castAfter) {
+                long pos = castTo;
+                castTo = 0;
+                var e = BackgroundMedia.get("ytmusic");
+                if (e != null && e.browser != null) Cast.send(e.browser, pos);
+            }
         }
 
         static void tick() {
