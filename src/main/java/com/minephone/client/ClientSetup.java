@@ -69,6 +69,7 @@ public final class ClientSetup {
             if (volTick % 5 == 0) Gps.tick();
             ClientBt.tick();
             Lumi.tick();
+            com.minephone.client.gui.apps.StoreApp.tickAll();
             AirPods.tick();
             VideoCache.tick();
             VideoRecorder.tick();

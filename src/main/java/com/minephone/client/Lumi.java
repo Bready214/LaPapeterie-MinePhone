@@ -736,14 +736,12 @@ public final class Lumi {
                 return;
             }
             reply("Je télécharge " + name + "…");
-            int ticks = info == null ? 40 : (int) Math.max(40, info.sizeMo() / 3);
-            Scheduler.later(ticks, () -> {
-                List<String> l = new ArrayList<>(ClientPhone.apps());
-                if (!l.contains(id)) l.add(id);
-                ClientPhone.setApps(l);
+            // même téléchargement que le Store (animation sur l'écran d'accueil)
+            com.minephone.client.gui.apps.StoreApp.DONE.put(id, () -> {
                 ClientPhone.notify(id, name, "Application installée par Lumi");
                 then.run();
             });
+            com.minephone.client.gui.apps.StoreApp.start(id);
         });
     }
 

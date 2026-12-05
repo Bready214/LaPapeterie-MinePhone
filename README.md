@@ -107,6 +107,9 @@
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
 
+### Nouveautés 2.21.5
+- Store : téléchargements en arrière-plan (continuent hors du Store), icône sur l'écran d'accueil avec anneau de progression ; Lumi utilise le même téléchargement.
+
 ### Nouveautés 2.21.4
 - Lumi : deux reconnaissances Vosk en parallèle (vocabulaire guidé : commandes, contacts, lieux, rues, favoris ; libre : titres et texte des messages).
 - Voix de Lumi au volume « Médias » du téléphone, relu en continu.

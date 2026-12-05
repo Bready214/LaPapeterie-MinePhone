@@ -1,5 +1,6 @@
-Lumi comprend beaucoup mieux
-- Double reconnaissance : une guidée par tes contacts, les lieux et les rues, une libre pour les musiques et les messages.
-- La voix de Lumi suit le volume du téléphone, même pendant qu'elle parle.
-- Si l'appli nécessaire n'est pas installée, Lumi propose de la télécharger : réponds oui ou non.
-- Accents bien reconnus et numéros dictés en lettres compris.
+Store et Lumi
+- Les téléchargements du Store continuent même si tu quittes le Store.
+- L'appli en cours de téléchargement apparaît sur l'écran d'accueil avec une animation de progression.
+- Lumi comprend beaucoup mieux : reconnaissance guidée par tes contacts, les lieux et les rues.
+- La voix de Lumi suit le volume du téléphone.
+- Si l'appli nécessaire manque, Lumi propose de la télécharger : réponds oui ou non.

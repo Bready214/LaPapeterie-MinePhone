@@ -217,6 +217,7 @@ public class PhoneScreen extends Screen {
     }
 
     public void launch(String id, String arg) {
+        if (com.minephone.client.gui.apps.StoreApp.DOWNLOADS.containsKey(id)) return; // pas encore installée
         if (app != null) app.close();
         focused = null;
         App a = Apps.create(id);
@@ -817,6 +818,8 @@ public class PhoneScreen extends Screen {
     /** Disposition des icônes (cases vides = ""), dans les réglages du téléphone. */
     private static List<String> homeLayout() {
         List<String> valid = new ArrayList<>(ClientPhone.apps());
+        // applis en cours de téléchargement : déjà à leur place, avec l'animation
+        for (String d : com.minephone.client.gui.apps.StoreApp.DOWNLOADS.keySet()) if (!valid.contains(d)) valid.add(d);
         valid.removeAll(DOCK);
         List<String> lay = new ArrayList<>();
         for (net.minecraft.nbt.Tag t : ClientPhone.settings().getList("homeLayout", net.minecraft.nbt.Tag.TAG_STRING)) {
@@ -962,6 +965,22 @@ public class PhoneScreen extends Screen {
         }
     }
 
+    /** Icône en cours de téléchargement : voile sombre et anneau de progression, comme sur iPhone. */
+    private void drawDownload(GuiGraphics g, int cx, int cy, int icon, float p) {
+        Ui.roundRect(g, cx, cy, icon, icon, Math.max(3, icon / 4), 0xA0000000);
+        int mx = cx + icon / 2, my = cy + icon / 2, r = Math.max(4, icon / 4);
+        Ui.circle(g, mx, my, r + 1, 0x60FFFFFF);
+        Ui.circle(g, mx, my, r - 1, 0xC0000000);
+        int steps = 48, done = (int) (steps * p);
+        for (int i = 0; i < done; i++) {
+            double a = -Math.PI / 2 + i * 2 * Math.PI / steps;
+            int px = mx + (int) Math.round(Math.cos(a) * r), py = my + (int) Math.round(Math.sin(a) * r);
+            g.fill(px - 1, py - 1, px + 1, py + 1, 0xFFFFFFFF);
+        }
+        // petit carré « pause » au centre, comme iOS
+        g.fill(mx - 1, my - 1, mx + 2, my + 2, 0xFFFFFFFF);
+    }
+
     private void renderHomePage(GuiGraphics g, int p, List<String> lay, int icon, int cellW, int wy, int wh, boolean active) {
         if (p == 0) {
             Ui.roundRect(g, sx + 8, wy, sw - 16, wh, 12, 0x80202025);
@@ -990,6 +1009,12 @@ public class PhoneScreen extends Screen {
             boolean sys = Apps.ALL.get(id).system();
             int jig = editing ? (int) (Math.sin(ticks * 1.3 + i) * 1.2) : 0;
             Apps.drawIcon(g, id, cx + jig, cy, icon);
+            boolean dl = com.minephone.client.gui.apps.StoreApp.DOWNLOADS.containsKey(id);
+            if (dl) {
+                drawDownload(g, cx, cy, icon, com.minephone.client.gui.apps.StoreApp.progress(id));
+                Ui.scaled(g, "Chargement…", cx + icon / 2f, cy + icon + 3, 0.7f, 0xFFDDDDE3, true);
+                continue;
+            }
             Ui.scaled(g, Ui.clip(font, Apps.name(id), (int) (cellW / 0.7f) - 2), cx + icon / 2f, cy + icon + 3, 0.7f, 0xFFFFFFFF, true);
             badge(g, id, cx + icon, cy);
             if (!active) continue;

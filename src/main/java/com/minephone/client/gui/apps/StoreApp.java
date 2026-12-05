@@ -10,23 +10,42 @@ import java.util.*;
 
 /** Store : télécharger / supprimer des applications. */
 public class StoreApp extends App {
-    private final Map<String, Integer> downloads = new HashMap<>();
+    /** Téléchargements en cours (globaux : ils continuent quand on quitte le Store). */
+    public static final Map<String, Integer> DOWNLOADS = new java.util.LinkedHashMap<>();
+    /** Action à lancer une fois l'appli installée (ex. demandée par Lumi). */
+    public static final Map<String, Runnable> DONE = new HashMap<>();
+    private final Map<String, Integer> downloads = DOWNLOADS;
+
+    public static int need(String id) {
+        Apps.Info info = Apps.ALL.get(id);
+        return info == null ? 40 : (int) Math.max(20, info.sizeMo() / 3);
+    }
+
+    public static float progress(String id) {
+        Integer v = DOWNLOADS.get(id);
+        return v == null ? 1 : Math.min(1f, v / (float) need(id));
+    }
+
+    public static void start(String id) {
+        DOWNLOADS.putIfAbsent(id, 0);
+    }
     private String detail = "";
     private String tab = "today";
     private int scroll, cy;
 
-    @Override
-    public void tick() {
-        for (var it = downloads.entrySet().iterator(); it.hasNext(); ) {
+    /** Appelé à chaque tick client, Store ouvert ou non. */
+    public static void tickAll() {
+        if (DOWNLOADS.isEmpty() || ClientPhone.id == null) return;
+        for (var it = DOWNLOADS.entrySet().iterator(); it.hasNext(); ) {
             var e = it.next();
             e.setValue(e.getValue() + 1);
-            Apps.Info info = Apps.ALL.get(e.getKey());
-            int need = (int) Math.max(20, info.sizeMo() / 3);
-            if (e.getValue() >= need) {
+            if (e.getValue() >= need(e.getKey())) {
                 List<String> l = new ArrayList<>(ClientPhone.apps());
                 if (!l.contains(e.getKey())) l.add(e.getKey());
                 ClientPhone.setApps(l);
                 it.remove();
+                Runnable r = DONE.remove(e.getKey());
+                if (r != null) r.run();
             }
         }
     }
