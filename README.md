@@ -107,6 +107,9 @@
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
 
+### Nouveautés 2.19.2
+- **Mini-carte** : vitesse réelle en km/h (en rouge au-dessus de la limite) et panneau de limitation de la rue ; zoom à 3 niveaux avec la touche **N** (modifiable dans les commandes), zoom moyen par défaut.
+
 ### Nouveautés 2.19.1
 - **Carte du GPS** : on la fait glisser à la souris pour se déplacer, bouton ⌖ pour revenir sur sa position.
 - **Mini-carte** pendant un trajet : noms des rues, et rue actuelle affichée au-dessus.

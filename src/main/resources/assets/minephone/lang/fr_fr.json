@@ -1,6 +1,7 @@
 {
   "itemGroup.minephone.main": "MinePhone",
   "key.categories.minephone": "MinePhone",
+  "key.minephone.minimap_zoom": "Zoom de la mini-carte GPS",
   "key.minephone.open": "Ouvrir le téléphone",
   "item.minephone.sim_card": "Carte SIM",
   "item.minephone.iphone_bordeaux": "iPhone 16 Pro Bordeaux",

@@ -24,6 +24,9 @@ import org.lwjgl.glfw.GLFW;
 public final class ClientSetup {
     public static final KeyMapping OPEN = new KeyMapping("key.minephone.open", InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_Y, "key.categories.minephone");
+    /** Zoom de la mini-carte du GPS (3 niveaux). */
+    public static final KeyMapping MINIMAP_ZOOM = new KeyMapping("key.minephone.minimap_zoom", InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_N, "key.categories.minephone");
 
     public static String keyName() {
         return OPEN.getTranslatedKeyMessage().getString().toUpperCase();
@@ -34,6 +37,7 @@ public final class ClientSetup {
         @SubscribeEvent
         public static void keys(RegisterKeyMappingsEvent e) {
             e.register(OPEN);
+            e.register(MINIMAP_ZOOM);
         }
 
         @SubscribeEvent
@@ -77,6 +81,11 @@ public final class ClientSetup {
             }
             var mc = Minecraft.getInstance();
             if (mc.player == null) return;
+            while (MINIMAP_ZOOM.consumeClick()) {
+                com.minephone.client.gui.apps.GpsApp.miniZoom = com.minephone.client.gui.apps.GpsApp.miniZoom % 3 + 1;
+                mc.player.displayClientMessage(net.minecraft.network.chat.Component.literal("Mini-carte : zoom "
+                        + new String[]{"éloigné", "moyen", "rapproché"}[com.minephone.client.gui.apps.GpsApp.miniZoom - 1]), true);
+            }
             while (OPEN.consumeClick()) {
                 if (CameraMode.active) CameraMode.exit(true);
                 else if (mc.screen == null) {

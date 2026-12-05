@@ -439,25 +439,59 @@ public class GpsApp extends App {
         g.pose().popPose();
     }
 
+    /** Zoom de la mini-carte : 1 éloigné, 2 moyen (défaut), 3 rapproché (touche N). */
+    public static int miniZoom = 2;
+    private static double spdX, spdZ, speedKmh;
+    private static long spdT;
+
+    /** Vitesse réelle (véhicule ou à pied), lissée, en km/h. */
+    private static double speed(net.minecraft.world.entity.Entity e) {
+        long now = System.nanoTime();
+        double x = e.getX(), z = e.getZ();
+        if (spdT != 0) {
+            double dt = (now - spdT) / 1e9;
+            if (dt > 0.05) {
+                double v = Math.hypot(x - spdX, z - spdZ) / dt * 3.6;
+                if (v > 400) v = speedKmh;
+                speedKmh = speedKmh * 0.6 + v * 0.4;
+                spdX = x;
+                spdZ = z;
+                spdT = now;
+            }
+        } else {
+            spdX = x;
+            spdZ = z;
+            spdT = now;
+        }
+        return speedKmh;
+    }
+
     public static void renderMini(GuiGraphics g, int x, int y, int s) {
         var mc = Minecraft.getInstance();
         if (mc.player == null) return;
         updateMap();
         if (texId == null) return;
+        int z = miniZoom;
         Ui.roundRect(g, x - 3, y - 3, s + 6, s + 6, 8, 0xE0101012);
         g.enableScissor(x, y, x + s, y + s);
         double px = mc.player.getX(), pz = mc.player.getZ();
-        float u0 = (float) (px - centerX + SIZE / 2.0 - s / 2.0), v0 = (float) (pz - centerZ + SIZE / 2.0 - s / 2.0);
-        g.blit(texId, x, y, s, s, u0, v0, s, s, SIZE, SIZE);
+        float vw = s / (float) z;
+        float u0 = (float) (px - centerX + SIZE / 2.0 - vw / 2.0), v0 = (float) (pz - centerZ + SIZE / 2.0 - vw / 2.0);
+        g.pose().pushPose();
+        g.pose().translate(x, y, 0);
+        g.pose().scale(z, z, 1);
+        int iv = (int) Math.ceil(vw) + 1;
+        g.blit(texId, 0, 0, iv, iv, u0, v0, iv, iv, SIZE, SIZE);
+        g.pose().popPose();
         int cx = x + s / 2, cy = y + s / 2;
-        drawRoads(g, x, y, s, s, cx, cy, px, pz, 1, 0.5f);
+        drawRoads(g, x, y, s, s, cx, cy, px, pz, z, 0.5f);
         for (int i = Math.max(0, Gps.nearest); i < Gps.ROUTE.size(); i++) {
             int[] p = Gps.ROUTE.get(i);
-            int sx = cx + (int) (p[0] + 0.5 - px), sy = cy + (int) (p[1] + 0.5 - pz);
+            int sx = cx + (int) ((p[0] + 0.5 - px) * z), sy = cy + (int) ((p[1] + 0.5 - pz) * z);
             if (sx < x - 2 || sx > x + s + 2 || sy < y - 2 || sy > y + s + 2) continue;
-            g.fill(sx - 1, sy - 1, sx + 2, sy + 2, 0xFF1A73E8);
+            g.fill(sx - z, sy - z, sx + z + 1, sy + z + 1, 0xFF007AFF);
         }
-        int dx = Math.max(x + 4, Math.min(x + s - 4, cx + (int) (Gps.destX - px))), dz = Math.max(y + 4, Math.min(y + s - 4, cy + (int) (Gps.destZ - pz)));
+        int dx = Math.max(x + 4, Math.min(x + s - 4, cx + (int) ((Gps.destX - px) * z))), dz = Math.max(y + 4, Math.min(y + s - 4, cy + (int) ((Gps.destZ - pz) * z)));
         Ui.circle(g, dx, dz, 3, 0xFFEA4335);
         g.pose().pushPose();
         g.pose().translate(cx, cy, 0);
@@ -468,6 +502,23 @@ public class GpsApp extends App {
         g.pose().popPose();
         g.disableScissor();
         g.drawString(mc.font, "N", x + s - 8, y + 2, 0xFFEA4335, true);
+        // Vitesse (et limitation de la rue) en bas à droite
+        int kmh = (int) Math.round(speed(mc.player.getRootVehicle()));
+        var way = Gps.currentWay();
+        boolean over = way != null && Gps.car && kmh > way.speed + 3;
+        int bx = x + s - 2, by = y + s - 2;
+        String sp = String.valueOf(kmh);
+        int bw = Math.max(26, mc.font.width(sp) + 12);
+        Ui.roundRect(g, bx - bw, by - 20, bw, 18, 6, over ? 0xF0FF3B30 : 0xF0FFFFFF);
+        Ui.scaled(g, "§l" + sp, bx - bw / 2f, by - 18, 1f, over ? 0xFFFFFFFF : 0xFF111111, true);
+        Ui.scaled(g, "km/h", bx - bw / 2f, by - 9, 0.5f, over ? 0xFFFFFFFF : 0xFF666666, true);
+        if (way != null && Gps.car) {
+            int lx = bx - bw - 12, ly = by - 11;
+            Ui.circle(g, lx, ly, 9, 0xFFFFFFFF);
+            Ui.circle(g, lx, ly, 8, 0xFFFF3B30);
+            Ui.circle(g, lx, ly, 6, 0xFFFFFFFF);
+            Ui.scaled(g, "§l" + way.speed, lx, ly - 2.5f, way.speed >= 100 ? 0.5f : 0.6f, 0xFF111111, true);
+        }
         // Rue actuelle au-dessus de la mini-carte
         var cur = Gps.currentWay();
         if (cur != null) {
