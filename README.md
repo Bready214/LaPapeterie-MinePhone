@@ -107,6 +107,12 @@
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
 
+### Nouveautés 2.25.1
+- Lumi Studio redessiné : bandeau aux couleurs de Lumi, phrases et réponses en étiquettes, actions en cartes colorées.
+- Actions choisies dans des menus : toutes les applis du téléphone (installées ou non), les adresses du GPS, lampe, volume…
+- Commandes du serveur : liste de toutes les commandes du jeu et des mods, avec leurs utilisations possibles.
+- Texte libre toujours possible partout, avec {x}, {heure}, {date} et {joueur}.
+
 ### Nouveautés 2.25.0
 - Lumi trouve le lieu le plus proche dans le GPS (« où est le McDo le plus proche », « la gare la plus proche ») : nom, adresse, ville, distance, puis propose le guidage.
 - Calculs : « combien font 12 fois 7 », « 20 pour cent de 150 », « racine de 81 »…

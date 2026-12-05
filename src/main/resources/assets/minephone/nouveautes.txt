@@ -1,4 +1,4 @@
-- Lumi trouve le lieu le plus proche dans le GPS (« où est le McDo le plus proche », « la gare la plus proche ») : nom, adresse, ville, distance, puis propose le guidage.
-- Calculs : « combien font 12 fois 7 », « 20 pour cent de 150 », « racine de 81 »…
-- Minuteur, météo, pile ou face, dé, nombre au hasard, blagues, « où suis-je ? ».
-- Contacts mieux reconnus (prénom seul) ; si un nom est mal compris, Lumi demande « Quel contact ? ».
+- Lumi Studio redessiné : bandeau aux couleurs de Lumi, phrases et réponses en étiquettes, actions en cartes colorées.
+- Actions choisies dans des menus : toutes les applis du téléphone (installées ou non), les adresses du GPS, lampe, volume…
+- Commandes du serveur : liste de toutes les commandes du jeu et des mods, avec leurs utilisations possibles.
+- Texte libre toujours possible partout, avec {x}, {heure}, {date} et {joueur}.
