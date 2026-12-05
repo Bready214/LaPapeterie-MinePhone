@@ -107,6 +107,12 @@
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
 
+### Nouveautés 2.20.1
+- Carte GPS : clic gauche glissé = déplacer, **clic droit glissé = tourner** ; boussole en aiguille (toucher = nord en haut).
+- Volet ouvert : toucher la carte le replie (le point ne se pose qu'en plein écran).
+- Noms des rues orientés le long de la route.
+- Contacts : suggestions d'adresse avec ville et pays.
+
 ### Nouveautés 2.20.0
 - GPS : plus de tracé bleu des rues (noms seulement) ; **boussole** — toucher le N = mode boussole (la carte suit ton regard) / retour au nord, Maj + molette = rotation libre.
 - GPS : toucher un lieu de la liste l'affiche sur la carte (S'y rendre, ☆ favori, ⇪ partager) ; onglet **Favoris** (trajet + mode voiture/à pied) ; ☆ aussi pendant le guidage.

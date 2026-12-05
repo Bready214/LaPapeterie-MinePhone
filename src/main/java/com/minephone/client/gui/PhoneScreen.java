@@ -1143,7 +1143,11 @@ public class PhoneScreen extends Screen {
         return super.mouseClicked(mx, my, button);
     }
 
+    /** Bouton de la souris du glissement en cours (0 gauche, 1 droit). */
+    public static int dragButton;
+
     private boolean mouseDragged0(double mx, double my, int button, double dx, double dy) {
+        dragButton = button;
         if (swipeKey != null) {
             int off = (int) Math.max(-60, Math.min(0, swipeBase + mx - swipeStartX));
             if (Math.abs(mx - swipeStartX) > 3) swipeMoved = true;

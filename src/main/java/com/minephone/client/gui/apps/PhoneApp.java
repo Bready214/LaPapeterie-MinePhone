@@ -286,24 +286,26 @@ public class PhoneApp extends App {
             int shown = 0;
             if (!q.isEmpty()) for (CompoundTag pl : com.minephone.client.Gps.PLACES) {
                 if (shown >= 4) break;
-                String lab = pl.getString("name");
+                String where = com.minephone.client.Roads.addressPlace(pl);
+                String lab = pl.getString("name") + (where.isEmpty() ? "" : ", " + where);
                 if (!(lab + " " + pl.getString("cat")).toLowerCase().contains(q)) continue;
-                int ry = sy + shown * 14;
-                Ui.roundRect(g, x + 8, ry, w - 16, 12, 4, Ui.card());
-                Ui.scaled(g, Ui.clip(font, lab, (int) ((w - 24) / 0.75f)), x + 12, ry + 2, 0.75f, Ui.fg(), false);
+                int ry = sy + shown * 20;
+                Ui.roundRect(g, x + 8, ry, w - 16, 18, 4, Ui.card());
+                Ui.scaled(g, Ui.clip(font, pl.getString("name"), (int) ((w - 24) / 0.75f)), x + 12, ry + 2, 0.75f, Ui.fg(), false);
+                Ui.scaled(g, Ui.clip(font, where.isEmpty() ? pl.getString("cat") : where, (int) ((w - 24) / 0.6f)), x + 12, ry + 11, 0.6f, Ui.sub(), false);
                 CompoundTag p = pl;
-                os.hit(x + 8, ry, w - 16, 12, () -> {
+                os.hit(x + 8, ry, w - 16, 18, () -> {
                     addrSel = new CompoundTag();
-                    addrSel.putString("label", p.getString("name"));
+                    addrSel.putString("label", lab);
                     addrSel.putInt("x", p.getInt("x"));
                     addrSel.putInt("y", p.getInt("y"));
                     addrSel.putInt("z", p.getInt("z"));
-                    addr.value = p.getString("name");
+                    addr.value = lab;
                     os.focused = null;
                 });
                 shown++;
             }
-            sy += shown * 14;
+            sy += shown * 20;
             button(g, "⌖ Ma position actuelle", x + 8, sy, w - 16, 14, Ui.GRAY, () -> {
                 var pl = net.minecraft.client.Minecraft.getInstance().player;
                 if (pl == null) return;

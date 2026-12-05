@@ -243,17 +243,16 @@ public class GpsApp extends App {
         int bxc = x + w - 24, byc = top + 6;
         int ctl = Ui.dark() ? 0xF02C2C2E : 0xF5FFFFFF, sepc = Ui.dark() ? 0xFF48484A : 0xFFD1D1D6, ink = Ui.dark() ? 0xFFFFFFFF : 0xFF007AFF;
         Ui.roundRect(g, bxc, byc, 18, 54, 6, ctl);
-        // Boussole : le N indique le nord réel ; toucher → mode boussole (la carte suit ton regard) / retour au nord
-        double ra = Math.toRadians(rot);
-        float nx = bxc + 9 + (float) (Math.sin(ra) * 4), ny = byc + 9 - (float) (Math.cos(ra) * 4);
-        if (rot != 0) g.fill((int) nx - 1, (int) ny - 1, (int) nx + 1, (int) ny + 1, 0xFFFF3B30);
-        Ui.scaled(g, "§lN", nx, ny - (rot != 0 ? 7 : 4), rot != 0 ? 0.6f : 1f, heading ? BLUE : 0xFFFF3B30, true);
-        os.hit(bxc, byc, 18, 18, () -> {
-            if (heading || mapRotFree != 0) {
-                heading = false;
-                mapRotFree = 0;
-            } else heading = true;
-        });
+        // Boussole : aiguille tournée comme la carte (rouge = nord) ; la toucher remet le nord en haut.
+        // Clic droit glissé sur la carte = rotation, clic gauche glissé = déplacement.
+        g.pose().pushPose();
+        g.pose().translate(bxc + 9, byc + 9, 0);
+        g.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees(rot));
+        for (int i = 0; i < 6; i++) g.fill(-(3 - i / 2), -7 + i, 3 - i / 2, -6 + i, 0xFFFF3B30);
+        for (int i = 0; i < 6; i++) g.fill(-(3 - i / 2), 6 - i, 3 - i / 2, 7 - i, Ui.dark() ? 0xFF8E8E93 : 0xFFAEAEB2);
+        g.pose().popPose();
+        if (rot == 0) Ui.scaled(g, "§lN", bxc + 9, byc + 6, 0.5f, 0xFFFFFFFF, true);
+        os.hit(bxc, byc, 18, 18, () -> mapRotFree = 0);
         g.fill(bxc + 3, byc + 18, bxc + 15, byc + 19, sepc);
         Ui.centered(g, "+", bxc + 9, byc + 23, ink);
         g.fill(bxc + 3, byc + 36, bxc + 15, byc + 37, sepc);
@@ -277,7 +276,6 @@ public class GpsApp extends App {
 
     private static float mapRot() {
         var p = Minecraft.getInstance().player;
-        if (heading && p != null) return -(p.getYRot() + 180);
         return mapRotFree;
     }
 
@@ -311,7 +309,11 @@ public class GpsApp extends App {
 
     @Override
     public void release(double mx, double my) {
-        if (mapPress && moved < 3 && my < sheetTop - 2 && my > y + TOP) {
+        if (mapPress && moved < 3 && my < sheetTop - 2 && my > y + TOP && (search || !Gps.active) && !collapsed) {
+            // Volet ouvert : toucher la carte le replie (le point ne se pose qu'en carte plein écran)
+            collapsed = true;
+            os.focused = null;
+        } else if (mapPress && moved < 3 && my < sheetTop - 2 && my > y + TOP) {
             float ppb = zoom();
             int top = y + TOP, mh = h - TOP;
             double[] l = unrotate(mx - (x + w / 2.0), my - (top + mh / 2.0));
@@ -380,6 +382,14 @@ public class GpsApp extends App {
     @Override
     public boolean drag(double mx, double my, double dx, double dy) {
         if (my < y + TOP || my > sheetTop - 2) return false;
+        if (com.minephone.client.gui.PhoneScreen.dragButton == 1) {
+            // Clic droit : on tourne la carte autour de son centre comme une feuille
+            double cx = x + w / 2.0, cy = y + TOP + (h - TOP) / 2.0;
+            double a0 = Math.atan2(my - dy - cy, mx - dx - cx), a1 = Math.atan2(my - cy, mx - cx);
+            mapRotFree = (float) (((mapRotFree + Math.toDegrees(a1 - a0)) % 360 + 540) % 360 - 180);
+            moved += 10;
+            return true;
+        }
         follow = false;
         moved += Math.abs(dx) + Math.abs(dy);
         double[] l = unrotate(dx, dy);
@@ -752,7 +762,13 @@ public class GpsApp extends App {
                 int mxp = (ax + bx) / 2, myp = (ay + by) / 2;
                 if (len > bestLen && mxp > x + 10 && mxp < x + w - 10 && myp > top + 6 && myp < top + mh - 6) {
                     bestLen = len;
-                    best = new int[]{mxp, myp};
+                    // Angle à l'écran (rotation de la carte comprise) ramené pour rester lisible
+                    double ang = Math.toDegrees(Math.atan2(by - ay, bx - ax)) + mapRot();
+                    ang = ((ang % 360) + 540) % 360 - 180;
+                    if (ang > 90) ang -= 180;
+                    if (ang < -90) ang += 180;
+                    ang -= mapRot();
+                    best = new int[]{mxp, myp, (int) Math.round(ang)};
                 }
             }
             if (best != null && !wy.name.isBlank() && bestLen > 20) labels.add(new Object[]{wy.name, best});
@@ -766,8 +782,13 @@ public class GpsApp extends App {
             for (int[] u : used) if (lx < u[2] && lx + tw > u[0] && ly < u[3] && ly + th > u[1]) clash = true;
             if (clash) continue;
             used.add(new int[]{lx - 2, ly - 1, lx + tw + 2, ly + th + 1});
-            g.fill(lx - 2, ly - 1, lx + tw + 2, ly + th + 1, 0xB0000000);
-            Ui.scaled(g, name, lx, ly, sc, 0xFFFFFFFF, false);
+            // Nom posé le long de la route (toujours lisible de gauche à droite)
+            g.pose().pushPose();
+            g.pose().translate(p[0], p[1], 0);
+            if (p.length > 2) g.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees(p[2]));
+            g.fill(-tw / 2 - 2, -th / 2 - 1, tw / 2 + 2, th / 2 + 1, 0xB0000000);
+            Ui.scaled(g, name, -tw / 2f, -th / 2f, sc, 0xFFFFFFFF, false);
+            g.pose().popPose();
         }
     }
 
