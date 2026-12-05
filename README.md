@@ -107,6 +107,10 @@
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
 
+### Nouveautés 2.19.5
+- Carte Xaero dans le GPS : terrain complet (plus seulement les villages).
+- Zoom à la molette partout sur la carte (centré sur la souris), 10 niveaux de ×0,125 à ×4.
+
 ### Nouveautés 2.19.4
 - Carte GPS : affiche directement les textures de **Xaero's World Map** (comme sa minimap, sans dépendre d'elle) ; les régions explorées sont chargées à la demande.
 - Navigation libre sur la carte sans trajet ; volet repliable (toucher la poignée).

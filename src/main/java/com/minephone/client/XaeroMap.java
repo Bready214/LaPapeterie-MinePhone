@@ -95,8 +95,8 @@ public final class XaeroMap {
             g.flush();
             RenderSystem.setShader(GameRenderer::getPositionTexShader);
             RenderSystem.setShaderColor(1, 1, 1, 1);
-            RenderSystem.enableBlend();
-            RenderSystem.defaultBlendFunc();
+            // L'alpha des textures Xaero ne sert pas à la transparence (il code le relief) : pas de mélange
+            RenderSystem.disableBlend();
             Matrix4f m = g.pose().last().pose();
             float size = 64 * ppb;
             int lastRx = Integer.MIN_VALUE, lastRz = 0;
@@ -141,8 +141,10 @@ public final class XaeroMap {
                     BufferUploader.drawWithShader(bb.end());
                 }
             }
+            RenderSystem.enableBlend();
             return true;
         } catch (Throwable e) {
+            RenderSystem.enableBlend();
             return false;
         }
     }

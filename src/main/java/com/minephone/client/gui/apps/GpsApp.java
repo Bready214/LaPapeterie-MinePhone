@@ -20,11 +20,11 @@ import java.util.List;
 public class GpsApp extends App {
     /** Carte de l'appli et mini-carte de guidage, alimentées par Xaero's World Map si présent (scan local en secours). */
     private static final MapTex APP = new MapTex(1024, true, "_gps_app"), MINI = new MapTex(256, true, "_gps");
-    private static final float[] ZOOMS = {0.25f, 0.5f, 1f, 2f, 3f};
+    private static final float[] ZOOMS = {0.125f, 0.25f, 0.375f, 0.5f, 0.75f, 1f, 1.5f, 2f, 3f, 4f};
 
     private final TextField fx = new TextField("X"), fy = new TextField("Y"), fz = new TextField("Z"), fname = new TextField("Nom (facultatif)");
     private boolean search;
-    private int zi = 2;
+    private int zi = 5;
 
     private float zoom() {
         return ZOOMS[zi];
@@ -56,11 +56,19 @@ public class GpsApp extends App {
 
     @Override
     public boolean scroll(double mx, double my, double d) {
-        if (search && !mode.equals("coords") && my > y + h - 210) {
+        if ((search || !Gps.active) && !collapsed && !mode.equals("coords") && my > sheetTop) {
             listScroll = Math.max(0, listScroll - (int) (d * 14));
             return true;
         }
+        // Zoom à la molette en gardant sous la souris le même point du monde
+        float before = zoom();
         zi = Math.max(0, Math.min(ZOOMS.length - 1, zi + (d > 0 ? 1 : -1)));
+        float after = zoom();
+        if (!follow && before != after) {
+            double ox = mx - (x + w / 2.0), oz = my - (y + TOP + (h - TOP) / 2.0);
+            viewX += ox / before - ox / after;
+            viewZ += oz / before - oz / after;
+        }
         return true;
     }
 
