@@ -314,7 +314,9 @@ public final class Lumi {
                     }
                     String tf = fAcc.toString().trim();
                     fAcc.setLength(0);
-                    if (!tg.isEmpty() || !tf.isEmpty()) {
+                    // hors demande en cours, seule une phrase contenant « Lumi » compte (chanter ou parler ne la réveille pas)
+                    boolean called = awaiting || pendAt > 0 || wakeEnd(tg.toLowerCase()) >= 0 || wakeEnd(tf.toLowerCase()) >= 0;
+                    if (called && (!tg.isEmpty() || !tf.isEmpty())) {
                         MinePhone.LOGGER.info("Lumi entend : « {} » (vocabulaire) / « {} » (libre)", tg, tf);
                         // on attend la fin de la phrase : une pause plus longue avant d'agir
                         pG.append(pG.length() > 0 ? " " : "").append(tg);

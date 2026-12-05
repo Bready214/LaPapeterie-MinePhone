@@ -107,6 +107,9 @@
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
 
+### Nouveautés 2.24.4
+- Une fois ta demande terminée, Lumi ne réagit plus à ce que tu dis ou chantes : il faut redire « Lumi » ou « dis Lumi ».
+
 ### Nouveautés 2.24.3
 - Quand tu parles à Lumi, la musique baisse (sans pause) le temps qu'elle t'écoute et te réponde, puis revient à son volume.
 
