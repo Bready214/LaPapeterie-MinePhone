@@ -107,6 +107,11 @@
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
 
+### Nouveautés 2.19.4
+- Carte GPS : affiche directement les textures de **Xaero's World Map** (comme sa minimap, sans dépendre d'elle) ; les régions explorées sont chargées à la demande.
+- Navigation libre sur la carte sans trajet ; volet repliable (toucher la poignée).
+- Toucher la carte pose un point → **S'y rendre**.
+
 ### Nouveautés 2.19.3
 - Carte de l'appli GPS et mini-carte lues depuis **Xaero's World Map** s'il est installé : tout ce que tu as exploré s'affiche, sans recalcul (scan local en secours).
 - Appli GPS : zoom bien plus large (5 niveaux, jusqu'à ×0,25).

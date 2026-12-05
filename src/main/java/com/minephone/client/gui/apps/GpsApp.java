@@ -100,7 +100,8 @@ public class GpsApp extends App {
                 row = 0;
                 img.fillRect(0, 0, size, size, 0xFF2A2420);
             }
-            boolean xa = xaero && com.minephone.client.XaeroMap.begin();
+            // Xaero présent : sa carte est dessinée telle quelle, rien à recalculer ici
+            if (xaero && com.minephone.client.XaeroMap.available()) return;
             var lv = mc.level;
             BlockPos.MutableBlockPos mp = new BlockPos.MutableBlockPos();
             int rows = xaero ? 16 : 8;
@@ -108,7 +109,7 @@ public class GpsApp extends App {
                 int z = centerZ - size / 2 + row;
                 for (int i = 0; i < size; i++) {
                     int x = centerX - size / 2 + i;
-                    int argb = xa ? com.minephone.client.XaeroMap.color(x, z) : 0;
+                    int argb = 0;
                     if (argb == 0) {
                         if (!lv.hasChunk(x >> 4, z >> 4)) argb = 0xFF2A2420;
                         else {
@@ -134,6 +135,10 @@ public class GpsApp extends App {
 
         /** Dessine la zone (x, y, w, h) centrée sur le point (cx, cz) du monde, à ppb pixels par bloc. */
         void blit(GuiGraphics g, int x, int y, int w, int h, float ppb, double cx, double cz) {
+            if (xaero && com.minephone.client.XaeroMap.available()) {
+                g.fill(x, y, x + w, y + h, 0xFF2A2420);
+                if (com.minephone.client.XaeroMap.draw(g, x, y, w, h, ppb, cx, cz)) return;
+            }
             if (texId == null) return;
             float u0 = (float) (cx - centerX + size / 2.0 - (w / 2.0) / ppb), v0 = (float) (cz - centerZ + size / 2.0 - (h / 2.0) / ppb);
             g.pose().pushPose();
@@ -163,6 +168,13 @@ public class GpsApp extends App {
         double px = viewX, pz = viewZ;
         os.pushClip(g, x, top, x + w, y + h);
         APP.blit(g, x, top, w, mh, ppb, px, pz);
+        // Appui sur la carte (priorité la plus basse : les boutons déclarés après passent devant)
+        final float fppb = ppb;
+        os.hit(x, top, w, mh, () -> {
+            mapPress = true;
+            moved = 0;
+            pressPpb = fppb;
+        });
         // Rues tracées (outil Voirie) et leurs noms
         int cxs = x + w / 2, cys = top + mh / 2;
         drawRoads(g, x, top, w, mh, cxs, cys, px, pz, ppb);
@@ -181,6 +193,14 @@ public class GpsApp extends App {
             Ui.circle(g, dx, dz - 4, 5, 0xFFEA4335);
             Ui.circle(g, dx, dz - 4, 2, 0xFFFFFFFF);
             g.fill(dx - 1, dz, dx + 1, dz + 4, 0xFFEA4335);
+        }
+        // Point choisi en touchant la carte
+        if (pin) {
+            int qx = cxs + (int) ((pinX + 0.5 - px) * ppb), qz = cys + (int) ((pinZ + 0.5 - pz) * ppb);
+            Ui.circle(g, qx, qz - 6, 6, 0xFFFFFFFF);
+            Ui.circle(g, qx, qz - 6, 5, 0xFFFF3B30);
+            Ui.circle(g, qx, qz - 6, 2, 0xFFFFFFFF);
+            g.fill(qx - 1, qz - 1, qx + 1, qz + 3, 0xFFFF3B30);
         }
         // Joueur : flèche orientée
         float yaw = mc.player.getYRot();
@@ -212,6 +232,49 @@ public class GpsApp extends App {
         sheetTop = y + h;
         if (search || !Gps.active) renderSearch(g, top);
         else renderGuidance(g, top);
+        if (pin) renderPin(g);
+    }
+
+    /** Point posé en touchant la carte. */
+    private static boolean pin;
+    private static int pinX, pinZ;
+    private boolean mapPress, collapsed;
+    private double moved;
+    private float pressPpb = 1;
+
+    @Override
+    public void release(double mx, double my) {
+        if (mapPress && moved < 3 && my < sheetTop - 2 && my > y + TOP) {
+            float ppb = zoom();
+            int top = y + TOP, mh = h - TOP;
+            pinX = (int) Math.floor(viewX + (mx - (x + w / 2.0)) / ppb);
+            pinZ = (int) Math.floor(viewZ + (my - (top + mh / 2.0)) / ppb);
+            pin = true;
+        }
+        mapPress = false;
+    }
+
+    /** Carte flottante au-dessus du volet : coordonnées du point et bouton « S'y rendre ». */
+    private void renderPin(GuiGraphics g) {
+        var mc = Minecraft.getInstance();
+        int ch = 34, cy = sheetTop - ch - 6, cx = x + 8, cw = w - 16;
+        Ui.roundRect(g, cx, cy, cw, ch, 10, sheetBg());
+        double d = Math.hypot(pinX + 0.5 - mc.player.getX(), pinZ + 0.5 - mc.player.getZ());
+        Ui.scaled(g, "§lPoint sur la carte", cx + 8, cy + 5, 0.75f, ink(), false);
+        Ui.scaled(g, pinX + ", " + pinZ + " · " + (d >= 1000 ? String.format("%.1f km", d / 1000) : (int) d + " m"), cx + 8, cy + 15, 0.65f, 0xFF8E8E93, false);
+        int bw = 58;
+        Ui.roundRect(g, cx + cw - bw - 22, cy + 9, bw, 16, 8, BLUE);
+        Ui.scaled(g, "§lS'y rendre", cx + cw - 22 - bw / 2f, cy + 13, 0.7f, 0xFFFFFFFF, true);
+        os.hit(cx + cw - bw - 22, cy + 9, bw, 16, () -> {
+            int ty = mc.level.hasChunk(pinX >> 4, pinZ >> 4)
+                    ? mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, pinX, pinZ)
+                    : mc.player.getBlockY();
+            pin = false;
+            startTo(pinX, ty, pinZ, "Point " + pinX + ", " + pinZ);
+        });
+        Ui.centered(g, "✕", cx + cw - 10, cy + 13, 0xFF8E8E93);
+        os.hit(cx + cw - 18, cy + 6, 16, 22, () -> pin = false);
+        os.hit(cx, cy, cw - bw - 24, ch, () -> {});
     }
 
     /** Centre de la carte affichée ; suit le joueur tant qu'on n'a pas fait glisser la carte. */
@@ -223,6 +286,7 @@ public class GpsApp extends App {
     public boolean drag(double mx, double my, double dx, double dy) {
         if (my < y + TOP || my > sheetTop - 2) return false;
         follow = false;
+        moved += Math.abs(dx) + Math.abs(dy);
         viewX -= dx / zoom();
         viewZ -= dy / zoom();
         return true;
@@ -294,10 +358,27 @@ public class GpsApp extends App {
 
     private void renderSearch(GuiGraphics g, int top) {
         var mc = Minecraft.getInstance();
-        int ch = Math.min(h - TOP - 46, 200);
+        int ch = collapsed ? 40 : Math.min(h - TOP - 46, 200);
         int cy = y + h - ch;
         sheetTop = cy;
         sheet(g, cy);
+        // Poignée : replier / déplier le volet pour voir la carte
+        os.hit(x + w / 2 - 30, cy, 60, 11, () -> {
+            collapsed = !collapsed;
+            os.focused = null;
+        });
+        if (collapsed) {
+            int fcol = fieldBg();
+            Ui.roundRect(g, x + 10, cy + 13, w - 20, 17, 8, fcol);
+            Ui.text(g, "⌕", x + 15, cy + 17, 0xFF8E8E93);
+            Ui.scaled(g, "Rechercher un lieu, une rue…", x + 26, cy + 18, 0.75f, 0xFF8E8E93, false);
+            os.hit(x + 10, cy + 13, w - 20, 17, () -> {
+                collapsed = false;
+                mode = "places";
+                os.focused = query;
+            });
+            return;
+        }
         int fg = ink(), sub = 0xFF8E8E93, field = fieldBg();
         int cx = x + 10, cw = w - 20;
         if (Gps.active) {
