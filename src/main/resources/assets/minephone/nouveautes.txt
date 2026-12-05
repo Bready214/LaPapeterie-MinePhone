@@ -1,1 +1,2 @@
-- YouTube Music : après une musique lancée par Lumi, tu peux changer de morceau à la main sans que l'appli relance la recherche.
+- YouTube Music ne se recharge plus en boucle quand tu reviens dans l'appli après une musique lancée par Lumi.
+- Lumi ne reclique plus sur les résultats une fois le morceau lancé : tu peux changer de musique à la main.
