@@ -107,6 +107,12 @@
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
 
+### Nouveautés 2.19.0
+- **Appli GPS redessinée** façon Plans : volet du bas avec recherche, liste « À proximité » des lieux et des rues, bandeau de guidage sombre, panneau de limitation de vitesse, boutons de carte regroupés.
+- **Recherche** : les rues tracées et les adresses numérotées apparaissent directement dans le GPS.
+- **Rues** : ville, code postal et pays (préremplis d'une rue à l'autre), aussi modifiables sur l'ordinateur.
+- **Outil Adresses** : clic droit sur une maison pour lui donner un numéro (bis, ter… et nom de commerce facultatif) dans la rue la plus proche ; numéro proposé selon le côté (pairs à droite, impairs à gauche dans le sens du tracé). Numéros et noms de rues affichés en étiquettes quand on tient un des outils.
+
 ### Nouveautés 2.18.1
 - **Péages débités** : en véhicule sur une voie à péage, le montant est prélevé sur le compte bancaire (Économie si présent), une fois par passage.
 - **Carte du GPS** : les rues tracées y sont dessinées (tunnels en pointillés) avec leur nom.

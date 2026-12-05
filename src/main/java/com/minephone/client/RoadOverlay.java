@@ -34,6 +34,8 @@ public final class RoadOverlay {
         if (p == null) return null;
         if (p.getMainHandItem().getItem() instanceof RoadToolItem) return p.getMainHandItem();
         if (p.getOffhandItem().getItem() instanceof RoadToolItem) return p.getOffhandItem();
+        if (p.getMainHandItem().getItem() instanceof com.minephone.item.AddressToolItem) return p.getMainHandItem();
+        if (p.getOffhandItem().getItem() instanceof com.minephone.item.AddressToolItem) return p.getOffhandItem();
         return null;
     }
 
@@ -96,6 +98,34 @@ public final class RoadOverlay {
             }
         }
         buf.endBatch(RenderType.lines());
+        // Numéros des maisons (et nom des rues) en étiquettes flottantes
+        for (CompoundTag pl : Gps.PLACES) {
+            if (!pl.contains("way") || !pl.getString("dim").equals(dim)) continue;
+            double x = pl.getInt("x") + 0.5, y = pl.getInt("y") + 1.2, z = pl.getInt("z") + 0.5;
+            if (Math.hypot(x - px, z - pz) > 48) continue;
+            String t = pl.getInt("num") + (pl.getString("bis").isEmpty() ? "" : " " + pl.getString("bis"));
+            label(ps, buf, x, y, z, t, 0xFF1648AA, e.getCamera());
+        }
+        for (Roads.Way w : Roads.WAYS) {
+            if (!w.dim.equals(dim) || w.n.length < 2) continue;
+            int[] a = Roads.NODES.get(w.n[w.n.length / 2 - (w.n.length % 2 == 0 ? 1 : 0)]), b = Roads.NODES.get(w.n[w.n.length / 2]);
+            if (a == null || b == null) continue;
+            double x = (a[0] + b[0]) / 2.0 + 0.5, y = (a[1] + b[1]) / 2.0 + 2.6, z = (a[2] + b[2]) / 2.0 + 0.5;
+            if (Math.hypot(x - px, z - pz) > 64) continue;
+            label(ps, buf, x, y, z, w.label(), 0xC0000000, e.getCamera());
+        }
+        buf.endBatch();
+        ps.popPose();
+    }
+
+    private static void label(PoseStack ps, MultiBufferSource buf, double x, double y, double z, String text, int bg, net.minecraft.client.Camera cam) {
+        var font = Minecraft.getInstance().font;
+        ps.pushPose();
+        ps.translate(x, y, z);
+        ps.mulPose(cam.rotation());
+        ps.scale(-0.03f, -0.03f, 0.03f);
+        float w = font.width(text) / 2f;
+        font.drawInBatch(text, -w, 0, 0xFFFFFFFF, false, ps.last().pose(), buf, net.minecraft.client.gui.Font.DisplayMode.SEE_THROUGH, bg, 0xF000F0);
         ps.popPose();
     }
 

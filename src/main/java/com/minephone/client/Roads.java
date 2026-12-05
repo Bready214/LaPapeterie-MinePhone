@@ -17,7 +17,7 @@ public final class Roads {
 
     public static final class Way {
         public long id;
-        public String name, type, kind, dim;
+        public String name, type, kind, dim, city = "", cp = "", country = "";
         public int dir, speed, toll;
         public boolean noCar;
         public long[] n;
@@ -68,6 +68,9 @@ public final class Roads {
             w.toll = c.getInt("toll");
             w.noCar = c.getBoolean("nocar");
             w.n = c.getLongArray("n");
+            w.city = c.getString("city");
+            w.cp = c.getString("cp");
+            w.country = c.getString("country");
             WAYS.add(w);
         }
     }
@@ -82,7 +85,88 @@ public final class Roads {
         t.putInt("speed", w.speed);
         t.putInt("toll", w.toll);
         t.putBoolean("nocar", w.noCar);
+        t.putString("city", w.city);
+        t.putString("cp", w.cp);
+        t.putString("country", w.country);
         return t;
+    }
+
+    /** « 75001 Paris, France » (vide si rien n'est renseigné). */
+    public static String place(Way w) {
+        String c = (w.cp + " " + w.city).trim();
+        if (!w.country.isBlank()) c = c.isEmpty() ? w.country : c + ", " + w.country;
+        return c;
+    }
+
+    public static Way byId(long id) {
+        for (Way w : WAYS) if (w.id == id) return w;
+        return null;
+    }
+
+    /** Point au milieu de la voie (x, y, z), pour y aller. */
+    public static int[] middle(Way w) {
+        if (w.n.length == 0) return null;
+        return NODES.get(w.n[w.n.length / 2]);
+    }
+
+    /** Voies à moins de {@code max} blocs, de la plus proche à la plus lointaine. */
+    public static List<Way> near(String dim, double x, double y, double z, double max) {
+        List<Object[]> l = new ArrayList<>();
+        for (Way w : WAYS) {
+            if (!w.dim.equals(dim)) continue;
+            double best = Double.MAX_VALUE;
+            for (int i = 0; i + 1 < w.n.length; i++) {
+                double[] pr = proj(w, i, x, z);
+                if (pr != null) best = Math.min(best, Math.hypot(pr[0] - x, pr[1] - z) + Math.abs(pr[2] - y));
+            }
+            if (best <= max) l.add(new Object[]{best, w});
+        }
+        l.sort(Comparator.comparingDouble(o -> (double) o[0]));
+        List<Way> out = new ArrayList<>();
+        for (Object[] o : l) out.add((Way) o[1]);
+        return out;
+    }
+
+    /** Projection de (x, z) sur le tronçon i : {px, pz, py, k}. */
+    private static double[] proj(Way w, int i, double x, double z) {
+        int[] a = NODES.get(w.n[i]), b = NODES.get(w.n[i + 1]);
+        if (a == null || b == null) return null;
+        double vx = b[0] - a[0], vz = b[2] - a[2], len2 = vx * vx + vz * vz;
+        double k = len2 < 1e-6 ? 0 : Math.max(0, Math.min(1, ((x - a[0]) * vx + (z - a[2]) * vz) / len2));
+        return new double[]{a[0] + vx * k, a[2] + vz * k, a[1] + (b[1] - a[1]) * k, k};
+    }
+
+    /** Côté de la voie (dans le sens du tracé) : 1 à droite, -1 à gauche. */
+    public static int side(Way w, double x, double z) {
+        double bd = Double.MAX_VALUE;
+        int side = 1;
+        for (int i = 0; i + 1 < w.n.length; i++) {
+            double[] pr = proj(w, i, x, z);
+            if (pr == null) continue;
+            double d = Math.hypot(pr[0] - x, pr[1] - z);
+            if (d < bd) {
+                bd = d;
+                int[] a = NODES.get(w.n[i]), b = NODES.get(w.n[i + 1]);
+                double cross = (b[0] - a[0]) * (z - a[2]) - (b[2] - a[2]) * (x - a[0]);
+                side = cross >= 0 ? 1 : -1;
+            }
+        }
+        return side;
+    }
+
+    /** Titre d'une adresse : « 12 bis Rue de la Paix » (ou son nom si ce n'est pas un numéro). */
+    public static String address(CompoundTag pl) {
+        if (!pl.contains("way")) return pl.getString("name");
+        Way w = byId(pl.getLong("way"));
+        String street = w == null ? "" : w.label();
+        String num = pl.getInt("num") > 0 ? pl.getInt("num") + (pl.getString("bis").isEmpty() ? "" : " " + pl.getString("bis")) + " " : "";
+        return (num + street).trim();
+    }
+
+    /** Ville de l'adresse (celle de sa rue). */
+    public static String addressPlace(CompoundTag pl) {
+        Way w = pl.contains("way") ? byId(pl.getLong("way")) : null;
+        return w == null ? "" : place(w);
     }
 
     public static double length(Way w) {

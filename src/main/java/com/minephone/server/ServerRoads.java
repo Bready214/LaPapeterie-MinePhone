@@ -142,6 +142,10 @@ public final class ServerRoads {
         String kind = t.getString("kind");
         w.putString("kind", kind.equals("pont") || kind.equals("tunnel") ? kind : "");
         w.putBoolean("nocar", t.getBoolean("nocar"));
+        for (String k : new String[]{"city", "cp", "country"}) {
+            String v = t.getString(k).trim();
+            w.putString(k, v.length() > 32 ? v.substring(0, 32) : v);
+        }
     }
 
     /** Nœuds plus utilisés par aucune voie. */

@@ -108,6 +108,8 @@ public class MinePhone {
             () -> new com.minephone.item.ZoneToolItem(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> ROAD_TOOL = ITEMS.register("outil_voirie",
             () -> new com.minephone.item.RoadToolItem(new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> ADDRESS_TOOL = ITEMS.register("outil_adresse",
+            () -> new com.minephone.item.AddressToolItem(new Item.Properties().stacksTo(1)));
 
     public static final RegistryObject<net.minecraft.world.level.block.Block> SPEAKER = BLOCKS.register("enceinte_bluetooth",
             () -> new com.minephone.block.SpeakerBlock(net.minecraft.world.level.block.state.BlockBehaviour.Properties.of()
@@ -128,6 +130,7 @@ public class MinePhone {
                 out.accept(PRINTER_ITEM.get());
                 out.accept(ZONE_TOOL.get());
                 out.accept(ROAD_TOOL.get());
+                out.accept(ADDRESS_TOOL.get());
                 out.accept(SPEAKER_ITEM.get());
                 out.accept(AIRPODS.get());
             }).build());

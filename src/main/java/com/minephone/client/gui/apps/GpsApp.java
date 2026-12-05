@@ -54,7 +54,7 @@ public class GpsApp extends App {
 
     @Override
     public boolean scroll(double mx, double my, double d) {
-        if (search && !mode.equals("coords") && my > y + h - 200) {
+        if (search && !mode.equals("coords") && my > y + h - 210) {
             listScroll = Math.max(0, listScroll - (int) (d * 14));
             return true;
         }
@@ -169,118 +169,189 @@ public class GpsApp extends App {
         g.fill(-2, -7, 2, -5, 0xFF1A73E8);
         g.pose().popPose();
         os.popClip(g);
-        // Boussole + zoom
-        Ui.circle(g, x + w - 14, top + 14, 9, 0xE0FFFFFF);
-        Ui.centered(g, "§lN", x + w - 14, top + 10, 0xFFEA4335);
-        Ui.roundRect(g, x + w - 22, top + 28, 16, 30, 6, 0xE0FFFFFF);
-        Ui.centered(g, "+", x + w - 14, top + 32, 0xFF333333);
-        Ui.centered(g, "−", x + w - 14, top + 46, 0xFF333333);
-        os.hit(x + w - 22, top + 28, 16, 15, () -> zoom = Math.min(3, zoom + 1));
-        os.hit(x + w - 22, top + 43, 16, 15, () -> zoom = Math.max(1, zoom - 1));
+        // Boutons de carte (façon Plans) : boussole et zoom dans une colonne blanche
+        int bxc = x + w - 24, byc = top + 6;
+        int ctl = Ui.dark() ? 0xF02C2C2E : 0xF5FFFFFF, sepc = Ui.dark() ? 0xFF48484A : 0xFFD1D1D6, ink = Ui.dark() ? 0xFFFFFFFF : 0xFF007AFF;
+        Ui.roundRect(g, bxc, byc, 18, 54, 6, ctl);
+        Ui.centered(g, "§lN", bxc + 9, byc + 5, 0xFFFF3B30);
+        g.fill(bxc + 3, byc + 18, bxc + 15, byc + 19, sepc);
+        Ui.centered(g, "+", bxc + 9, byc + 23, ink);
+        g.fill(bxc + 3, byc + 36, bxc + 15, byc + 37, sepc);
+        Ui.centered(g, "−", bxc + 9, byc + 41, ink);
+        os.hit(bxc, byc + 18, 18, 18, () -> zoom = Math.min(3, zoom + 1));
+        os.hit(bxc, byc + 36, 18, 18, () -> zoom = Math.max(1, zoom - 1));
         if (search || !Gps.active) renderSearch(g, top);
         else renderGuidance(g, top);
     }
 
     private String mode = "places"; // places, waypoints, coords
-    private final TextField query = new TextField("Rechercher une adresse");
+    private final TextField query = new TextField("Rechercher un lieu, une rue…");
     private int listScroll;
+
+    private static final int BLUE = 0xFF007AFF, RED = 0xFFFF3B30;
+
+    private static int sheetBg() {
+        return Ui.dark() ? 0xF61C1C1E : 0xF8FFFFFF;
+    }
+
+    private static int fieldBg() {
+        return Ui.dark() ? 0xFF2C2C2E : 0xFFE9E9EE;
+    }
+
+    private static int ink() {
+        return Ui.dark() ? 0xFFFFFFFF : 0xFF111111;
+    }
+
+    /** Volet du bas aux coins arrondis, avec sa poignée. */
+    private void sheet(GuiGraphics g, int sy) {
+        Ui.roundRect(g, x, sy, w, y + h - sy, 14, sheetBg());
+        Ui.roundRect(g, x + w / 2 - 16, sy + 5, 32, 4, 2, Ui.dark() ? 0xFF545458 : 0xFFC7C7CC);
+    }
+
+    /** Destination de la liste : titre, sous-titre, pastille (couleur, symbole) et coordonnées. */
+    private record Dest(String title, String sub, int color, String glyph, int tx, int ty, int tz, double dist) {}
+
+    private List<Dest> destinations(String q) {
+        var mc = Minecraft.getInstance();
+        String dim = mc.level == null ? "" : mc.level.dimension().location().toString();
+        double px = mc.player.getX(), pz = mc.player.getZ();
+        List<Dest> out = new ArrayList<>();
+        for (var pl : Gps.PLACES) {
+            if (!pl.getString("dim").isEmpty() && !pl.getString("dim").equals(dim)) continue;
+            String title = com.minephone.client.Roads.address(pl);
+            String what = pl.contains("way") ? (pl.getString("label").isEmpty() ? "Adresse" : pl.getString("label")) : pl.getString("cat");
+            String where = com.minephone.client.Roads.addressPlace(pl);
+            double d = Math.hypot(pl.getInt("x") - px, pl.getInt("z") - pz);
+            String sub = join(what, where, Gps.distanceText((int) d));
+            boolean shop = pl.contains("way") && !pl.getString("label").isEmpty();
+            out.add(new Dest(title, sub, shop ? 0xFFFF9500 : RED, shop ? "★" : "⚑", pl.getInt("x"), pl.getInt("y"), pl.getInt("z"), d));
+        }
+        for (var wy : com.minephone.client.Roads.WAYS) {
+            if (!wy.dim.equals(dim)) continue;
+            int[] m = com.minephone.client.Roads.middle(wy);
+            if (m == null) continue;
+            double d = Math.hypot(m[0] - px, m[2] - pz);
+            String kind = Character.toUpperCase(wy.type.charAt(0)) + wy.type.substring(1)
+                    + (wy.kind.isEmpty() ? "" : " · " + wy.kind) + (wy.toll > 0 ? " · péage" : "");
+            out.add(new Dest(wy.label(), join(kind, com.minephone.client.Roads.place(wy), Gps.distanceText((int) d)),
+                    0xFF8E8E93, "≡", m[0], m[1] + 1, m[2], d));
+        }
+        if (!q.isEmpty()) out.removeIf(dd -> !(dd.title + " " + dd.sub).toLowerCase().contains(q));
+        out.sort(java.util.Comparator.comparing((Dest dd) -> q.isEmpty() || !dd.title.toLowerCase().startsWith(q))
+                .thenComparingDouble(Dest::dist));
+        return out;
+    }
+
+    private static String join(String... parts) {
+        StringBuilder b = new StringBuilder();
+        for (String p : parts) if (p != null && !p.isBlank()) b.append(b.length() > 0 ? " · " : "").append(p);
+        return b.toString();
+    }
 
     private void renderSearch(GuiGraphics g, int top) {
         var mc = Minecraft.getInstance();
-        int cw = w - 16, cx = x + 8;
-        int ch = Math.min(h - TOP - 50, 190);
-        int cy = y + h - ch - 8;
-        int card = Ui.dark() ? 0xF02C2C2E : 0xF8FFFFFF;
-        Ui.roundRect(g, cx, cy, cw, ch, 12, card);
-        int fg = Ui.dark() ? 0xFFFFFFFF : 0xFF111111, sub = 0xFF8E8E93, field = Ui.dark() ? 0xFF3A3A3C : 0xFFEFEFF4;
-        Ui.text(g, "§lOù allez-vous ?", cx + 8, cy + 7, fg);
+        int ch = Math.min(h - TOP - 46, 200);
+        int cy = y + h - ch;
+        sheet(g, cy);
+        int fg = ink(), sub = 0xFF8E8E93, field = fieldBg();
+        int cx = x + 10, cw = w - 20;
         if (Gps.active) {
-            Ui.text(g, "✕", cx + cw - 14, cy + 6, sub);
-            os.hit(cx + cw - 18, cy + 2, 16, 14, () -> search = false);
+            Ui.circle(g, x + w - 16, cy + 18, 7, field);
+            Ui.centered(g, "✕", x + w - 16, cy + 14, sub);
+            os.hit(x + w - 24, cy + 10, 16, 16, () -> search = false);
+            cw -= 18;
         }
-        // Onglets
-        String[][] tabs = {{"places", "Adresses"}, {"waypoints", "Balises"}, {"coords", "X Y Z"}};
-        int tw = (cw - 16) / 3;
-        Ui.roundRect(g, cx + 8, cy + 20, cw - 16, 14, 7, field);
+        // Champ de recherche arrondi avec loupe
+        Ui.roundRect(g, cx, cy + 12, cw, 17, 8, field);
+        Ui.text(g, "⌕", cx + 5, cy + 16, sub);
+        query.render(os, g, cx + 15, cy + 13, cw - 19, 15, field);
+        if (!mode.equals("places") && query.value.isEmpty()) {
+            os.hit(cx, cy + 12, cw, 17, () -> {
+                mode = "places";
+                os.focused = query;
+            });
+        }
+        // Contrôle segmenté
+        String[][] tabs = {{"places", "Lieux"}, {"waypoints", "Balises"}, {"coords", "X Y Z"}};
+        int sw = w - 20, tw = (sw - 4) / 3, ty = cy + 34;
+        Ui.roundRect(g, x + 10, ty, sw, 14, 6, field);
         for (int i = 0; i < 3; i++) {
             boolean on = mode.equals(tabs[i][0]);
-            if (on) Ui.roundRect(g, cx + 8 + i * tw, cy + 20, tw, 14, 7, 0xFF1A73E8);
-            Ui.scaled(g, tabs[i][1], cx + 8 + i * tw + tw / 2f, cy + 24, 0.75f, on ? 0xFFFFFFFF : fg, true);
+            if (on) Ui.roundRect(g, x + 12 + i * tw, ty + 2, tw, 10, 5, Ui.dark() ? 0xFF636366 : 0xFFFFFFFF);
+            Ui.scaled(g, tabs[i][1], x + 12 + i * tw + tw / 2f, ty + 3.5f, 0.7f, fg, true);
             String id = tabs[i][0];
-            os.hit(cx + 8 + i * tw, cy + 20, tw, 14, () -> {
+            os.hit(x + 12 + i * tw, ty, tw, 14, () -> {
                 mode = id;
                 listScroll = 0;
                 error = "";
                 os.focused = id.equals("coords") ? fx : id.equals("places") ? query : null;
             });
         }
-        int by = cy + ch - 40;
-        // Mode et voix
-        int px = cx + 8;
-        px = pill(g, "Voiture", px, by, Gps.car, () -> Gps.car = true) + 4;
-        px = pill(g, "À pied", px, by, !Gps.car, () -> Gps.car = false) + 4;
-        String vl = Gps.voice ? "♪ Voix" : "✕ Muet";
-        if (px + font.width(vl) + 10 <= cx + cw - 6) px = pill(g, vl, px, by, Gps.voice, () -> Gps.voice = !Gps.voice) + 4;
-        String tl = "Sans péage";
-        if (Gps.car && !com.minephone.client.Roads.WAYS.isEmpty()) {
-            if (px + font.width(tl) + 10 > cx + cw - 6) px = pill(g, tl, cx + 8, by - 16, Gps.avoidTolls, () -> Gps.avoidTolls = !Gps.avoidTolls);
-            else pill(g, tl, px, by, Gps.avoidTolls, () -> Gps.avoidTolls = !Gps.avoidTolls);
-        }
-        int ly = cy + 40, lh = by - 4 - ly;
+        // Moyens de transport (bas du volet)
+        int by = y + h - 22;
+        int half = (w - 24) / 2;
+        Ui.roundRect(g, x + 10, by, w - 20, 15, 7, field);
+        Ui.roundRect(g, x + 12 + (Gps.car ? 0 : half), by + 2, half, 11, 5, Ui.dark() ? 0xFF636366 : 0xFFFFFFFF);
+        Ui.scaled(g, "Voiture", x + 12 + half / 2f, by + 4, 0.75f, fg, true);
+        Ui.scaled(g, "À pied", x + 12 + half + half / 2f, by + 4, 0.75f, fg, true);
+        os.hit(x + 10, by, half + 2, 15, () -> Gps.car = true);
+        os.hit(x + 12 + half, by, half, 15, () -> Gps.car = false);
+        int py = by - 16, px = x + 10;
+        px = pill(g, Gps.voice ? "♪ Voix" : "✕ Muet", px, py, Gps.voice, () -> Gps.voice = !Gps.voice) + 4;
+        if (Gps.car && !com.minephone.client.Roads.WAYS.isEmpty()) pill(g, "Sans péage", px, py, Gps.avoidTolls, () -> Gps.avoidTolls = !Gps.avoidTolls);
+        int ly = cy + 52, lh = py - 3 - ly;
         switch (mode) {
             case "coords" -> {
-                int third = (cw - 24) / 3;
-                fx.render(os, g, cx + 8, ly, third, 16, field);
-                fy.render(os, g, cx + 12 + third, ly, third, 16, field);
-                fz.render(os, g, cx + 16 + 2 * third, ly, third, 16, field);
-                fname.render(os, g, cx + 8, ly + 20, cw - 16, 16, field);
+                int third = (w - 28) / 3;
+                fx.render(os, g, x + 10, ly, third, 16, field);
+                fy.render(os, g, x + 14 + third, ly, third, 16, field);
+                fz.render(os, g, x + 18 + 2 * third, ly, third, 16, field);
+                fname.render(os, g, x + 10, ly + 20, w - 20, 16, field);
                 Ui.scaled(g, "Ma position : " + mc.player.getBlockX() + ", " + mc.player.getBlockY() + ", " + mc.player.getBlockZ(),
-                        cx + 8, ly + 40, 0.65f, sub, false);
-                if (!error.isEmpty()) Ui.scaled(g, error, cx + 8, ly + 49, 0.7f, Ui.RED, false);
-                Ui.roundRect(g, cx + 8, cy + ch - 22, cw - 16, 16, 8, 0xFF1A73E8);
-                Ui.centered(g, "§lItinéraire", cx + cw / 2, cy + ch - 18, 0xFFFFFFFF);
-                os.hit(cx + 8, cy + ch - 22, cw - 16, 16, this::go);
+                        x + 10, ly + 40, 0.65f, sub, false);
+                if (!error.isEmpty()) Ui.scaled(g, error, x + 10, ly + 49, 0.7f, RED, false);
+                Ui.roundRect(g, x + 10, py - 20, w - 20, 16, 8, BLUE);
+                Ui.centered(g, "§lItinéraire", x + w / 2, py - 16, 0xFFFFFFFF);
+                os.hit(x + 10, py - 20, w - 20, 16, this::go);
             }
             case "waypoints" -> {
                 var wps = com.minephone.client.XaeroBridge.waypoints();
                 List<Object[]> items = new ArrayList<>(wps);
-                renderList(g, cx, ly, cw, lh, items.size(), i -> {
+                renderList(g, x, ly, w, lh, items.size(), i -> {
                     Object[] o = items.get(i);
-                    return new String[]{(String) o[0], o[1] + ", " + o[2] + ", " + o[3]};
+                    return new Object[]{(String) o[0], o[1] + ", " + o[2] + ", " + o[3], 0xFF5856D6, "◆"};
                 }, i -> {
                     Object[] o = items.get(i);
                     startTo((int) o[1], (int) o[2], (int) o[3], (String) o[0]);
                 }, com.minephone.client.XaeroBridge.present() ? "Aucune balise dans Xaero's Minimap" : "Xaero's Minimap n'est pas installé");
             }
             default -> {
-                query.render(os, g, cx + 8, ly, cw - 16, 16, field);
-                String q = query.value.trim().toLowerCase();
-                List<net.minecraft.nbt.CompoundTag> items = new ArrayList<>();
-                String dim = mc.level == null ? "" : mc.level.dimension().location().toString();
-                for (var pl : Gps.PLACES) {
-                    if (!pl.getString("dim").isEmpty() && !pl.getString("dim").equals(dim)) continue;
-                    if (q.isEmpty() || (pl.getString("name") + " " + pl.getString("cat")).toLowerCase().contains(q)) items.add(pl);
+                List<Dest> items = destinations(query.value.trim().toLowerCase());
+                if (query.value.isBlank() && !items.isEmpty()) {
+                    Ui.scaled(g, "§lÀ proximité", x + 12, ly, 0.7f, sub, false);
+                    ly += 9;
+                    lh -= 9;
                 }
-                items.sort(java.util.Comparator.comparing(pl -> pl.getString("name").toLowerCase()));
-                renderList(g, cx, ly + 20, cw, lh - 20, items.size(), i -> {
-                    var pl = items.get(i);
-                    int d = (int) Math.hypot(pl.getInt("x") - mc.player.getX(), pl.getInt("z") - mc.player.getZ());
-                    return new String[]{pl.getString("name"), (pl.getString("cat").isEmpty() ? "" : pl.getString("cat") + " · ") + Gps.distanceText(d)};
+                renderList(g, x, ly, w, lh, items.size(), i -> {
+                    Dest d = items.get(i);
+                    return new Object[]{d.title, d.sub, d.color, d.glyph};
                 }, i -> {
-                    var pl = items.get(i);
-                    startTo(pl.getInt("x"), pl.getInt("y"), pl.getInt("z"), pl.getString("name"));
-                }, Gps.PLACES.isEmpty() ? "Aucune adresse : configure-les sur l'ordinateur (Gestion GPS)" : "Aucun résultat");
+                    Dest d = items.get(i);
+                    startTo(d.tx, d.ty, d.tz, d.title);
+                }, Gps.PLACES.isEmpty() && com.minephone.client.Roads.WAYS.isEmpty()
+                        ? "Aucun lieu : trace des rues avec l'Outil Voirie et numérote les maisons avec l'Outil Adresses"
+                        : "Aucun résultat");
             }
         }
     }
 
-    /** Liste défilante de destinations (titre + sous-titre). */
-    private void renderList(GuiGraphics g, int cx, int ly, int cw, int lh, int n, java.util.function.IntFunction<String[]> label,
+    /** Liste défilante façon Plans : pastille colorée, titre, sous-titre, séparateurs. */
+    private void renderList(GuiGraphics g, int cx, int ly, int cw, int lh, int n, java.util.function.IntFunction<Object[]> label,
                             java.util.function.IntConsumer pick, String empty) {
-        int fg = Ui.dark() ? 0xFFFFFFFF : 0xFF111111;
+        int fg = ink();
         if (n == 0) {
-            for (String l : Ui.wrap(font, empty, cw - 20)) {
-                Ui.scaled(g, l, cx + 10, ly + 4, 0.7f, 0xFF8E8E93, false);
+            for (String l : Ui.wrap(font, empty, cw - 24)) {
+                Ui.scaled(g, l, cx + 12, ly + 4, 0.7f, 0xFF8E8E93, false);
                 ly += 8;
             }
             return;
@@ -288,19 +359,20 @@ public class GpsApp extends App {
         os.pushClip(g, cx, ly, cx + cw, ly + lh);
         int ry = ly - listScroll;
         for (int i = 0; i < n; i++) {
-            String[] l = label.apply(i);
-            if (ry + 22 > ly && ry < ly + lh) {
-                Ui.circle(g, cx + 16, ry + 10, 6, 0xFFE8F0FE);
-                Ui.centered(g, "⚑", cx + 16, ry + 6, 0xFF1A73E8);
-                g.drawString(font, Ui.clip(font, l[0], cw - 36), cx + 26, ry + 2, fg, false);
-                Ui.scaled(g, Ui.clip(font, l[1], (int) ((cw - 36) / 0.65f)), cx + 26, ry + 12, 0.65f, 0xFF8E8E93, false);
+            Object[] l = label.apply(i);
+            if (ry + 24 > ly && ry < ly + lh) {
+                Ui.circle(g, cx + 20, ry + 11, 7, (int) l[2]);
+                Ui.centered(g, (String) l[3], cx + 20, ry + 7, 0xFFFFFFFF);
+                g.drawString(font, Ui.clip(font, (String) l[0], cw - 42), cx + 32, ry + 3, fg, false);
+                Ui.scaled(g, Ui.clip(font, (String) l[1], (int) ((cw - 42) / 0.65f)), cx + 32, ry + 13, 0.65f, 0xFF8E8E93, false);
+                if (i < n - 1) g.fill(cx + 32, ry + 23, cx + cw - 8, ry + 24, Ui.dark() ? 0xFF38383A : 0xFFE5E5EA);
                 int k = i;
-                os.hit(cx, Math.max(ry, ly), cw, Math.min(22, ly + lh - Math.max(ry, ly)), () -> pick.accept(k));
+                os.hit(cx, Math.max(ry, ly), cw, Math.min(24, ly + lh - Math.max(ry, ly)), () -> pick.accept(k));
             }
-            ry += 24;
+            ry += 25;
         }
         os.popClip(g);
-        listScroll = Math.max(0, Math.min(listScroll, n * 24 - lh));
+        listScroll = Math.max(0, Math.min(listScroll, n * 25 - lh));
     }
 
     private void startTo(int tx, int ty, int tz, String name) {
@@ -312,7 +384,7 @@ public class GpsApp extends App {
 
     private int pill(GuiGraphics g, String label, int px, int py, boolean on, Runnable r) {
         int pw = font.width(label) + 10;
-        Ui.roundRect(g, px, py, pw, 13, 6, on ? 0xFF1A73E8 : (Ui.dark() ? 0xFF3A3A3C : 0xFFE5E5EA));
+        Ui.roundRect(g, px, py, pw, 13, 6, on ? 0xFF007AFF : (Ui.dark() ? 0xFF3A3A3C : 0xFFE9E9EE));
         g.drawString(font, label, px + 5, py + 3, on ? 0xFFFFFFFF : (Ui.dark() ? 0xFFFFFFFF : 0xFF111111), false);
         os.hit(px, py, pw, 13, r);
         return px + pw;
@@ -428,9 +500,9 @@ public class GpsApp extends App {
     }
 
     private void renderGuidance(GuiGraphics g, int top) {
-        // Bandeau vert de la prochaine manœuvre
+        // Bandeau sombre de la prochaine manœuvre (façon Plans)
         int[] t = Gps.nextTurn();
-        Ui.roundRect(g, x + 6, top + 4, w - 36, 40, 10, 0xFF0F7B4F);
+        Ui.roundRect(g, x + 6, top + 4, w - 36, 46, 12, 0xF51C1C1E);
         if (t != null) {
             int d = Gps.distTo(t[0]);
             String arrow = switch (t[1]) {
@@ -439,47 +511,56 @@ public class GpsApp extends App {
                 case 2 -> "⚑";
                 default -> "↑";
             };
-            Ui.scaled(g, arrow, x + 22, top + 12, 2.2f, 0xFFFFFFFF, true);
-            Ui.scaled(g, "§l" + Gps.distanceText(d), x + 38, top + 9, 1.2f, 0xFFFFFFFF, false);
-            String tn = Gps.turnName(t), on = tn.isEmpty() ? "" : " · " + tn;
+            Ui.scaled(g, arrow, x + 22, top + 13, 2.4f, 0xFFFFFFFF, true);
+            Ui.scaled(g, "§l" + Gps.distanceText(d), x + 40, top + 9, 1.3f, 0xFFFFFFFF, false);
+            String tn = Gps.turnName(t);
             String txt = switch (t[1]) {
-                case -1 -> "Tournez à gauche" + on;
-                case 1 -> "Tournez à droite" + on;
+                case -1 -> tn.isEmpty() ? "Tournez à gauche" : tn;
+                case 1 -> tn.isEmpty() ? "Tournez à droite" : tn;
                 case 2 -> Gps.destName;
-                default -> tn.isEmpty() ? "Continuez" : "Continuez sur " + tn;
+                default -> tn.isEmpty() ? "Continuez tout droit" : tn;
             };
-            Ui.scaled(g, Ui.clip(font, txt, (int) ((w - 80) / 0.75f)), x + 38, top + 26, 0.75f, 0xFFD8F5E6, false);
+            Ui.scaled(g, "§l" + Ui.clip(font, txt, (int) ((w - 86) / 0.8f)), x + 40, top + 25, 0.8f, 0xFFFFFFFF, false);
+            String then = t[1] == -1 ? "Tournez à gauche" : t[1] == 1 ? "Tournez à droite" : t[1] == 2 ? "Arrivée" : "Tout droit";
+            if (!tn.isEmpty() && t[1] != 2) Ui.scaled(g, then, x + 40, top + 37, 0.6f, 0xFFAEAEB2, false);
         }
-        // Carte du bas : durée, distance, arrivée
-        int ch = 62, cy = y + h - ch - 16;
-        Ui.roundRect(g, x + 6, cy, w - 12, ch, 12, Ui.dark() ? 0xF02C2C2E : 0xF8FFFFFF);
-        int rem = Gps.remaining();
-        int fg = Ui.dark() ? 0xFFFFFFFF : 0xFF111111;
-        Ui.scaled(g, "§l" + Gps.durationText(rem), x + 14, cy + 7, 1.2f, 0xFF0F7B4F, false);
-        Ui.scaled(g, Gps.distanceText(rem) + " · arrivée " + Gps.eta(), x + 14, cy + 22, 0.7f, fg, false);
+        // Volet du bas : durée, distance, heure d'arrivée
+        int sh = 58, cy = y + h - sh;
         var cur = Gps.currentWay();
-        String info = cur == null ? (Gps.car ? "Voiture" : "À pied") + (com.minephone.client.XaeroBridge.present() ? " · point ajouté sur Xaero" : "")
-                : (cur.kind.equals("pont") ? "Pont · " : cur.kind.equals("tunnel") ? "Tunnel · " : "") + cur.label()
-                + (Gps.car ? " · " + cur.speed + " km/h" : "");
+        // Panneau de limitation de vitesse
+        if (cur != null && Gps.car) {
+            int sx = x + 18, sy = cy - 16;
+            Ui.circle(g, sx, sy, 11, 0xFFFFFFFF);
+            Ui.circle(g, sx, sy, 10, RED);
+            Ui.circle(g, sx, sy, 7, 0xFFFFFFFF);
+            Ui.scaled(g, "§l" + cur.speed, sx, sy - 3, cur.speed >= 100 ? 0.6f : 0.75f, 0xFF111111, true);
+        }
+        sheet(g, cy);
+        int rem = Gps.remaining();
+        int fg = ink();
+        Ui.scaled(g, "§l" + Gps.durationText(rem), x + 12, cy + 13, 1.35f, fg, false);
+        Ui.scaled(g, Gps.distanceText(rem) + " · " + Gps.eta(), x + 12, cy + 29, 0.75f, 0xFF8E8E93, false);
+        String info = cur == null ? (Gps.car ? "Voiture" : "À pied")
+                : (cur.kind.equals("pont") ? "Pont · " : cur.kind.equals("tunnel") ? "Tunnel · " : "") + cur.label();
         if (Gps.toll > 0 && Gps.car) info += " · péage " + Gps.toll + " €";
-        Ui.scaled(g, Ui.clip(font, info, (int) ((w - 100) / 0.6f)), x + 14, cy + 32, 0.6f, 0xFF8E8E93, false);
-        // Boutons : voix, modifier, arrêter
-        int bx = x + w - 74, by = cy + 28;
-        Ui.circle(g, bx - 14, by + 22, 9, Ui.dark() ? 0xFF3A3A3C : 0xFFE5E5EA);
-        Ui.centered(g, "⇪", bx - 14, by + 18, fg);
-        os.hit(bx - 23, by + 13, 18, 18, () -> share = true);
-        Ui.circle(g, bx + 8, by + 22, 9, Ui.dark() ? 0xFF3A3A3C : 0xFFE5E5EA);
-        Ui.centered(g, Gps.voice ? "♪" : "✕", bx + 8, by + 18, fg);
-        os.hit(bx - 1, by + 13, 18, 18, () -> Gps.voice = !Gps.voice);
-        Ui.circle(g, bx + 30, by + 22, 9, Ui.dark() ? 0xFF3A3A3C : 0xFFE5E5EA);
-        Ui.centered(g, "⌕", bx + 30, by + 18, fg);
-        os.hit(bx + 21, by + 13, 18, 18, () -> search = true);
-        Ui.roundRect(g, bx + 42, by + 14, 26, 16, 8, 0xFFEA4335);
-        Ui.centered(g, "Fin", bx + 55, by + 18, 0xFFFFFFFF);
-        os.hit(bx + 42, by + 14, 26, 16, () -> {
+        Ui.scaled(g, Ui.clip(font, info, (int) ((w - 96) / 0.62f)), x + 12, cy + 40, 0.62f, 0xFF8E8E93, false);
+        // Boutons ronds + Fin
+        int bx = x + w - 40, by = cy + 18;
+        int round = Ui.dark() ? 0xFF3A3A3C : 0xFFE9E9EE;
+        Ui.roundRect(g, bx, by, 32, 18, 9, RED);
+        Ui.centered(g, "§lFin", bx + 16, by + 5, 0xFFFFFFFF);
+        os.hit(bx, by, 32, 18, () -> {
             Gps.stop();
             search = true;
         });
+        int[] cxs = {bx - 12, bx - 34, bx - 56};
+        String[] gl = {"⌕", Gps.voice ? "♪" : "✕", "⇪"};
+        Runnable[] act = {() -> search = true, () -> Gps.voice = !Gps.voice, () -> share = true};
+        for (int i = 0; i < 3; i++) {
+            Ui.circle(g, cxs[i], by + 9, 9, round);
+            Ui.centered(g, gl[i], cxs[i], by + 5, i == 1 && Gps.voice ? BLUE : fg);
+            os.hit(cxs[i] - 9, by, 18, 18, act[i]);
+        }
         if (share) renderShare(g);
     }
 

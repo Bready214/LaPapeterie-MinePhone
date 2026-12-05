@@ -19,7 +19,7 @@ public class GpsAdminWin extends Win {
     private String error = "";
 
     public GpsAdminWin() {
-        super("Gestion GPS", "gps", 400, 260);
+        super("Gestion GPS", "gps", 400, 290);
     }
 
     @Override
@@ -117,7 +117,8 @@ public class GpsAdminWin extends Win {
 
     private boolean roads;
     private final PcField rName = new PcField("Nom de la voie").max(48), rSpeed = new PcField("km/h").max(3), rToll = new PcField("Péage €").max(6),
-            rSearch = new PcField("Rechercher une voie").max(40);
+            rSearch = new PcField("Rechercher une voie").max(40), rCity = new PcField("Ville").max(32), rCp = new PcField("Code postal").max(10),
+            rCountry = new PcField("Pays").max(32);
     private com.minephone.client.Roads.Way sel;
     private int rType, rDir, rKind;
     private boolean rNoCar;
@@ -167,6 +168,11 @@ public class GpsAdminWin extends Win {
             rSpeed.render(os, g, fxp, cy, half, 14);
             rToll.render(os, g, fxp + half + 4, cy, half, 14);
             cy += 18;
+            rCity.render(os, g, fxp, cy, half, 14);
+            rCp.render(os, g, fxp + half + 4, cy, half, 14);
+            cy += 18;
+            rCountry.render(os, g, fxp, cy, lw - 16, 14);
+            cy += 18;
             Pc.round(g, fxp, cy, 80, 15, 4, Pc.accent());
             Pc.centered(g, "Mettre à jour", fxp + 40, cy + 4, 0xFFFFFFFF);
             os.hit(fxp, cy, 80, 15, this::saveRoad);
@@ -191,7 +197,7 @@ public class GpsAdminWin extends Win {
             g.fill(lx, ry + 3, lx + 2, ry + 21, com.minephone.client.RoadOverlay.color(v));
             Pc.text(g, Pc.clip(v.label(), lww - 60), lx + 5, ry + 3, os.fg());
             Pc.scaled(g, v.type + " · " + (v.dir == 0 ? "double sens" : "sens unique") + (v.kind.isEmpty() ? "" : " · " + v.kind)
-                    + " · " + v.speed + " km/h" + (v.toll > 0 ? " · péage " + v.toll + " €" : "") + (v.carsAllowed() ? "" : " · piétons"),
+                    + (com.minephone.client.Roads.place(v).isEmpty() ? "" : " · " + com.minephone.client.Roads.place(v)) + " · " + v.speed + " km/h" + (v.toll > 0 ? " · péage " + v.toll + " €" : "") + (v.carsAllowed() ? "" : " · piétons"),
                     lx + 5, ry + 14, 0.65f, os.sub());
             if (Gps.admin) {
                 Pc.text(g, "⇢", lx + lww - 44, ry + 7, os.fg());
@@ -228,6 +234,9 @@ public class GpsAdminWin extends Win {
         rNoCar = v.noCar;
         rSpeed.value = String.valueOf(v.speed);
         rToll.value = String.valueOf(v.toll);
+        rCity.value = v.city;
+        rCp.value = v.cp;
+        rCountry.value = v.country;
     }
 
     private void saveRoad() {
@@ -253,6 +262,9 @@ public class GpsAdminWin extends Win {
         t.putInt("speed", sp);
         t.putInt("toll", tl);
         t.putBoolean("nocar", rNoCar);
+        t.putString("city", rCity.value.trim());
+        t.putString("cp", rCp.value.trim());
+        t.putString("country", rCountry.value.trim());
         Net.toServer(t);
         sel = null;
     }

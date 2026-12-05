@@ -62,6 +62,13 @@ public final class ServerGps {
                 pl.putInt("y", t.getInt("y"));
                 pl.putInt("z", t.getInt("z"));
                 pl.putString("dim", p.level().dimension().location().toString());
+                if (t.getLong("way") != 0) {
+                    pl.putLong("way", t.getLong("way"));
+                    pl.putInt("num", Math.max(0, t.getInt("num")));
+                    String bis = t.getString("bis").trim(), lab = t.getString("label").trim();
+                    pl.putString("bis", bis.length() > 12 ? bis.substring(0, 12) : bis);
+                    pl.putString("label", lab.length() > 40 ? lab.substring(0, 40) : lab);
+                }
                 long id = pl.getLong("id");
                 l.removeIf(x -> ((CompoundTag) x).getLong("id") == id);
                 l.add(pl);

@@ -19,7 +19,9 @@ import java.util.List;
 /** Écran de l'outil Voirie : fiche de la voie tracée (ou modifiée) et liste des voies existantes. */
 public class RoadToolScreen extends Screen {
     private final ListTag pts;
-    private EditBox name, speed, toll, filter;
+    private EditBox name, speed, toll, filter, city, cp, country;
+    /** Ville, code postal et pays de la dernière voie enregistrée : préremplis pour la suivante. */
+    private static String lastCity = "", lastCp = "", lastCountry = "";
     private long editId;
     private int type, dir, kind, page;
     private boolean noCar, speedTouched;
@@ -88,13 +90,17 @@ public class RoadToolScreen extends Screen {
             noCar = !noCar;
             keep();
         }).bounds(lx, 150, 150, 18).build());
+        String ci = city == null ? lastCity : city.getValue(), co = cp == null ? lastCp : cp.getValue(), cn = country == null ? lastCountry : country.getValue();
+        city = box(lx, 172, 92, "Ville", ci, 32);
+        cp = box(lx + 96, 172, 54, "Code postal", co, 10);
+        country = box(lx, 194, 150, "Pays", cn, 32);
         addRenderableWidget(Button.builder(Component.literal(editId > 0 ? "Mettre à jour" : "Enregistrer la voie"), b -> save())
-                .bounds(lx, 176, editId > 0 ? 100 : 150, 20).build());
+                .bounds(lx, 216, editId > 0 ? 100 : 150, 20).build());
         if (editId > 0) addRenderableWidget(Button.builder(Component.literal("Annuler"), b -> {
             editId = 0;
             name.setValue("");
             keep();
-        }).bounds(lx + 104, 176, 46, 20).build());
+        }).bounds(lx + 104, 216, 46, 20).build());
         // Liste
         int rx = cx + 10;
         filter = new EditBox(font, rx, 40, 150, 16, Component.literal("Rechercher"));
@@ -137,6 +143,15 @@ public class RoadToolScreen extends Screen {
         addRenderableWidget(Button.builder(Component.literal("Fermer"), b -> onClose()).bounds(cx - 50, height - 26, 100, 20).build());
     }
 
+    private EditBox box(int bx, int by, int bw, String hint, String value, int max) {
+        EditBox b = new EditBox(font, bx, by, bw, 18, Component.literal(hint));
+        b.setMaxLength(max);
+        b.setHint(Component.literal(hint));
+        b.setValue(value);
+        addRenderableWidget(b);
+        return b;
+    }
+
     /** Reconstruit les boutons en gardant la saisie et le focus de la recherche. */
     private void keep() {
         boolean f = filter != null && filter.isFocused();
@@ -154,6 +169,9 @@ public class RoadToolScreen extends Screen {
         speedTouched = true;
         toll.setValue(String.valueOf(w.toll));
         noCar = w.noCar;
+        city.setValue(w.city);
+        cp.setValue(w.cp);
+        country.setValue(w.country);
         keep();
     }
 
@@ -177,6 +195,9 @@ public class RoadToolScreen extends Screen {
         t.putInt("speed", num(speed, Roads.defSpeed(Roads.TYPES[type])));
         t.putInt("toll", Math.max(0, num(toll, 0)));
         t.putBoolean("nocar", noCar);
+        t.putString("city", lastCity = city.getValue().trim());
+        t.putString("cp", lastCp = cp.getValue().trim());
+        t.putString("country", lastCountry = country.getValue().trim());
         t.put("pts", pts);
         t.putBoolean("tool", true);
         Net.toServer(t);
@@ -202,9 +223,8 @@ public class RoadToolScreen extends Screen {
         g.drawString(font, tr, lx, 28, 0xFFFFFF);
         g.drawString(font, "km/h", lx + 44, 133, 0xA0A0A0);
         g.drawString(font, "€ péage", lx + 122, 133, 0xA0A0A0);
-        g.drawString(font, "§7→ = dans le sens où tu as posé les points", lx, 200, 0xFFFFFF);
-        g.drawString(font, "§7Pont / tunnel : clique sur le tablier ou le sol du tunnel,", lx, 210, 0xFFFFFF);
-        g.drawString(font, "§7la voie du dessous ne sera pas reliée.", lx, 220, 0xFFFFFF);
+        g.drawString(font, "§7→ = sens où tu as posé les points · Pont/tunnel : clique", lx, 240, 0xFFFFFF);
+        g.drawString(font, "§7sur le tablier ou le sol du tunnel (pas relié au-dessous).", lx, 250, 0xFFFFFF);
         g.drawString(font, "Voies (" + Roads.WAYS.size() + ")", rx, 28, 0xFFD27F);
         List<Roads.Way> ways = list();
         int y = 62;
