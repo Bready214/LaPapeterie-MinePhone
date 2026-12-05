@@ -82,9 +82,9 @@ public final class ClientSetup {
             var mc = Minecraft.getInstance();
             if (mc.player == null) return;
             while (MINIMAP_ZOOM.consumeClick()) {
-                com.minephone.client.gui.apps.GpsApp.miniZoom = com.minephone.client.gui.apps.GpsApp.miniZoom % 3 + 1;
+                com.minephone.client.gui.apps.GpsApp.miniZoom = com.minephone.client.gui.apps.GpsApp.miniZoom % 4 + 1;
                 mc.player.displayClientMessage(net.minecraft.network.chat.Component.literal("Mini-carte : zoom "
-                        + new String[]{"éloigné", "moyen", "rapproché"}[com.minephone.client.gui.apps.GpsApp.miniZoom - 1]), true);
+                        + new String[]{"très éloigné", "éloigné", "moyen", "rapproché"}[com.minephone.client.gui.apps.GpsApp.miniZoom - 1]), true);
             }
             while (OPEN.consumeClick()) {
                 if (CameraMode.active) CameraMode.exit(true);

@@ -18,15 +18,17 @@ import java.util.List;
 
 /** GPS : carte vue du dessus, destination par coordonnées, itinéraire, durée, distance, guidage vocal. */
 public class GpsApp extends App {
-    private static final int SIZE = 256;
-    private static DynamicTexture tex;
-    private static ResourceLocation texId;
-    private static int centerX = Integer.MIN_VALUE, centerZ, row;
-    private static String dim = "";
+    /** Carte de l'appli et mini-carte de guidage, alimentées par Xaero's World Map si présent (scan local en secours). */
+    private static final MapTex APP = new MapTex(1024, true, "_gps_app"), MINI = new MapTex(256, true, "_gps");
+    private static final float[] ZOOMS = {0.25f, 0.5f, 1f, 2f, 3f};
 
     private final TextField fx = new TextField("X"), fy = new TextField("Y"), fz = new TextField("Z"), fname = new TextField("Nom (facultatif)");
     private boolean search;
-    private int zoom = 1;
+    private int zi = 2;
+
+    private float zoom() {
+        return ZOOMS[zi];
+    }
     private String error = "";
 
     @Override
@@ -58,71 +60,89 @@ public class GpsApp extends App {
             listScroll = Math.max(0, listScroll - (int) (d * 14));
             return true;
         }
-        zoom = Math.max(1, Math.min(3, zoom + (d > 0 ? 1 : -1)));
+        zi = Math.max(0, Math.min(ZOOMS.length - 1, zi + (d > 0 ? 1 : -1)));
         return true;
     }
 
     // ---------- carte ----------
 
-    private static void ensureTex() {
-        if (tex != null) return;
-        tex = new DynamicTexture(SIZE, SIZE, true);
-        texId = Minecraft.getInstance().getTextureManager().register(MinePhone.MODID + "_gps", tex);
-    }
+    /** Texture de carte vue du dessus, centrée sur un point et remplie quelques lignes par image. */
+    private static final class MapTex {
+        final int size;
+        final boolean xaero;
+        final String name;
+        DynamicTexture tex;
+        ResourceLocation texId;
+        int centerX = Integer.MIN_VALUE, centerZ, row;
+        String dim = "";
 
-    /** Met à jour quelques lignes de la carte à chaque image (rafraîchissement complet ~ 1 s). */
-    private static void updateMap() {
-        var mc = Minecraft.getInstance();
-        if (mc.player == null) return;
-        updateMap(mc.player.getBlockX(), mc.player.getBlockZ());
-    }
-
-    /** Carte centrée sur (px, pz) : le joueur, ou l'endroit où l'on a fait glisser la carte. */
-    private static void updateMap(int px, int pz) {
-        var mc = Minecraft.getInstance();
-        if (mc.level == null || mc.player == null) return;
-        ensureTex();
-        String d = mc.level.dimension().location().toString();
-        if (centerX == Integer.MIN_VALUE || Math.abs(px - centerX) > 48 || Math.abs(pz - centerZ) > 48 || !d.equals(dim)) {
-            centerX = px;
-            centerZ = pz;
-            dim = d;
-            row = 0;
-            NativeImage img = tex.getPixels();
-            if (img != null) img.fillRect(0, 0, SIZE, SIZE, 0xFF2A2420);
+        MapTex(int size, boolean xaero, String name) {
+            this.size = size;
+            this.xaero = xaero;
+            this.name = name;
         }
-        NativeImage img = tex.getPixels();
-        if (img == null) return;
-        var lv = mc.level;
-        BlockPos.MutableBlockPos mp = new BlockPos.MutableBlockPos();
-        for (int k = 0; k < 8; k++, row = (row + 1) % SIZE) {
-            int z = centerZ - SIZE / 2 + row;
-            int prevH = Integer.MIN_VALUE;
-            for (int i = 0; i < SIZE; i++) {
-                int x = centerX - SIZE / 2 + i;
-                int argb;
-                if (!lv.hasChunk(x >> 4, z >> 4)) argb = 0xFF2A2420;
-                else {
-                    int y = lv.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1;
-                    mp.set(x, y, z);
-                    var st = lv.getBlockState(mp);
-                    int col = st.getMapColor(lv, mp).col;
-                    if (col == 0) col = 0x7F7F7F;
-                    int hn = lv.getHeight(Heightmap.Types.WORLD_SURFACE, x, z - 1);
-                    float shade = y + 1 > hn ? 1.12f : y + 1 < hn ? 0.82f : 1f;
-                    if (!st.getFluidState().isEmpty()) shade = 1f;
-                    int r = Math.min(255, (int) (((col >> 16) & 255) * shade)), gg = Math.min(255, (int) (((col >> 8) & 255) * shade)),
-                            b = Math.min(255, (int) ((col & 255) * shade));
-                    argb = 0xFF000000 | r << 16 | gg << 8 | b;
-                    prevH = y;
-                }
-                // NativeImage : ABGR
-                int abgr = (argb & 0xFF00FF00) | ((argb >> 16) & 0xFF) | ((argb & 0xFF) << 16);
-                img.setPixelRGBA(i, row, abgr);
+
+        void update(int px, int pz) {
+            var mc = Minecraft.getInstance();
+            if (mc.level == null || mc.player == null) return;
+            if (tex == null) {
+                tex = new DynamicTexture(size, size, true);
+                texId = mc.getTextureManager().register(MinePhone.MODID + name, tex);
             }
-            if (prevH == Integer.MIN_VALUE) continue;
+            String d = mc.level.dimension().location().toString();
+            int lim = size / 5;
+            NativeImage img = tex.getPixels();
+            if (img == null) return;
+            if (centerX == Integer.MIN_VALUE || Math.abs(px - centerX) > lim || Math.abs(pz - centerZ) > lim || !d.equals(dim)) {
+                centerX = px;
+                centerZ = pz;
+                dim = d;
+                row = 0;
+                img.fillRect(0, 0, size, size, 0xFF2A2420);
+            }
+            boolean xa = xaero && com.minephone.client.XaeroMap.begin();
+            var lv = mc.level;
+            BlockPos.MutableBlockPos mp = new BlockPos.MutableBlockPos();
+            int rows = xaero ? 16 : 8;
+            for (int k = 0; k < rows; k++, row = (row + 1) % size) {
+                int z = centerZ - size / 2 + row;
+                for (int i = 0; i < size; i++) {
+                    int x = centerX - size / 2 + i;
+                    int argb = xa ? com.minephone.client.XaeroMap.color(x, z) : 0;
+                    if (argb == 0) {
+                        if (!lv.hasChunk(x >> 4, z >> 4)) argb = 0xFF2A2420;
+                        else {
+                            int y = lv.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1;
+                            mp.set(x, y, z);
+                            var st = lv.getBlockState(mp);
+                            int col = st.getMapColor(lv, mp).col;
+                            if (col == 0) col = 0x7F7F7F;
+                            int hn = lv.getHeight(Heightmap.Types.WORLD_SURFACE, x, z - 1);
+                            float shade = y + 1 > hn ? 1.12f : y + 1 < hn ? 0.82f : 1f;
+                            if (!st.getFluidState().isEmpty()) shade = 1f;
+                            int r = Math.min(255, (int) (((col >> 16) & 255) * shade)), gg = Math.min(255, (int) (((col >> 8) & 255) * shade)),
+                                    b = Math.min(255, (int) ((col & 255) * shade));
+                            argb = 0xFF000000 | r << 16 | gg << 8 | b;
+                        }
+                    }
+                    // NativeImage : ABGR
+                    img.setPixelRGBA(i, row, (argb & 0xFF00FF00) | ((argb >> 16) & 0xFF) | ((argb & 0xFF) << 16));
+                }
+            }
+            tex.upload();
         }
-        tex.upload();
+
+        /** Dessine la zone (x, y, w, h) centrée sur le point (cx, cz) du monde, à ppb pixels par bloc. */
+        void blit(GuiGraphics g, int x, int y, int w, int h, float ppb, double cx, double cz) {
+            if (texId == null) return;
+            float u0 = (float) (cx - centerX + size / 2.0 - (w / 2.0) / ppb), v0 = (float) (cz - centerZ + size / 2.0 - (h / 2.0) / ppb);
+            g.pose().pushPose();
+            g.pose().translate(x, y, 0);
+            g.pose().scale(ppb, ppb, 1);
+            int vw = (int) Math.ceil(w / ppb) + 1, vh = (int) Math.ceil(h / ppb) + 1;
+            g.blit(texId, 0, 0, vw, vh, u0, v0, vw, vh, size, size);
+            g.pose().popPose();
+        }
     }
 
     // ---------- rendu ----------
@@ -136,19 +156,13 @@ public class GpsApp extends App {
             viewX = mc.player.getX();
             viewZ = mc.player.getZ();
         }
-        updateMap((int) Math.floor(viewX), (int) Math.floor(viewZ));
+        APP.update((int) Math.floor(viewX), (int) Math.floor(viewZ));
         int top = y + TOP, mh = h - TOP;
         // Carte : nord en haut, centrée sur le joueur (ou sur l'endroit choisi en faisant glisser)
-        int ppb = zoom; // pixels écran par bloc
+        float ppb = zoom(); // pixels écran par bloc
         double px = viewX, pz = viewZ;
         os.pushClip(g, x, top, x + w, y + h);
-        float u0 = (float) (px - centerX + SIZE / 2.0 - (w / 2.0) / ppb), v0 = (float) (pz - centerZ + SIZE / 2.0 - (mh / 2.0) / ppb);
-        g.pose().pushPose();
-        g.pose().translate(x, top, 0);
-        g.pose().scale(ppb, ppb, 1);
-        int vw = (int) Math.ceil(w / (double) ppb) + 1, vh = (int) Math.ceil(mh / (double) ppb) + 1;
-        g.blit(texId, 0, 0, vw, vh, u0, v0, vw, vh, SIZE, SIZE);
-        g.pose().popPose();
+        APP.blit(g, x, top, w, mh, ppb, px, pz);
         // Rues tracées (outil Voirie) et leurs noms
         int cxs = x + w / 2, cys = top + mh / 2;
         drawRoads(g, x, top, w, mh, cxs, cys, px, pz, ppb);
@@ -158,7 +172,7 @@ public class GpsApp extends App {
                 int[] p = Gps.ROUTE.get(i);
                 int sx = cxs + (int) ((p[0] + 0.5 - px) * ppb), sy = cys + (int) ((p[1] + 0.5 - pz) * ppb);
                 if (sx < x - 4 || sx > x + w + 4 || sy < top - 4 || sy > y + h + 4) continue;
-                int r = Math.max(2, ppb + 1);
+                int r = Math.max(2, (int) ppb + 1);
                 g.fill(sx - r, sy - r, sx + r, sy + r, 0xFF1A73E8);
             }
             int dx = cxs + (int) ((Gps.destX - px) * ppb), dz = cys + (int) ((Gps.destZ - pz) * ppb);
@@ -189,8 +203,8 @@ public class GpsApp extends App {
         Ui.centered(g, "+", bxc + 9, byc + 23, ink);
         g.fill(bxc + 3, byc + 36, bxc + 15, byc + 37, sepc);
         Ui.centered(g, "−", bxc + 9, byc + 41, ink);
-        os.hit(bxc, byc + 18, 18, 18, () -> zoom = Math.min(3, zoom + 1));
-        os.hit(bxc, byc + 36, 18, 18, () -> zoom = Math.max(1, zoom - 1));
+        os.hit(bxc, byc + 18, 18, 18, () -> zi = Math.min(ZOOMS.length - 1, zi + 1));
+        os.hit(bxc, byc + 36, 18, 18, () -> zi = Math.max(0, zi - 1));
         // Recentrer sur ma position
         Ui.roundRect(g, bxc, byc + 58, 18, 18, 6, ctl);
         Ui.centered(g, "⌖", bxc + 9, byc + 63, follow ? 0xFF007AFF : ink);
@@ -209,8 +223,8 @@ public class GpsApp extends App {
     public boolean drag(double mx, double my, double dx, double dy) {
         if (my < y + TOP || my > sheetTop - 2) return false;
         follow = false;
-        viewX -= dx / zoom;
-        viewZ -= dy / zoom;
+        viewX -= dx / zoom();
+        viewZ -= dy / zoom();
         return true;
     }
 
@@ -427,20 +441,15 @@ public class GpsApp extends App {
      * le centre de la zone correspond au point (cx, cz) du monde.
      */
     public static void drawMap(GuiGraphics g, int x, int y, int w, int h, int ppb, double cx, double cz) {
-        updateMap();
-        if (texId == null) return;
-        float u0 = (float) (cx - centerX + SIZE / 2.0 - (w / 2.0) / ppb), v0 = (float) (cz - centerZ + SIZE / 2.0 - (h / 2.0) / ppb);
+        MINI.update((int) Math.floor(cx), (int) Math.floor(cz));
+        if (MINI.texId == null) return;
         g.fill(x, y, x + w, y + h, 0xFF2A2420);
-        g.pose().pushPose();
-        g.pose().translate(x, y, 0);
-        g.pose().scale(ppb, ppb, 1);
-        int vw = (int) Math.ceil(w / (double) ppb) + 1, vh = (int) Math.ceil(h / (double) ppb) + 1;
-        g.blit(texId, 0, 0, vw, vh, u0, v0, vw, vh, SIZE, SIZE);
-        g.pose().popPose();
+        MINI.blit(g, x, y, w, h, ppb, cx, cz);
     }
 
-    /** Zoom de la mini-carte : 1 éloigné, 2 moyen (défaut), 3 rapproché (touche N). */
-    public static int miniZoom = 2;
+    /** Zoom de la mini-carte : 1 très éloigné, 2 éloigné, 3 moyen (défaut), 4 rapproché (touche N). */
+    public static int miniZoom = 3;
+    public static final float[] MINI_ZOOMS = {0.5f, 1f, 1.5f, 2.5f};
     private static double spdX, spdZ, speedKmh;
     private static long spdT;
 
@@ -469,27 +478,21 @@ public class GpsApp extends App {
     public static void renderMini(GuiGraphics g, int x, int y, int s) {
         var mc = Minecraft.getInstance();
         if (mc.player == null) return;
-        updateMap();
-        if (texId == null) return;
-        int z = miniZoom;
+        MINI.update(mc.player.getBlockX(), mc.player.getBlockZ());
+        if (MINI.texId == null) return;
+        float z = MINI_ZOOMS[Math.max(1, Math.min(4, miniZoom)) - 1];
         Ui.roundRect(g, x - 3, y - 3, s + 6, s + 6, 8, 0xE0101012);
         g.enableScissor(x, y, x + s, y + s);
         double px = mc.player.getX(), pz = mc.player.getZ();
-        float vw = s / (float) z;
-        float u0 = (float) (px - centerX + SIZE / 2.0 - vw / 2.0), v0 = (float) (pz - centerZ + SIZE / 2.0 - vw / 2.0);
-        g.pose().pushPose();
-        g.pose().translate(x, y, 0);
-        g.pose().scale(z, z, 1);
-        int iv = (int) Math.ceil(vw) + 1;
-        g.blit(texId, 0, 0, iv, iv, u0, v0, iv, iv, SIZE, SIZE);
-        g.pose().popPose();
+        MINI.blit(g, x, y, s, s, z, px, pz);
         int cx = x + s / 2, cy = y + s / 2;
-        drawRoads(g, x, y, s, s, cx, cy, px, pz, z, 0.5f);
+        // Seul l'itinéraire est tracé (pas les autres rues ni leurs noms : la rue actuelle est écrite au-dessus)
+        int rr = Math.max(1, Math.round(z));
         for (int i = Math.max(0, Gps.nearest); i < Gps.ROUTE.size(); i++) {
             int[] p = Gps.ROUTE.get(i);
             int sx = cx + (int) ((p[0] + 0.5 - px) * z), sy = cy + (int) ((p[1] + 0.5 - pz) * z);
             if (sx < x - 2 || sx > x + s + 2 || sy < y - 2 || sy > y + s + 2) continue;
-            g.fill(sx - z, sy - z, sx + z + 1, sy + z + 1, 0xFF007AFF);
+            g.fill(sx - rr, sy - rr, sx + rr + 1, sy + rr + 1, 0xFF007AFF);
         }
         int dx = Math.max(x + 4, Math.min(x + s - 4, cx + (int) ((Gps.destX - px) * z))), dz = Math.max(y + 4, Math.min(y + s - 4, cy + (int) ((Gps.destZ - pz) * z)));
         Ui.circle(g, dx, dz, 3, 0xFFEA4335);
@@ -530,11 +533,11 @@ public class GpsApp extends App {
     }
 
     /** Voies du réseau dessinées sur la carte, avec le nom des rues (sans chevauchement). */
-    private static void drawRoads(GuiGraphics g, int x, int top, int w, int mh, int cxs, int cys, double px, double pz, int ppb) {
+    private static void drawRoads(GuiGraphics g, int x, int top, int w, int mh, int cxs, int cys, double px, double pz, float ppb) {
         drawRoads(g, x, top, w, mh, cxs, cys, px, pz, ppb, 0.55f);
     }
 
-    private static void drawRoads(GuiGraphics g, int x, int top, int w, int mh, int cxs, int cys, double px, double pz, int ppb, float sc) {
+    private static void drawRoads(GuiGraphics g, int x, int top, int w, int mh, int cxs, int cys, double px, double pz, float ppb, float sc) {
         var mc = Minecraft.getInstance();
         var font = mc.font;
         if (mc.level == null || com.minephone.client.Roads.WAYS.isEmpty()) return;
