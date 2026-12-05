@@ -622,7 +622,7 @@ public class PhoneScreen extends Screen {
         for (var en : com.minephone.client.BackgroundMedia.all().entrySet()) {
             var e = en.getValue();
             String key = en.getKey();
-            int mx0 = sx + 8, mw = sw - 16, my0 = sy + 66, mh = 46;
+            int mx0 = sx + 8, mw = sw - 16, my0 = sy + 48 + (int) (9 * Math.max(2.5f, sw / 45f)) + 8, mh = 46; // sous la grande heure
             Ui.roundRect(g, mx0, my0, mw, mh, 10, 0xD0303035);
             Apps.drawIcon(g, e.app, mx0 + 6, my0 + 6, 16);
             String t = e.title.isEmpty() ? "Lecture en cours" : e.title;

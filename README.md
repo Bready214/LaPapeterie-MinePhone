@@ -107,6 +107,10 @@
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
 
+### Nouveautés 2.24.2
+- Lumi agit dès la fin de ta phrase, sans attendre un nouveau bruit.
+- Écran verrouillé : le lecteur est placé sous l'heure, et les boutons précédent et suivant fonctionnent.
+
 ### Nouveautés 2.24.1
 - YouTube Music : après une musique lancée par Lumi, tu peux changer de morceau à la main sans que l'appli relance la recherche.
 

@@ -1,3 +1,6 @@
+# 2.24.2
+- Lumi agit dès la fin de ta phrase, sans attendre un nouveau bruit.
+- Écran verrouillé : le lecteur est placé sous l'heure, et les boutons précédent et suivant fonctionnent.
 # 2.24.1
 - YouTube Music ne se recharge plus en boucle quand tu reviens dans l'appli après une musique lancée par Lumi.
 - Lumi ne reclique plus sur les résultats une fois le morceau lancé : tu peux changer de musique à la main.

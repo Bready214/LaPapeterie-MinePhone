@@ -215,7 +215,7 @@ public final class Lumi {
                         quiet = 0;
                         buf = b;
                         n = b.length;
-                    } else if (quiet++ < 6) { // Voice Chat n'envoie rien dans les silences : on en ajoute pour finir la phrase
+                    } else if (quiet++ < 6 || pendAt > 0 || wakeAt > 0) { // et tant qu'une demande attend sa fin de phrase // Voice Chat n'envoie rien dans les silences : on en ajoute pour finir la phrase
                         buf = new byte[3200];
                         n = buf.length;
                     } else {
