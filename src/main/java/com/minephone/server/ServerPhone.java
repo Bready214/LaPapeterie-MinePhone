@@ -535,6 +535,21 @@ public final class ServerPhone {
                 String name = t.getString("name").trim();
                 if (num.length() != 10 || name.isEmpty()) return;
                 data.contactsOf(me).putString(num, name.length() > 32 ? name.substring(0, 32) : name);
+                // Adresse du contact (facultative) : libellé + coordonnées
+                CompoundTag all = data.gram.getCompound("caddr");
+                CompoundTag mine = all.getCompound(me);
+                if (t.contains("addr")) {
+                    CompoundTag ad = t.getCompound("addr");
+                    String lab = ad.getString("label").trim();
+                    CompoundTag v = new CompoundTag();
+                    v.putString("label", lab.length() > 48 ? lab.substring(0, 48) : lab);
+                    v.putInt("x", ad.getInt("x"));
+                    v.putInt("y", ad.getInt("y"));
+                    v.putInt("z", ad.getInt("z"));
+                    mine.put(num, v);
+                } else mine.remove(num);
+                all.put(me, mine);
+                data.gram.put("caddr", all);
                 data.setDirty();
                 sync(p, me);
             }
@@ -771,6 +786,7 @@ public final class ServerPhone {
         r.putString("num", me);
         r.put("contacts", data.contactsOf(me).copy());
         r.put("cpics", data.gram.getCompound("cpics").getCompound(me).copy());
+        r.put("caddr", data.gram.getCompound("caddr").getCompound(me).copy());
         CompoundTag cards = new CompoundTag();
         for (String cn : data.contactsOf(me).getAllKeys()) {
             CompoundTag sim = data.sim(cn);

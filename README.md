@@ -107,6 +107,12 @@
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
 
+### Nouveautés 2.20.0
+- GPS : plus de tracé bleu des rues (noms seulement) ; **boussole** — toucher le N = mode boussole (la carte suit ton regard) / retour au nord, Maj + molette = rotation libre.
+- GPS : toucher un lieu de la liste l'affiche sur la carte (S'y rendre, ☆ favori, ⇪ partager) ; onglet **Favoris** (trajet + mode voiture/à pied) ; ☆ aussi pendant le guidage.
+- Partage d'un lieu, d'un point ou d'une destination dans Messages (iMessage), MineChats, MineGram.
+- Contacts : **adresse** (recherche dans les lieux du GPS ou position actuelle) ; la toucher sur la fiche lance le GPS.
+
 ### Nouveautés 2.19.6
 - Carte GPS rendue avec le shader de carte de Xaero (le même que sa minimap) : terrain identique à la World Map.
 - Outil Adresses : clic droit sur un numéro déjà posé → il s'ouvre en modification (numéro, complément, nom, suppression).

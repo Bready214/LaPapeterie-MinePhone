@@ -22,6 +22,16 @@ public class PhoneApp extends App {
     private int scroll;
     private final TextField name = new TextField("Nom");
     private final TextField num = new TextField("Numéro (10 chiffres)").digits(10);
+    private final TextField addr = new TextField("Adresse (rechercher dans le GPS)");
+    /** Adresse choisie pour le contact en cours d'édition (null = aucune). */
+    private CompoundTag addrSel;
+
+    /** Prépare le formulaire pour un contact (adresse existante comprise). */
+    private void loadAddr(String n) {
+        CompoundTag a = ClientPhone.contactAddr.getCompound(n);
+        addrSel = a.contains("label") ? a.copy() : null;
+        addr.value = addrSel == null ? "" : addrSel.getString("label");
+    }
 
     public static void call(String n) {
         if (!ClientPhone.online()) {
@@ -49,6 +59,7 @@ public class PhoneApp extends App {
             else {
                 num.value = cd[0];
                 name.value = cd.length > 1 ? cd[1] : "";
+                loadAddr("");
                 page = "add";
             }
         }
@@ -146,7 +157,7 @@ public class PhoneApp extends App {
             os.hit(x + w / 4, y + TOP + 40, w / 2, 12, () -> {
                 num.value = dial;
                 name.value = "";
-                page = "add";
+                loadAddr(""); page = "add";
                 os.focused = name;
             });
         }
@@ -213,7 +224,7 @@ public class PhoneApp extends App {
         os.hit(x + w - 24, y + TOP, 22, 18, () -> {
             num.value = "";
             name.value = "";
-            page = "add";
+            loadAddr(""); page = "add";
             os.focused = name;
         });
         int top = y + TOP + 26;
@@ -254,8 +265,59 @@ public class PhoneApp extends App {
         name.render(os, g, x + 8, fy, w - 16, 18, Ui.card());
         num.render(os, g, x + 8, fy + 24, w - 16, 18, Ui.card());
         name.onEnter = v -> os.focused = num;
-        num.onEnter = v -> saveContact();
-        if (!ClientPhone.online()) Ui.centered(g, "Nécessite une SIM active", x + w / 2, fy + 52, Ui.RED);
+        num.onEnter = v -> os.focused = addr;
+        addr.maxLen = 48;
+        addr.onEnter = v -> saveContact();
+        // Adresse : recherche parmi les lieux et adresses du GPS, ou position actuelle
+        int ay = fy + 48;
+        addr.render(os, g, x + 8, ay, w - 16, 18, Ui.card());
+        if (addrSel != null && !addr.value.equals(addrSel.getString("label"))) addrSel = null;
+        int sy = ay + 22;
+        if (addrSel != null) {
+            Ui.scaled(g, "✓ " + addrSel.getInt("x") + ", " + addrSel.getInt("y") + ", " + addrSel.getInt("z"), x + 10, sy, 0.7f, Ui.GREEN, false);
+            Ui.scaled(g, "✕ retirer", x + w - 10, sy, 0.7f, Ui.RED, true);
+            os.hit(x + w - 50, sy - 2, 42, 10, () -> {
+                addrSel = null;
+                addr.value = "";
+            });
+            sy += 12;
+        } else {
+            String q = addr.value.trim().toLowerCase();
+            int shown = 0;
+            if (!q.isEmpty()) for (CompoundTag pl : com.minephone.client.Gps.PLACES) {
+                if (shown >= 4) break;
+                String lab = pl.getString("name");
+                if (!(lab + " " + pl.getString("cat")).toLowerCase().contains(q)) continue;
+                int ry = sy + shown * 14;
+                Ui.roundRect(g, x + 8, ry, w - 16, 12, 4, Ui.card());
+                Ui.scaled(g, Ui.clip(font, lab, (int) ((w - 24) / 0.75f)), x + 12, ry + 2, 0.75f, Ui.fg(), false);
+                CompoundTag p = pl;
+                os.hit(x + 8, ry, w - 16, 12, () -> {
+                    addrSel = new CompoundTag();
+                    addrSel.putString("label", p.getString("name"));
+                    addrSel.putInt("x", p.getInt("x"));
+                    addrSel.putInt("y", p.getInt("y"));
+                    addrSel.putInt("z", p.getInt("z"));
+                    addr.value = p.getString("name");
+                    os.focused = null;
+                });
+                shown++;
+            }
+            sy += shown * 14;
+            button(g, "⌖ Ma position actuelle", x + 8, sy, w - 16, 14, Ui.GRAY, () -> {
+                var pl = net.minecraft.client.Minecraft.getInstance().player;
+                if (pl == null) return;
+                addrSel = new CompoundTag();
+                String lab = addr.value.isBlank() ? "Domicile" : addr.value.trim();
+                addrSel.putString("label", lab);
+                addrSel.putInt("x", pl.getBlockX());
+                addrSel.putInt("y", pl.getBlockY());
+                addrSel.putInt("z", pl.getBlockZ());
+                addr.value = lab;
+            });
+            sy += 18;
+        }
+        if (!ClientPhone.online()) Ui.centered(g, "Nécessite une SIM active", x + w / 2, sy + 4, Ui.RED);
     }
 
     private void saveContact() {
@@ -266,6 +328,7 @@ public class PhoneApp extends App {
         CompoundTag t = ClientPhone.action("contact_set");
         t.putString("num", num.value);
         t.putString("name", name.value.trim());
+        if (addrSel != null) t.put("addr", addrSel.copy());
         Net.toServer(t);
         page = "";
         tab = "contacts";
@@ -296,6 +359,7 @@ public class PhoneApp extends App {
         navBar(g, "", fromRecents ? "Récents" : "Contacts", () -> page = "", known ? "Modifier" : null, () -> {
             num.value = detail;
             name.value = ClientPhone.name(detail);
+            loadAddr(detail);
             page = "add";
             os.focused = name;
         });
@@ -320,6 +384,21 @@ public class PhoneApp extends App {
             button(g, "Message", x + 12 + bw, by, bw, 26, Ui.BLUE, () -> os.launch("messages", "conv:" + detail));
             String shareName = ClientPhone.name(detail);
             button(g, "Partager la fiche", x + 6, by + 32, w - 12, 18, Ui.BLUE, () -> os.launch("messages", "card:" + detail + "|" + shareName));
+            // Adresse : la toucher lance le GPS vers elle
+            CompoundTag ad = ClientPhone.contactAddr.getCompound(detail);
+            if (ad.contains("label")) {
+                int ay = by + 54;
+                Ui.roundRect(g, x + 6, ay, w - 12, 24, 6, Ui.card());
+                Ui.scaled(g, "adresse", x + 12, ay + 3, 0.65f, Ui.sub(), false);
+                Ui.scaled(g, Ui.clip(font, ad.getString("label"), (int) ((w - 50) / 0.8f)), x + 12, ay + 12, 0.8f, Ui.BLUE, false);
+                Ui.circle(g, x + w - 18, ay + 12, 8, Ui.BLUE);
+                Ui.centered(g, "➤", x + w - 18, ay + 8, 0xFFFFFFFF);
+                os.hit(x + 6, ay, w - 12, 24, () -> {
+                    com.minephone.client.Gps.start(ad.getInt("x"), ad.getInt("y"), ad.getInt("z"), ClientPhone.name(detail) + " — " + ad.getString("label"));
+                    os.launch("gps", "");
+                });
+                by += 28;
+            }
             button(g, "Supprimer le contact", x + 6, by + 54, w - 12, 18, Ui.RED, () -> {
                 CompoundTag t = ClientPhone.action("contact_del");
                 t.putString("num", detail);
@@ -332,7 +411,7 @@ public class PhoneApp extends App {
             button(g, "Ajouter aux contacts", x + 6, by + 44, w - 12, 18, Ui.GRAY, () -> {
                 num.value = detail;
                 name.value = "";
-                page = "add";
+                loadAddr(""); page = "add";
                 os.focused = name;
             });
             by += 4;
