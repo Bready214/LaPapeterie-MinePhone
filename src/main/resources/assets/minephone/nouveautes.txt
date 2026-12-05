@@ -1,5 +1,2 @@
-- Lumi comprend bien mieux : une phrase à peu près reconnue (mot mal entendu, article en trop) déclenche quand même la bonne commande de Lumi Studio.
-- Nouvelle commande : « ouvre / lance » suivi du nom de n'importe quelle appli (appareil photo, YouTube, réglages…).
-- Police lisse haute définition sur le téléphone et l'ordinateur.
-- Fonds d'écran HD, fenêtres avec ombres douces, barre des tâches translucide, menu Démarrer et navigateur restylés.
-- Les nouveautés défilent à la molette, avec une barre de défilement.
+- Texte HD plus net : lissage des lettres quand le texte est réduit (plus de traits manquants).
+- Plus d'ombre portée sous la police HD : le texte ne paraît plus dédoublé.

@@ -20,7 +20,11 @@ public final class Hd {
     @SuppressWarnings("unchecked")
     public static Font font() {
         Minecraft mc = Minecraft.getInstance();
-        if (font != null || failed) return font != null ? font : mc.font;
+        if (font != null) {
+            if (++calls % 300 == 0) smoothGlyphs();
+            return font;
+        }
+        if (failed) return mc.font;
         try {
             FontManager fm = null;
             for (Field f : Minecraft.class.getDeclaredFields())
@@ -40,12 +44,52 @@ public final class Hd {
                 return mc.font;
             }
             final Map<ResourceLocation, FontSet> s = sets;
-            font = new Font(id -> s.get(ID), false);
+            setMap = s;
+            font = new Font(id -> s.get(ID), false) {
+                // police fine : l'ombre portée décalée d'un pixel la faisait paraître dédoublée
+                @Override
+                public int drawInBatch(String t, float x, float y, int c, boolean sh, org.joml.Matrix4f m, net.minecraft.client.renderer.MultiBufferSource b, Font.DisplayMode d, int bg, int l) {
+                    return super.drawInBatch(t, x, y, c, false, m, b, d, bg, l);
+                }
+
+                @Override
+                public int drawInBatch(String t, float x, float y, int c, boolean sh, org.joml.Matrix4f m, net.minecraft.client.renderer.MultiBufferSource b, Font.DisplayMode d, int bg, int l, boolean bidi) {
+                    return super.drawInBatch(t, x, y, c, false, m, b, d, bg, l, bidi);
+                }
+
+                @Override
+                public int drawInBatch(net.minecraft.network.chat.Component t, float x, float y, int c, boolean sh, org.joml.Matrix4f m, net.minecraft.client.renderer.MultiBufferSource b, Font.DisplayMode d, int bg, int l) {
+                    return super.drawInBatch(t, x, y, c, false, m, b, d, bg, l);
+                }
+
+                @Override
+                public int drawInBatch(net.minecraft.util.FormattedCharSequence t, float x, float y, int c, boolean sh, org.joml.Matrix4f m, net.minecraft.client.renderer.MultiBufferSource b, Font.DisplayMode d, int bg, int l) {
+                    return super.drawInBatch(t, x, y, c, false, m, b, d, bg, l);
+                }
+            };
         } catch (Throwable t) {
             failed = true;
             return mc.font;
         }
         return font;
+    }
+
+    private static int calls;
+    private static Map<ResourceLocation, FontSet> setMap;
+    private static final java.util.Set<Object> smoothed = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+
+    /** Les planches de glyphes de la police HD en filtrage lisse : réduite, elle ne perd plus de traits. */
+    private static void smoothGlyphs() {
+        try {
+            FontSet fs = setMap.get(ID);
+            if (fs == null) return;
+            for (Field f : FontSet.class.getDeclaredFields()) {
+                if (!java.util.List.class.isAssignableFrom(f.getType())) continue;
+                f.setAccessible(true);
+                for (Object o : (java.util.List<?>) f.get(fs))
+                    if (o instanceof net.minecraft.client.renderer.texture.AbstractTexture t && smoothed.add(t)) t.setFilter(true, false);
+            }
+        } catch (Throwable ignored) {}
     }
 
     /** Après un rechargement des ressources (F3+T) : le FontSet est recréé. */

@@ -107,6 +107,10 @@
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
 
+### Nouveautés 2.26.1
+- Texte HD plus net : lissage des lettres quand le texte est réduit (plus de traits manquants).
+- Plus d'ombre portée sous la police HD : le texte ne paraît plus dédoublé.
+
 ### Nouveautés 2.26.0
 - Lumi comprend bien mieux : une phrase à peu près reconnue (mot mal entendu, article en trop) déclenche quand même la bonne commande de Lumi Studio.
 - Nouvelle commande : « ouvre / lance » suivi du nom de n'importe quelle appli (appareil photo, YouTube, réglages…).
