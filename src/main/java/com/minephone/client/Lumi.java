@@ -573,6 +573,10 @@ public final class Lumi {
                 add.accept(v.replace("{x}", " ")); // la phrase entière : bien mieux reconnue qu'en morceaux
                 for (String part : v.split("[{]x[}]")) add.accept(part);
             }
+        for (String[] v : vocab()) {
+            add.accept(v[0]);
+            if (!v[1].isEmpty()) add.accept(v[1]);
+        }
         for (var a : com.minephone.client.gui.Apps.ALL.values()) {
             add.accept(a.name());
             add.accept("ouvre " + a.name());
@@ -624,6 +628,8 @@ public final class Lumi {
         }
         c = c.replaceFirst("^(oui|non|ben|bah|euh) ", "");
         cmd = cmd.replaceFirst("(?i)^(oui|non|ben|bah|euh) ", "");
+        c = fixVocab(c);
+        if (freeText != null) freeText = fixVocab(plain(freeText));
         if (custom(cmd, c)) return;
         if (freeText != null && custom(freeText, plain(freeText))) return;
         // « mets ciel de Gims » : la grammaire fermée entend « météo » ; la transcription libre a le vrai titre
@@ -1267,6 +1273,91 @@ public final class Lumi {
         return sc;
     }
 
+    /** Squelette sonore d'un texte (français approximatif) : « magne grammes » et « minegram » → « mnkrm ». */
+    static String phon(String s) {
+        String t = plain(s).replace(" ", "");
+        t = t.replace("eau", "o").replace("ph", "f").replace("qu", "k").replace("gn", "n").replace("ch", "x").replace("sh", "x")
+                .replace("ck", "k").replace("w", "v").replace("y", "i").replace("z", "s").replace("h", "");
+        t = t.replaceAll("c(?=[eiy])", "s").replace("c", "k").replaceAll("g(?=[ei])", "j").replace("g", "k");
+        t = t.replaceAll("(es|ent|e|s|x|t|d)$", "");
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < t.length(); i++) {
+            char ch = t.charAt(i);
+            boolean vowel = "aeiou".indexOf(ch) >= 0;
+            if (vowel && i > 0) continue;
+            if (b.length() > 0 && b.charAt(b.length() - 1) == ch) continue;
+            b.append(ch);
+        }
+        return b.toString();
+    }
+
+    /** Vocabulaire personnel (Lumi Studio › Vocabulaire) : mot écrit + façon de le prononcer. */
+    private static List<String[]> vocab;
+
+    private static java.nio.file.Path vocabFile() {
+        return Minecraft.getInstance().gameDirectory.toPath().resolve("minephone").resolve("lumi_vocab.txt");
+    }
+
+    public static List<String[]> vocab() {
+        if (vocab != null) return vocab;
+        vocab = new ArrayList<>();
+        try {
+            if (Files.exists(vocabFile()))
+                for (String l : Files.readAllLines(vocabFile(), StandardCharsets.UTF_8)) {
+                    String[] p = l.split("=", 2);
+                    if (!p[0].isBlank()) vocab.add(new String[]{p[0].trim(), p.length > 1 ? p[1].trim() : ""});
+                }
+        } catch (Exception ignored) {}
+        return vocab;
+    }
+
+    public static void saveVocab() {
+        try {
+            Files.createDirectories(vocabFile().getParent());
+            List<String> l = new ArrayList<>();
+            for (String[] v : vocab()) l.add(v[0] + "=" + v[1]);
+            Files.write(vocabFile(), l, StandardCharsets.UTF_8);
+        } catch (Exception ignored) {}
+        gramTick = 0; // vocabulaire de l'écoute mis à jour tout de suite
+    }
+
+    /** Mots du vocabulaire (et des commandes de Lumi Studio) reconnus à l'oreille, remis dans leur orthographe. */
+    static String fixVocab(String c) {
+        if (c == null || c.isBlank()) return c;
+        List<String[]> all = new ArrayList<>(vocab());
+        for (CompoundTag cmd : CUSTOM)
+            for (String v : variants(cmd))
+                for (String w : plain(v.replace("{x}", " ")).split(" "))
+                    if (w.length() >= 5) all.add(new String[]{w, ""}); // noms propres des commandes (« minegram »)
+        String[] hw = c.split(" ");
+        for (String[] v : all) {
+            String target = plain(v[0]);
+            if (target.isEmpty() || (" " + String.join(" ", hw) + " ").contains(" " + target + " ")) continue;
+            String key = phon(v[1].isEmpty() ? v[0] : v[1]), key2 = phon(v[0]);
+            if (key.length() < 3) continue;
+            boolean mine = !v[1].isEmpty() || vocab().contains(v);
+            for (int n = Math.min(4, hw.length); n >= 1; n--) {
+                for (int i = 0; i + n <= hw.length; i++) {
+                    String win = String.join(" ", java.util.Arrays.copyOfRange(hw, i, i + n));
+                    if (win.length() < 3 || STOP.contains(win)) continue;
+                    String kw = phon(win);
+                    double sc = Math.max(wsim(kw, key), wsim(kw, key2));
+                    if (sc >= (mine ? 0.8 : 0.86) && Math.abs(kw.length() - key.length()) <= 2) {
+                        String[] nw = new String[hw.length - n + 1];
+                        System.arraycopy(hw, 0, nw, 0, i);
+                        nw[i] = target;
+                        System.arraycopy(hw, i + n, nw, i + 1, hw.length - i - n);
+                        MinePhone.LOGGER.info("Lumi vocabulaire : « {} » → « {} »", win, target);
+                        hw = nw;
+                        n = 0;
+                        break;
+                    }
+                }
+            }
+        }
+        return String.join(" ", hw);
+    }
+
     private static boolean fuzzyCustom(String c) {
         // une demande de musique contient un titre libre : pas de rapprochement approximatif
         if (c.matches("^(mets|met|mais|mes|joue|ecoute|mettre|jouer)\\b.*")) return false;
@@ -1278,6 +1369,9 @@ public final class Lumi {
             for (String v : variants(cmd)) {
                 if (v.contains("{x}") || v.isBlank()) continue;
                 double sc = phraseScore(words(plain(v)), heard);
+                // « ouvre magne grammes » ≈ « ouvre MineGram » : même squelette de sons
+                String kv = phon(String.join(" ", words(plain(v)))), kh = phon(String.join(" ", heard));
+                if (kv.length() >= 3) sc = Math.max(sc, wsim(kv, kh) - 0.05);
                 if (sc > bs) {
                     bs = sc;
                     best = cmd;

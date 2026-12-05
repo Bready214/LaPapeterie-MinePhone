@@ -1,1 +1,2 @@
-- Lumi comprend les titres anglais : une écoute anglaise tourne en parallèle, et pour un titre de musique (« mets Believer », « mets Blinding Lights sur la télé ») elle garde la version la mieux entendue. Elle répond toujours en français.
+- Lumi Studio › Vocabulaire : ajoute des mots que Lumi doit reconnaître (noms d'applis, de joueurs, de lieux…), avec leur prononciation s'ils ne s'écrivent pas comme ils se disent (« MineGram » se dit « mine gramme »).
+- Les mots de tes commandes Lumi Studio sont appris automatiquement, et Lumi compare maintenant les sons : « ouvre magne grammes » est reconnu comme « Ouvre MineGram ».

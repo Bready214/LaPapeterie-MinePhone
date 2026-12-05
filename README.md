@@ -107,6 +107,10 @@
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
 
+### Nouveautés 2.34.0
+- Lumi Studio › Vocabulaire : ajoute des mots que Lumi doit reconnaître (noms d'applis, de joueurs, de lieux…), avec leur prononciation s'ils ne s'écrivent pas comme ils se disent (« MineGram » se dit « mine gramme »).
+- Les mots de tes commandes Lumi Studio sont appris automatiquement, et Lumi compare maintenant les sons : « ouvre magne grammes » est reconnu comme « Ouvre MineGram ».
+
 ### Nouveautés 2.33.0
 - Lumi comprend les titres anglais : une écoute anglaise tourne en parallèle, et pour un titre de musique (« mets Believer », « mets Blinding Lights sur la télé ») elle garde la version la mieux entendue. Elle répond toujours en français.
 

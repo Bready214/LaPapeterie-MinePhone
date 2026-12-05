@@ -20,6 +20,7 @@ public class LumiStudioWin extends Win {
             phraseIn = new PcField("Ajouter une phrase… (ex. mets {x} en boucle)").max(120),
             replyIn = new PcField("Ajouter une réponse… (ex. C'est parti, {joueur} !)").max(160),
             search = new PcField("Rechercher").max(40),
+            vocWord = new PcField("Mot (ex. MineGram)").max(40), vocSay = new PcField("Se prononce (ex. mine gramme)").max(60),
             value = new PcField("").max(200), pickSearch = new PcField("Rechercher").max(40);
     private final List<String> phrases = new ArrayList<>(), replies = new ArrayList<>();
     private final List<String[]> actions = new ArrayList<>(); // {type, valeur}
@@ -294,8 +295,64 @@ public class LumiStudioWin extends Win {
         return l.isEmpty() ? y : y + 16;
     }
 
+    private boolean vocabView;
+
+    /** Vocabulaire de Lumi : mots qu'elle doit reconnaître (noms d'applis, de joueurs, de lieux…). */
+    private void renderVocab(GuiGraphics g, int lx, int y, int lww, int h) {
+        var voc = Lumi.vocab();
+        Pc.text(g, "§lVocabulaire de Lumi", lx, y + 6, os.fg());
+        Pc.text(g, "§n‹ Commandes", lx + lww - 64, y + 6, Pc.accent());
+        os.hit(lx + lww - 66, y + 4, 66, 12, () -> vocabView = false);
+        int ty = y + 18;
+        for (String l : Pc.wrap("Ajoute les mots qu'elle comprend mal. Indique comment tu les dis s'ils ne s'écrivent pas comme ils se prononcent : elle les reconnaîtra à l'oreille. Les noms de tes commandes sont aussi appris automatiquement.", (int) (lww / 0.65f))) {
+            Pc.scaled(g, l, lx, ty, 0.65f, os.sub());
+            ty += 7;
+        }
+        ty += 3;
+        int fw = (lww - 52) / 2;
+        vocWord.render(os, g, lx, ty, fw, 14);
+        vocSay.render(os, g, lx + fw + 4, ty, fw, 14);
+        os.button(g, "Ajouter", lx + lww - 44, ty, 44, 14, true, () -> {
+            String wd = vocWord.value.trim();
+            if (wd.isEmpty()) return;
+            voc.removeIf(v -> v[0].equalsIgnoreCase(wd));
+            voc.add(new String[]{wd, vocSay.value.trim()});
+            Lumi.saveVocab();
+            vocWord.value = "";
+            vocSay.value = "";
+        });
+        int top = ty + 20;
+        os.pushClip(g, lx, top, lx + lww + 6, y + h);
+        int ry = top - scroll;
+        for (int i = 0; i < voc.size(); i++) {
+            String[] v = voc.get(i);
+            Pc.round(g, lx, ry, lww, 18, 5, os.dark() ? 0xFF26262C : 0xFFFFFFFF);
+            Pc.text(g, Pc.clip("§l" + v[0], lww / 2), lx + 6, ry + 5, os.fg());
+            if (!v[1].isEmpty()) Pc.scaled(g, Pc.clip("se dit « " + v[1] + " »", (int) ((lww / 2 - 20) / 0.7f)), lx + lww / 2, ry + 6, 0.7f, os.sub());
+            Pc.text(g, "✕", lx + lww - 12, ry + 5, 0xFFC42B1C);
+            int k = i;
+            os.hit(lx + lww - 16, ry, 16, 18, () -> {
+                voc.remove(k);
+                Lumi.saveVocab();
+            });
+            ry += 21;
+        }
+        if (voc.isEmpty()) Pc.scaled(g, "Aucun mot ajouté.", lx, ry + 4, 0.75f, os.sub());
+        os.popClip(g);
+        int content = ry + scroll - top;
+        scroll = Math.max(0, Math.min(scroll, content - (y + h - top)));
+    }
+
     private void renderList(GuiGraphics g, int lx, int y, int lww, int h) {
-        search.render(os, g, lx, y + 6, lww, 14);
+        if (vocabView) {
+            renderVocab(g, lx, y, lww, h);
+            return;
+        }
+        search.render(os, g, lx, y + 6, lww - 74, 14);
+        os.button(g, "Vocabulaire (" + Lumi.vocab().size() + ")", lx + lww - 70, y + 6, 70, 14, false, () -> {
+            vocabView = true;
+            scroll = 0;
+        });
         Pc.scaled(g, Lumi.CUSTOM.size() + " commande(s) apprise(s) à Lumi", lx, y + 23, 0.7f, os.sub());
         int top = y + 32;
         os.pushClip(g, lx, top, lx + lww + 6, y + h);
