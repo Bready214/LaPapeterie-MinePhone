@@ -1,2 +1,1 @@
-- Texte HD plus net : lissage des lettres quand le texte est réduit (plus de traits manquants).
-- Plus d'ombre portée sous la police HD : le texte ne paraît plus dédoublé.
+- Store : le bouton « Supprimer » ne chevauche plus « Ouvrir » avec la nouvelle police.

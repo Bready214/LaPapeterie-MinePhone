@@ -204,8 +204,11 @@ public class StoreApp extends App {
         getButton(g, i.id(), x + 66, dy + 32);
         boolean installed = ClientPhone.apps().contains(i.id());
         if (installed && !i.system()) {
-            Ui.text(g, "Supprimer", x + w - 60, dy + 35, Ui.RED);
-            os.hit(x + w - 62, dy + 32, 58, 14, () -> {
+            // juste après le bouton « Ouvrir », sans jamais le chevaucher
+            int sx = x + 66 + 54, sw = font.width("Supprimer");
+            float ss = Math.min(1f, (x + w - 6 - sx) / (float) sw);
+            Ui.scaled(g, "Supprimer", sx, dy + 35 + (1 - ss) * 4, ss, Ui.RED, false);
+            os.hit(sx - 2, dy + 32, (int) (sw * ss) + 4, 14, () -> {
                 List<String> l = new ArrayList<>(ClientPhone.apps());
                 l.remove(i.id());
                 ClientPhone.setApps(l);

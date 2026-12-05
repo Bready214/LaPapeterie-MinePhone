@@ -107,6 +107,9 @@
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
 
+### Nouveautés 2.26.2
+- Store : le bouton « Supprimer » ne chevauche plus « Ouvrir » avec la nouvelle police.
+
 ### Nouveautés 2.26.1
 - Texte HD plus net : lissage des lettres quand le texte est réduit (plus de traits manquants).
 - Plus d'ombre portée sous la police HD : le texte ne paraît plus dédoublé.
