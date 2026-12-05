@@ -67,22 +67,37 @@ public final class Cast {
     public static org.cef.browser.CefBrowser playingBrowser() {
         for (var e : BackgroundMedia.all().values())
             if (e.browser != null && videoId(e.browser.getURL()) != null) return e.browser;
+        // musique lancée par Lumi : elle joue depuis la page de recherche (pas d'identifiant dans l'adresse)
+        for (var e : BackgroundMedia.all().values())
+            if (e.browser != null && e.browser.getURL() != null && e.browser.getURL().contains("youtube.com")) return e.browser;
         return null;
     }
 
     /** Choix d'un écran : on demande d'abord à la page où en est la vidéo (réponse « MPCAST|secondes »). */
     public static void send(org.cef.browser.CefBrowser b, long pos) {
         String id = videoId(b.getURL());
-        if (id == null) return;
         pendingPos = pos;
-        pendingUrl = "https://www.youtube.com/watch?v=" + id;
-        b.executeJavaScript("(function(){var v=document.querySelector('video');var t=v?Math.floor(v.currentTime||0):0;"
-                + "if(v)v.pause();console.log('MPCAST|'+t);})();", b.getURL(), 0);
+        pendingUrl = id == null ? null : "https://www.youtube.com/watch?v=" + id;
+        pendingAsk = true;
+        // le lecteur donne lui-même le morceau en cours (YouTube Music : la page reste sur la recherche)
+        b.executeJavaScript("(function(){var v=document.querySelector('video');var t=v?Math.floor(v.currentTime||0):0;var id='';"
+                + "try{var p=document.getElementById('movie_player');if(p&&p.getVideoData)id=p.getVideoData().video_id||'';}catch(e){}"
+                + "if(v)v.pause();console.log('MPCAST|'+t+'|'+id);})();", b.getURL(), 0);
         open = false;
     }
 
-    static void time(String secs) {
-        if (pendingUrl == null) return;
+    private static boolean pendingAsk;
+
+    static void time(String msg) {
+        if (!pendingAsk) return;
+        pendingAsk = false;
+        String[] parts = msg.split("[|]");
+        String secs = parts[0];
+        if (parts.length > 1 && parts[1].matches("[A-Za-z0-9_-]{6,}")) pendingUrl = "https://www.youtube.com/watch?v=" + parts[1];
+        if (pendingUrl == null) {
+            Lumi.say("Je ne trouve pas le morceau en cours.", null);
+            return;
+        }
         int s = 0;
         try {
             s = Integer.parseInt(secs.trim());

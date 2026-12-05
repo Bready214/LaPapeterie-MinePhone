@@ -107,6 +107,9 @@
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
 
+### Nouveautés 2.30.1
+- Lumi diffuse aussi la musique lancée par elle-même sur YouTube Music (« mets de la musique sur la télé » répondait à tort qu'aucune musique ne jouait).
+
 ### Nouveautés 2.30.0
 - Ordinateur › Photos : ouvre une photo puis « Vers le tél. » pour l'envoyer par Bluetooth dans la galerie du téléphone.
 - Ordinateur › Paramètres › Écran : choix de la police (Minecraft d'origine par défaut, ou police lisse).

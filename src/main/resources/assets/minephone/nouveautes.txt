@@ -1,3 +1,1 @@
-- Ordinateur › Photos : ouvre une photo puis « Vers le tél. » pour l'envoyer par Bluetooth dans la galerie du téléphone.
-- Ordinateur › Paramètres › Écran : choix de la police (Minecraft d'origine par défaut, ou police lisse).
-- Lumi comprend enfin les demandes de diffusion (« mets la musique sur la télé », « caste la vidéo », « arrête la diffusion ») : ces mots manquaient à sa reconnaissance vocale.
+- Lumi diffuse aussi la musique lancée par elle-même sur YouTube Music (« mets de la musique sur la télé » répondait à tort qu'aucune musique ne jouait).
