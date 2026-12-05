@@ -331,7 +331,7 @@ public final class Lumi {
                     if (!awaiting) {
                         // « Lumi » repéré en cours de phrase : on écoute la suite comme une commande
                         if (wakeEnd(p.toLowerCase()) >= 0 || wakeEnd(pg.toLowerCase()) >= 0) {
-                            awaitUntil = System.currentTimeMillis() + 6000;
+                            awaitUntil = System.currentTimeMillis() + 3000;
                             show("listening", pg.isEmpty() ? p : pg, "");
                         }
                     } else if (p.isEmpty() && pg.isEmpty()) {
@@ -491,8 +491,9 @@ public final class Lumi {
 
     private static void wake() {
         show("listening", "", "");
-        awaitUntil = System.currentTimeMillis() + 8000;
-        wakeAt = System.currentTimeMillis() + 1300;
+        // « Lumi » seul (ou cru entendu) : elle écoute 3 s en silence, sans répondre « Oui ? »
+        awaitUntil = System.currentTimeMillis() + 3000;
+        wakeAt = 0;
     }
 
     // ---------- Commandes (thread client) ----------
@@ -662,7 +663,9 @@ public final class Lumi {
                 command(f);
                 return;
             }
-            reply("Désolée, je n'ai pas compris « " + cmd + " ».");
+            // pas compris : peut-être une fausse alerte (« hey », une chanson…) → elle ne dit rien
+            MinePhone.LOGGER.info("Lumi : pas compris « {} », ignoré", cmd);
+            show("idle", null, "");
         }
     }
 

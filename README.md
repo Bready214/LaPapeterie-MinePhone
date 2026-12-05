@@ -107,6 +107,10 @@
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
 
+### Nouveautés 2.24.6
+- Quand Lumi croit entendre son nom, elle écoute 3 secondes en silence : elle ne répond que si une demande suit.
+- Si elle ne comprend pas, elle ne dit plus rien (fini les « je n'ai pas compris » après un simple « hey »).
+
 ### Nouveautés 2.24.5
 - YouTube Music ne se recharge plus tout seul quand une musique joue (la détection d'erreur se trompait).
 - Écran verrouillé : « suivant » passe bien au morceau suivant, « précédent » revient au début ou au morceau d'avant.
