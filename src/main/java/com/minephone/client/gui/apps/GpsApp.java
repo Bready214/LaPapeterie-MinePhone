@@ -729,14 +729,14 @@ public class GpsApp extends App {
         g.fill(-1, -7, 1, -3, 0xFF1A73E8);
         g.pose().popPose();
         g.disableScissor();
-        g.drawString(mc.font, "N", x + s - 8, y + 2, 0xFFEA4335, true);
+        g.drawString(com.minephone.client.Hd.font(), "N", x + s - 8, y + 2, 0xFFEA4335, true);
         // Vitesse (et limitation de la rue) en bas à droite
         int kmh = (int) Math.round(speed(mc.player.getRootVehicle()));
         var way = Gps.currentWay();
         boolean over = way != null && Gps.car && kmh > way.speed + 3;
         int bx = x + s - 2, by = y + s - 2;
         String sp = String.valueOf(kmh);
-        int bw = Math.max(26, mc.font.width(sp) + 12);
+        int bw = Math.max(26, com.minephone.client.Hd.font().width(sp) + 12);
         Ui.roundRect(g, bx - bw, by - 20, bw, 18, 6, over ? 0xF0FF3B30 : 0xF0FFFFFF);
         Ui.scaled(g, "§l" + sp, bx - bw / 2f, by - 18, 1f, over ? 0xFFFFFFFF : 0xFF111111, true);
         Ui.scaled(g, "km/h", bx - bw / 2f, by - 9, 0.5f, over ? 0xFFFFFFFF : 0xFF666666, true);
@@ -750,8 +750,8 @@ public class GpsApp extends App {
         // Rue actuelle au-dessus de la mini-carte
         var cur = Gps.currentWay();
         if (cur != null) {
-            String name = Ui.clip(mc.font, cur.label(), (int) ((s + 4) / 0.7f));
-            int tw = (int) (mc.font.width(name) * 0.7f);
+            String name = Ui.clip(com.minephone.client.Hd.font(), cur.label(), (int) ((s + 4) / 0.7f));
+            int tw = (int) (com.minephone.client.Hd.font().width(name) * 0.7f);
             Ui.roundRect(g, x + s / 2 - tw / 2 - 4, y - 16, tw + 8, 10, 5, 0xE0101012);
             Ui.scaled(g, name, x + s / 2f, y - 14, 0.7f, 0xFFFFFFFF, true);
         }
@@ -764,7 +764,7 @@ public class GpsApp extends App {
 
     private static void drawRoads(GuiGraphics g, int x, int top, int w, int mh, int cxs, int cys, double px, double pz, float ppb, float sc) {
         var mc = Minecraft.getInstance();
-        var font = mc.font;
+        var font = com.minephone.client.Hd.font();
         if (mc.level == null || com.minephone.client.Roads.WAYS.isEmpty()) return;
         String dim = mc.level.dimension().location().toString();
         int r = ppb >= 2 ? 2 : 1;

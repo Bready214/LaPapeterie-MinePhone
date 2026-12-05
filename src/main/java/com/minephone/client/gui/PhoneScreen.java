@@ -103,6 +103,7 @@ public class PhoneScreen extends Screen {
 
     @Override
     protected void init() {
+        this.font = com.minephone.client.Hd.font();
         if (minecraft != null && !false) {
             int rw = minecraft.getWindow().getGuiScaledWidth(), rh = minecraft.getWindow().getGuiScaledHeight();
             k = 1; // la taille d'interface est adaptée par GuiFit (texte net)
@@ -1296,6 +1297,7 @@ public class PhoneScreen extends Screen {
     }
 
     private boolean mouseScrolled0(double mx, double my, double d) {
+        if (OsUpdate.pending() && OsUpdate.scroll(d)) return true;
         if (app != null && mode.equals("app") && app.scroll(mx, my, d)) return true;
         return super.mouseScrolled(mx, my, d);
     }

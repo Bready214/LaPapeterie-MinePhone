@@ -138,7 +138,7 @@ public class LumiStudioWin extends Win {
         Pc.scaled(g, "§lLumi Studio", x + 34, y + 7, 1.1f, 0xFFFFFFFF);
         Pc.scaled(g, "Apprends de nouvelles demandes à ton assistante", x + 34, y + 20, 0.7f, 0xFFE6E0FF);
         String role = Lumi.admin ? "● Administrateur" : "● Lecture seule";
-        int rw = Minecraft.getInstance().font.width(role) + 12;
+        int rw = com.minephone.client.Hd.font().width(role) + 12;
         Pc.round(g, x + w - rw - 8, y + 10, rw, 14, 7, 0x40FFFFFF);
         Pc.text(g, role, x + w - rw - 2, y + 13, Lumi.admin ? 0xFFB8FFCF : 0xFFFFE0A0);
     }
@@ -173,7 +173,7 @@ public class LumiStudioWin extends Win {
         Pc.round(g, x - 2, y - 1, 3, 10, 1, col);
         x += 4;
         Pc.text(g, "§l" + title, x, y, col);
-        if (hint != null) Pc.scaled(g, hint, x + Minecraft.getInstance().font.width("§l" + title) + 6, y + 1, 0.65f, os.sub());
+        if (hint != null) Pc.scaled(g, hint, x + com.minephone.client.Hd.font().width("§l" + title) + 6, y + 1, 0.65f, os.sub());
     }
 
     private void renderForm(GuiGraphics g, int x, int y, int lw, int h) {
@@ -275,7 +275,7 @@ public class LumiStudioWin extends Win {
 
     /** Liste d'étiquettes supprimables (phrases, réponses). */
     private int chips(GuiGraphics g, List<String> l, int x, int y, int w, boolean quote) {
-        var font = Minecraft.getInstance().font;
+        var font = com.minephone.client.Hd.font();
         int cx = x;
         for (int i = 0; i < l.size(); i++) {
             String t = quote ? "« " + l.get(i) + " »" : l.get(i);
@@ -425,7 +425,7 @@ public class LumiStudioWin extends Win {
                     if (sel) Pc.round(g, cx + 2, cy, cw - 4, 42, 6, os.dark() ? 0xFF203A5A : 0xFFDCEBFF);
                     com.minephone.client.gui.Apps.drawIcon(g, a.id(), cx + cw / 2 - 11, cy + 3, 22);
                     String nm = Pc.clip(a.name(), (int) ((cw - 4) / 0.65f));
-                    Pc.scaled(g, nm, cx + cw / 2f - Minecraft.getInstance().font.width(nm) * 0.65f / 2, cy + 29, 0.65f, os.fg());
+                    Pc.scaled(g, nm, cx + cw / 2f - com.minephone.client.Hd.font().width(nm) * 0.65f / 2, cy + 29, 0.65f, os.fg());
                     String id = a.id();
                     os.hit(cx + 2, cy, cw - 4, 42, () -> commit("app", id));
                     n++;

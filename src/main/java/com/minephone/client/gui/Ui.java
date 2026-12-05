@@ -16,7 +16,7 @@ public final class Ui {
     private Ui() {}
 
     public static Font font() {
-        return Minecraft.getInstance().font;
+        return com.minephone.client.Hd.font();
     }
 
     // ---------- Couleurs du thème ----------
@@ -287,6 +287,10 @@ public final class Ui {
             }
         }
         int i = ClientPhone.setting("wallpaper", 0);
+        if (i >= 0 && i <= 6) {
+            com.minephone.client.Hd.cover(g, com.minephone.client.Hd.wall("phone" + i), 720, 1480, x, y, w, h);
+            return;
+        }
         switch (i) {
             case 0 -> {
                 g.fillGradient(x, y, x + w, y + h, 0xFF3A0E16, 0xFF1A0508);

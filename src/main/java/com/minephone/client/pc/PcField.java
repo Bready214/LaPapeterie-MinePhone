@@ -25,7 +25,7 @@ public class PcField {
     }
 
     public void render(ComputerScreen os, GuiGraphics g, int x, int y, int w, int h) {
-        var font = Minecraft.getInstance().font;
+        var font = com.minephone.client.Hd.font();
         boolean focus = os.focused == this;
         Pc.round(g, x, y, w, h, 4, os.dark() ? 0xFF2B2B2B : 0xFFFFFFFF);
         Pc.outline(g, x, y, w, h, focus ? Pc.accent() : (os.dark() ? 0xFF444444 : 0xFFCCCCCC));

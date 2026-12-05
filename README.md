@@ -107,6 +107,13 @@
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
 
+### Nouveautés 2.26.0
+- Lumi comprend bien mieux : une phrase à peu près reconnue (mot mal entendu, article en trop) déclenche quand même la bonne commande de Lumi Studio.
+- Nouvelle commande : « ouvre / lance » suivi du nom de n'importe quelle appli (appareil photo, YouTube, réglages…).
+- Police lisse haute définition sur le téléphone et l'ordinateur.
+- Fonds d'écran HD, fenêtres avec ombres douces, barre des tâches translucide, menu Démarrer et navigateur restylés.
+- Les nouveautés défilent à la molette, avec une barre de défilement.
+
 ### Nouveautés 2.25.1
 - Lumi Studio redessiné : bandeau aux couleurs de Lumi, phrases et réponses en étiquettes, actions en cartes colorées.
 - Actions choisies dans des menus : toutes les applis du téléphone (installées ou non), les adresses du GPS, lampe, volume…

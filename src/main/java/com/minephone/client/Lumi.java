@@ -447,7 +447,7 @@ public final class Lumi {
             "itinéraire vers", "itinéraire pour", "trajet vers", "comment aller à", "où est",
             "monte le son", "augmente le son", "augmente le volume", "monte le volume", "plus fort", "baisse le son", "baisse le volume", "moins fort",
             "coupe le son", "arrête la musique", "stop la musique", "arrête le gps", "arrête le guidage", "annule le trajet",
-            "quelle heure est il", "plus proche", "la plus proche", "le plus proche", "combien font", "combien fait", "plus", "moins", "fois", "divisé par", "racine de", "pour cent de", "minuteur", "minutes", "secondes", "météo", "quel temps fait il", "pile ou face", "lance un dé", "raconte moi une blague", "où suis je", "mille", "soixante", "soixante dix", "quatre vingt", "quel jour on est", "quel jour sommes nous", "on est quel jour", "quelle date", "la date", "qu'est ce que tu sais faire", "tu sais faire quoi", "que sais tu faire", "aide moi", "s'il te plaît", "est ce que", "tu peux", "bonjour", "salut", "allume", "éteins", "la lampe", "la lampe torche", "la torche", "le flash",
+            "quelle heure est il", "plus proche", "la plus proche", "le plus proche", "combien font", "combien fait", "plus", "moins", "fois", "divisé par", "racine de", "pour cent de", "minuteur", "minutes", "secondes", "météo", "quel temps fait il", "pile ou face", "lance un dé", "raconte moi une blague", "où suis je", "mille", "soixante", "soixante dix", "quatre vingt", "quel jour on est", "quel jour sommes nous", "on est quel jour", "quelle date", "la date", "qu'est ce que tu sais faire", "tu sais faire quoi", "que sais tu faire", "aide moi", "s'il te plaît", "est ce que", "tu peux", "bonjour", "salut", "ouvre", "ouvre moi", "ouvrir", "démarre", "affiche", "l'application", "l'appli", "appareil photo", "l'appareil photo", "la caméra", "allume", "éteins", "la lampe", "la lampe torche", "la torche", "le flash",
             "rue", "avenue", "boulevard", "place", "chemin", "allée", "impasse", "route", "quai", "la", "le", "les", "l'", "bis",
             "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze", "douze", "treize", "quatorze", "quinze",
             "seize", "dix sept", "dix huit", "dix neuf", "vingt", "trente", "quarante", "cinquante", "cent"};
@@ -470,8 +470,14 @@ public final class Lumi {
         for (CompoundTag f : GpsFavs.all()) add.accept(f.getString("name"));
         for (Roads.Way w : Roads.WAYS) add.accept(w.name);
         for (CompoundTag c : CUSTOM)
-            for (String v : variants(c))
+            for (String v : variants(c)) {
+                add.accept(v.replace("{x}", " ")); // la phrase entière : bien mieux reconnue qu'en morceaux
                 for (String part : v.split("[{]x[}]")) add.accept(part);
+            }
+        for (var a : com.minephone.client.gui.Apps.ALL.values()) {
+            add.accept(a.name());
+            add.accept("ouvre " + a.name());
+        }
         StringBuilder b = new StringBuilder("[");
         for (String x : set) b.append('"').append(x.replace("\\", "").replace("\"", "")).append("\",");
         b.append("\"[unk]\"]");
@@ -521,6 +527,10 @@ public final class Lumi {
         cmd = cmd.replaceFirst("(?i)^(oui|non|ben|bah|euh) ", "");
         if (custom(cmd, c)) return;
         if (freeText != null && custom(freeText, plain(freeText))) return;
+        // phrase de Lumi Studio à peu près reconnue (un mot mal entendu, un article en trop…)
+        if (fuzzyCustom(c) || (freeText != null && fuzzyCustom(plain(freeText)))) return;
+        // « ouvre / lance l'appli X »
+        if (openApp(c) || (freeText != null && openApp(plain(freeText)))) return;
         {
             // Volume
             if (c.matches(".*\\b(monte|augmente|plus fort|hausse|leve)\\b.*") && c.matches(".*\\b(son|volume|fort|musique)\\b.*")) {
@@ -1076,6 +1086,95 @@ public final class Lumi {
             }
         }
         return false;
+    }
+
+    private static final java.util.Set<String> STOP = java.util.Set.of("le", "la", "les", "l", "un", "une", "des", "de", "du", "d",
+            "moi", "me", "m", "mon", "ma", "mes", "sur", "a", "au", "s", "il", "te", "plait", "stp", "lumi", "dis", "et");
+
+    private static java.util.List<String> words(String c) {
+        java.util.List<String> l = new java.util.ArrayList<>();
+        for (String w : c.split(" ")) if (!w.isEmpty() && !STOP.contains(w)) l.add(w);
+        return l;
+    }
+
+    /** Ressemblance entre deux mots (0…1), tolérante aux erreurs de la reconnaissance (« appareil » / « appareille »). */
+    private static double wsim(String a, String b) {
+        if (a.equals(b)) return 1;
+        if (a.length() >= 4 && b.length() >= 4 && (a.startsWith(b) || b.startsWith(a))) return 0.9;
+        int[] prev = new int[b.length() + 1], cur = new int[b.length() + 1];
+        for (int j = 0; j <= b.length(); j++) prev[j] = j;
+        for (int i = 1; i <= a.length(); i++) {
+            cur[0] = i;
+            for (int j = 1; j <= b.length(); j++)
+                cur[j] = Math.min(Math.min(cur[j - 1] + 1, prev[j] + 1), prev[j - 1] + (a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1));
+            int[] t = prev; prev = cur; cur = t;
+        }
+        return 1 - prev[b.length()] / (double) Math.max(a.length(), b.length());
+    }
+
+    /** Part des mots de la phrase attendue retrouvés dans ce qui a été entendu (chaque mot au mieux). */
+    private static double phraseScore(java.util.List<String> want, java.util.List<String> heard) {
+        if (want.isEmpty() || heard.isEmpty()) return 0;
+        double sum = 0;
+        for (String w : want) {
+            double best = 0;
+            for (String h : heard) best = Math.max(best, wsim(w, h));
+            sum += best >= 0.6 ? best : 0;
+        }
+        double sc = sum / want.size();
+        // trop de mots en plus : moins sûr
+        if (heard.size() > want.size() + 2) sc *= (want.size() + 2) / (double) heard.size();
+        return sc;
+    }
+
+    private static boolean fuzzyCustom(String c) {
+        java.util.List<String> heard = words(c);
+        CompoundTag best = null;
+        double bs = 0;
+        for (CompoundTag cmd : CUSTOM) {
+            if (cmd.getBoolean("off")) continue;
+            for (String v : variants(cmd)) {
+                if (v.contains("{x}") || v.isBlank()) continue;
+                double sc = phraseScore(words(plain(v)), heard);
+                if (sc > bs) {
+                    bs = sc;
+                    best = cmd;
+                }
+            }
+        }
+        if (best == null || bs < 0.72) return false;
+        MinePhone.LOGGER.info("Lumi : « {} » rapproché de la commande « {} » ({})", c, best.getString("name"), String.format("%.2f", bs));
+        runCustom(best, "");
+        return true;
+    }
+
+    /** « ouvre l'appareil photo », « lance YouTube », « démarre les réglages »… */
+    private static boolean openApp(String c) {
+        Matcher m = Pattern.compile("^(?:ouvre|ouvrir|ouvres|lance|demarre|affiche|va sur|montre)(?: moi)? (?:l application |l appli |l app |application |appli )?(.+)$").matcher(c);
+        if (!m.find()) return false;
+        java.util.List<String> heard = words(m.group(1));
+        String best = null;
+        double bs = 0;
+        for (var a : com.minephone.client.gui.Apps.ALL.values()) {
+            for (String n : new String[]{a.name(), a.id()}) {
+                double sc = phraseScore(words(plain(n)), heard);
+                double back = phraseScore(heard, words(plain(n)));
+                sc = Math.min(sc, back + 0.25);
+                if (sc > bs) {
+                    bs = sc;
+                    best = a.id();
+                }
+            }
+        }
+        if (c.matches(".*\\b(camera|appareil|selfie)\\b.*") && com.minephone.client.gui.Apps.ALL.containsKey("camera") && bs < 0.7) {
+            best = "camera";
+            bs = 1;
+        }
+        if (best == null || bs < 0.7) return false;
+        String app = best;
+        reply("J'ouvre " + com.minephone.client.gui.Apps.name(app) + ".");
+        needApp(app, () -> Minecraft.getInstance().setScreen(com.minephone.client.gui.PhoneScreen.openApp(app, null)));
+        return true;
     }
 
     private static String fill(String s, String x) {

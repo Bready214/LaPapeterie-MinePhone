@@ -24,7 +24,14 @@ public final class OsUpdate {
     private static List<String> news;
     private static int step; // 0 proposition, 1 téléchargement, 2 installation, 3 nouveautés
     static long t0;
-    private static int scroll;
+    private static int scroll, maxScroll;
+
+    /** Molette sur la page des nouveautés. */
+    public static boolean scroll(double d) {
+        if (step != 3) return false;
+        scroll = Math.max(0, Math.min(maxScroll, scroll - (int) (d * 18)));
+        return true;
+    }
 
     public static String modVersion() {
         if (modVersion == null) {
@@ -204,10 +211,16 @@ public final class OsUpdate {
                 ly += 4;
             }
             os.popClip(g);
-            int total = ly + scroll - (top + 30), view = h - 40 - 58;
+            int total = ly + scroll - (top + 30), view = (y + h - 40) - (top + 28);
+            maxScroll = Math.max(0, total - view);
+            if (scroll > maxScroll) scroll = maxScroll;
             if (total > view) {
+                // barre de défilement
+                int th = Math.max(16, view * view / total), ty = top + 28 + (view - th) * scroll / Math.max(1, maxScroll);
+                Ui.roundRect(g, x + w - 5, top + 28, 3, view, 1, Ui.dark() ? 0x33FFFFFF : 0x22000000);
+                Ui.roundRect(g, x + w - 5, ty, 3, th, 1, Ui.dark() ? 0xAAFFFFFF : 0x88000000);
                 os.hit(x, top + 28, w, 30, () -> scroll = Math.max(0, scroll - 30));
-                os.hit(x, y + h - 70, w, 30, () -> scroll = Math.min(total - view, scroll + 30));
+                os.hit(x, y + h - 70, w, 30, () -> scroll = Math.min(maxScroll, scroll + 30));
             }
             Ui.roundRect(g, x + 10, y + h - 34, w - 20, 20, 10, Ui.BLUE);
             Ui.centered(g, "§lContinuer", x + w / 2, y + h - 28, 0xFFFFFFFF);

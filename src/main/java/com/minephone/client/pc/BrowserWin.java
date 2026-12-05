@@ -1,6 +1,7 @@
 package com.minephone.client.pc;
 
 import com.minephone.client.pc.sites.Sites;
+import com.minephone.client.gui.Ui;
 import net.minecraft.client.gui.GuiGraphics;
 
 import java.util.ArrayList;
@@ -161,13 +162,15 @@ public class BrowserWin extends Win {
             return;
         }
         // Onglets
-        g.fill(x, y, x + w, y + 16, os.dark() ? 0xFF1C1C1C : 0xFFE8E8E8);
+        g.fillGradient(x, y, x + w, y + 16, os.dark() ? 0xFF22252B : 0xFFEDEFF3, os.dark() ? 0xFF1B1D22 : 0xFFE2E5EA);
         int tw = Math.max(40, Math.min(130, (w - 24) / Math.max(1, tabs.size())));
         for (int i = 0; i < tabs.size(); i++) {
             Tab t = tabs.get(i);
             int tx = x + 4 + i * tw;
             boolean sel = t == cur;
-            Pc.round(g, tx, y + 2, tw - 2, 14, 4, sel ? os.winBg() : (os.dark() ? 0xFF2A2A2A : 0xFFDADADA));
+            if (sel) Pc.round(g, tx - 1, y + 1, tw, 15, 5, 0x22000000);
+            Pc.round(g, tx, y + 2, tw - 2, 14, 4, sel ? os.winBg() : Ui.in(mx, my, tx, y + 2, tw - 2, 14) ? (os.dark() ? 0xFF30333A : 0xFFD6DAE0) : 0);
+            if (sel) g.fill(tx + 4, y + 2, tx + tw - 6, y + 3, Pc.accent());
             Pc.icon(g, t.site.icon(), tx + 4, y + 5, 7);
             Pc.scaled(g, Pc.clip(t.site.title(), (int) ((tw - 28) / 0.75f)), tx + 14, y + 6, 0.75f, sel ? os.fg() : os.sub());
             os.hit(tx, y + 2, tw - 14, 14, () -> select(t));
@@ -182,10 +185,12 @@ public class BrowserWin extends Win {
         // Barre d'adresse
         int by = y + 16;
         g.fill(x, by, x + w, by + 18, os.winBg());
+        g.fill(x, by + 18, x + w, by + 19, os.dark() ? 0x30FFFFFF : 0x18000000);
         String[] nav = {"←", "→", "⟳", "⌂"};
         for (int i = 0; i < 4; i++) {
             int bx = x + 4 + i * 14;
             boolean enabled = i == 0 ? !cur.back.isEmpty() : i != 1 || !cur.fwd.isEmpty();
+            if (enabled && Ui.in(mx, my, bx, by + 1, 13, 16)) Pc.round(g, bx, by + 2, 13, 14, 7, os.dark() ? 0x26FFFFFF : 0x16000000);
             Pc.centered(g, nav[i], bx + 6, by + 5, enabled ? os.fg() : os.sub());
             int k = i;
             os.hit(bx, by + 1, 13, 16, () -> {

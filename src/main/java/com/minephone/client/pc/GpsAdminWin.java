@@ -133,7 +133,7 @@ public class GpsAdminWin extends Win {
 
     private void link(GuiGraphics g, String label, int fx, int cy, Runnable r) {
         Pc.text(g, "§n" + label, fx, cy, Pc.accent());
-        os.hit(fx, cy - 2, Minecraft.getInstance().font.width(label) + 4, 12, r);
+        os.hit(fx, cy - 2, com.minephone.client.Hd.font().width(label) + 4, 12, r);
     }
 
     private void renderRoads(GuiGraphics g, int x, int y, int w, int h, int lw) {

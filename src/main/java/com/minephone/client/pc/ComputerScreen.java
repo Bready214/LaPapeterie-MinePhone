@@ -236,6 +236,7 @@ public class ComputerScreen extends Screen {
 
     @Override
     protected void init() {
+        this.font = com.minephone.client.Hd.font();
         if (minecraft != null && !embedded) {
             int rw = minecraft.getWindow().getGuiScaledWidth(), rh = minecraft.getWindow().getGuiScaledHeight();
             k = 1; // la taille d'interface est adaptée par GuiFit (texte net)
@@ -315,7 +316,7 @@ public class ComputerScreen extends Screen {
         ComputerScreen s = new ComputerScreen(mc.player == null ? BlockPos.ZERO : mc.player.blockPosition(), new CompoundTag(), false, false);
         s.embedded = true;
         s.minecraft = mc;
-        s.font = mc.font;
+        s.font = com.minephone.client.Hd.font();
         w.os = s;
         s.embeddedWin = w;
         s.wins.add(w);
@@ -385,6 +386,10 @@ public class ComputerScreen extends Screen {
     // ---------- Rendu ----------
 
     public static void wallpaper(GuiGraphics g, int idx, int x, int y, int w, int h) {
+        if (idx >= 0 && idx <= 4) {
+            com.minephone.client.Hd.cover(g, com.minephone.client.Hd.wall("pc" + idx), 1920, 1080, x, y, w, h);
+            return;
+        }
         switch (idx) {
             case 1 -> g.fillGradient(x, y, x + w, y + h, 0xFF101828, 0xFF000000);
             case 2 -> {
@@ -475,8 +480,14 @@ public class ComputerScreen extends Screen {
             owner = w;
             int x = w.maximized ? 0 : w.x, y = w.maximized ? 0 : w.y;
             int ww = w.maximized ? width : w.w, hh = w.maximized ? height - tb : w.h;
-            Pc.round(g, x - 1, y - 1, ww + 2, hh + 2, 6, 0x60000000);
+            // ombre portée douce (plusieurs couches) + liseré
+            boolean focus = w == top();
+            for (int s = 6; s >= 1; s--)
+                Pc.round(g, x - s, y - s + 3, ww + 2 * s, hh + 2 * s, 6 + s, ((focus ? 14 : 8) << 24));
+            Pc.round(g, x - 1, y - 1, ww + 2, hh + 2, 7, focus ? (dark() ? 0x50FFFFFF : 0x40000000) : 0x28000000);
             Pc.round(g, x, y, ww, hh, 6, winBg());
+            // barre de titre légèrement teintée (effet « Mica »)
+            g.fillGradient(x + 2, y + 1, x + ww - 2, y + Win.BAR, focus ? (dark() ? 0x22000000 | (Pc.accent() & 0xFFFFFF) : 0x18000000 | (Pc.accent() & 0xFFFFFF)) : 0, 0);
             // barre de titre
             Pc.icon(g, w.icon, x + 6, y + 4, 9);
             Pc.text(g, Pc.clip(w.title, ww - 90), x + 19, y + 5, fg());
@@ -501,8 +512,10 @@ public class ComputerScreen extends Screen {
         // Barre des tâches
         owner = TASKBAR;
         int ty = height - tb;
-        g.fill(0, ty, width, height, dark() ? 0xF01C1C1C : 0xF0EEEEEE);
-        g.fill(0, ty, width, ty + 1, sep());
+        // barre des tâches acrylique : voile translucide, reflet et liseré
+        g.fillGradient(0, ty, width, height, dark() ? 0xD8262A33 : 0xDCF6F7FA, dark() ? 0xE8181A20 : 0xE8E6E8EE);
+        g.fill(0, ty, width, ty + 1, dark() ? 0x30FFFFFF : 0x60FFFFFF);
+        g.fill(0, ty - 1, width, ty, 0x22000000);
         List<String> pinned = List.of("start", "browser", "photos", "settings", "notepad");
         List<Object> items = new ArrayList<>(pinned);
         for (Win w : wins) if (!pinned.contains(appId(w))) items.add(w);
@@ -559,13 +572,16 @@ public class ComputerScreen extends Screen {
             owner = START;
             int mw = Math.min(260, width - 20), mh = Math.min(220, height - tb - 20);
             int mxs = (width - mw) / 2, mys = ty - mh - 8;
-            Pc.round(g, mxs, mys, mw, mh, 8, dark() ? 0xF7242424 : 0xF7F5F5F5);
-            Pc.outline(g, mxs, mys, mw, mh, sep());
+            for (int sh = 8; sh >= 1; sh--) Pc.round(g, mxs - sh, mys - sh + 4, mw + 2 * sh, mh + 2 * sh, 8 + sh, 0x10000000);
+            Pc.round(g, mxs, mys, mw, mh, 8, dark() ? 0xEE23262E : 0xF0F7F8FB);
+            g.fillGradient(mxs + 3, mys + 1, mxs + mw - 3, mys + 40, (Pc.accent() & 0xFFFFFF) | 0x22000000, 0);
+            Pc.outline(g, mxs, mys, mw, mh, dark() ? 0x30FFFFFF : 0x20000000);
             Pc.text(g, "Épinglé", mxs + 14, mys + 12, fg());
             String[][] apps = {{"browser", "Edge"}, {"chrome", "Chrome"}, {"settings", "Paramètres"}, {"notepad", "Bloc-notes"},
                     {"photos", "Photos"}, {"bank", "CréditCraft"}, {"gps", "Gestion GPS"}, {"lumi", "Lumi Studio"}};
             for (int i = 0; i < apps.length; i++) {
                 int ax = mxs + 14 + (i % 5) * ((mw - 28) / 5), ay = mys + 28 + (i / 5) * 40;
+                if (Ui.in(mx, my, ax, ay - 2, (mw - 28) / 5, 34)) Pc.round(g, ax, ay - 2, (mw - 28) / 5 - 2, 34, 5, dark() ? 0x22FFFFFF : 0x14000000);
                 Pc.icon(g, apps[i][0], ax + 10, ay, 18);
                 Pc.scaled(g, Pc.clip(apps[i][1], 60), ax + 2, ay + 22, 0.7f, fg());
                 String id = apps[i][0];

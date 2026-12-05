@@ -18,7 +18,7 @@ public final class Pc {
     }
 
     public static Font font() {
-        return Minecraft.getInstance().font;
+        return com.minephone.client.Hd.font();
     }
 
     public static void round(GuiGraphics g, int x, int y, int w, int h, int r, int c) {
