@@ -107,6 +107,12 @@
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
 
+### Nouveautés 2.23.1
+- Lumi répond plus vite une fois que tu as fini de parler.
+- « Quel jour on est ? » et « quelle date » fonctionnent (la détection était cassée).
+- Titres de musique mieux compris, même quand « mets » est mal entendu.
+- Un « oui » ou « euh » parasite en début de phrase est ignoré.
+
 ### Nouveautés 2.23.0
 - Lumi Studio sur l'ordinateur (admins) : ajoute à Lumi tes propres phrases, avec variantes et morceau libre {x}.
 - Réponses au choix, avec {x}, {heure}, {date} et {joueur}.

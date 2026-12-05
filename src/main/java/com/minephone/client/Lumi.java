@@ -474,9 +474,9 @@ public final class Lumi {
     /** Pause à attendre avant d'agir : plus longue si la phrase semble inachevée (« mets », « de », « à »…). */
     private static long pauseFor(String t) {
         String c = plain(t);
-        if (c.matches(".*\b(mets|met|joue|lance|de|du|des|a|au|vers|chez|que|dire|appelle|message|ecris|la|le|les|et)$")) return 2200;
-        if (wakeEnd(c) >= 0 && afterWake(c).isEmpty()) return 1300;
-        return 1100;
+        if (c.matches(".*\\b(mets|met|joue|lance|de|du|des|a|au|vers|chez|que|dire|appelle|message|ecris|la|le|les|et)$")) return 1500;
+        if (wakeEnd(c) >= 0 && afterWake(c).isEmpty()) return 900;
+        return 650;
     }
 
     private static volatile long wakeAt;
@@ -505,6 +505,8 @@ public final class Lumi {
             else reply("D'accord.");
             return;
         }
+        c = c.replaceFirst("^(oui|non|ben|bah|euh) ", "");
+        cmd = cmd.replaceFirst("(?i)^(oui|non|ben|bah|euh) ", "");
         if (custom(cmd, c)) return;
         if (freeText != null && custom(freeText, plain(freeText))) return;
         {
@@ -578,8 +580,13 @@ public final class Lumi {
                     && !c.startsWith("lance le gps") && !c.startsWith("lance l itineraire")) {
                 String src = m.group(1);
                 if (freeText != null) {
-                    Matcher fm = Pattern.compile("(?:mets|met|joue|lance|ecoute|jouer|mettre)(?: moi)?(?: de la| la| le| du| les| des| un| une)?(?: musique| chanson| morceau| titre| album| playlist)?(?: de| du| des)? (.+)$").matcher(plain(freeText));
+                    Matcher fm = Pattern.compile("(?:mets|met|mais|mai|mes|m est|joue|lance|ecoute|jouer|mettre)(?: moi)?(?: de la| la| le| du| les| des| un| une)?(?: musique| chanson| morceau| titre| album| playlist)?(?: de| du| des)? (.+)$").matcher(plain(freeText));
                     if (fm.find()) src = fm.group(1);
+                    else if (src.isBlank()) {
+                        // « mets » mal entendu par la reconnaissance libre (« mais », « m'est »…) : on garde la suite
+                        String[] fw = plain(freeText).split(" ", 2);
+                        if (fw.length == 2) src = fw[1];
+                    }
                 }
                 String q = src.replaceFirst("^(sur |avec )?youtube( music)?", "").replaceFirst(" sur youtube( music)?$", "").trim();
                 if (q.isEmpty()) q = "musique du moment";
@@ -623,13 +630,13 @@ public final class Lumi {
                 reply("Il est " + hh + (hh <= 1 ? " heure" : " heures") + (mm == 0 ? "" : " " + mm) + ".");
                 return;
             }
-            if (c.matches(".*\b(quel jour|quelle date|la date|on est le combien|sommes nous)\b.*")) {
+            if (c.matches(".*\\b(quel jour|quelle date|la date|on est le combien|sommes nous)\\b.*")) {
                 var l = Minecraft.getInstance().level;
                 String d = com.minephone.WorldCalendar.ofTime(l == null ? 0 : l.getDayTime()).full();
                 reply("Nous sommes le " + d.substring(0, 1).toLowerCase() + d.substring(1).toLowerCase() + ".");
                 return;
             }
-            if (c.matches(".*\b(sais faire|sait faire|tu fais quoi|peux faire|que fais tu|aide moi|tes fonctions|t es capable)\b.*")) {
+            if (c.matches(".*\\b(sais faire|sait faire|tu fais quoi|peux faire|que fais tu|aide moi|tes fonctions|t es capable)\\b.*")) {
                 reply("Je peux appeler ou envoyer un message à tes contacts, lancer de la musique sur YouTube Music, "
                         + "te guider avec le GPS, régler le volume, allumer la lampe, et te dire l'heure ou la date. Dis « Lumi » puis ta demande !");
                 return;
@@ -728,7 +735,7 @@ public final class Lumi {
                 case "question" -> {
                     int next = i + 1;
                     ask(arg, ans -> {
-                        if (plain(ans).matches(".*\b(oui|ouais|ok|okay|vas y|d accord|bien sur|yes|volontiers)\b.*")) actions(id, acts, next, x, false);
+                        if (plain(ans).matches(".*\\b(oui|ouais|ok|okay|vas y|d accord|bien sur|yes|volontiers)\\b.*")) actions(id, acts, next, x, false);
                         else reply("D'accord.");
                     });
                     return;
