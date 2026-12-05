@@ -107,6 +107,11 @@
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
 
+### Nouveautés 2.18.1
+- **Péages débités** : en véhicule sur une voie à péage, le montant est prélevé sur le compte bancaire (Économie si présent), une fois par passage.
+- **Carte du GPS** : les rues tracées y sont dessinées (tunnels en pointillés) avec leur nom.
+- **Accès au réseau** : le trajet entre ta position et la première rue, puis entre la dernière rue et l'arrivée, suit le terrain (A*) au lieu d'une ligne droite.
+
 ### Nouveautés 2.18.0
 - **Outil Voirie** : clic droit sur la route pour poser les points (raccord automatique aux carrefours, y compris au milieu d'une rue existante), clic gauche pour retirer le dernier, accroupi + clic gauche pour supprimer un point, clic droit dans le vide pour la fiche de la voie. Le réseau s'affiche en couleur dans le monde avec des flèches pour les sens uniques.
 - **Ponts et tunnels** : les points sont en 3D, une voie qui passe au-dessus ou en dessous n'est pas reliée à l'autre.

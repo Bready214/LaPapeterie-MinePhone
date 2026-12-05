@@ -179,6 +179,74 @@ public final class Gps {
             tz = sz + (int) ((destZ - sz) * MAX_SPAN / dist);
             straightRest = (int) (dist - MAX_SPAN);
         }
+        boolean[] ok = new boolean[1];
+        List<int[]> pts = astar(lv, sx, sz, tx, tz, ok);
+        if (!ok[0]) straightRest += (int) Math.hypot(tx - pts.get(pts.size() - 1)[0], tz - pts.get(pts.size() - 1)[1]);
+        ROUTE.clear();
+        ROUTE.addAll(pts);
+        if (straightRest > 0) ROUTE.add(new int[]{destX, destZ});
+        nearest = 0;
+        buildTurns();
+    }
+
+    /** Itinéraire sur le réseau de rues tracé à l'outil Voirie, s'il couvre le départ et l'arrivée. */
+    private static boolean planRoads() {
+        var mc = Minecraft.getInstance();
+        if (Roads.WAYS.isEmpty()) return false;
+        String dim = mc.level.dimension().location().toString();
+        var r = Roads.route(dim, mc.player.getX(), mc.player.getY(), mc.player.getZ(), destX + 0.5, destY, destZ + 0.5,
+                car, avoidTolls, 96);
+        if (r == null) return false;
+        // Accès au réseau et fin du trajet : A* sur les blocs (à pied, pour couper par un terrain ou un parking).
+        boolean wasCar = car;
+        car = false;
+        STEP = 2;
+        boolean[] ok = new boolean[1];
+        int[] in = r.pts().get(0), out = r.pts().get(r.pts().size() - 1);
+        List<int[]> head = Math.hypot(in[0] - mc.player.getX(), in[1] - mc.player.getZ()) > 4
+                ? astar(mc.level, mc.player.getBlockX(), mc.player.getBlockZ(), in[0], in[1], ok) : new ArrayList<>();
+        List<int[]> tail = Math.hypot(out[0] - destX, out[1] - destZ) > 4
+                ? astar(mc.level, out[0], out[1], destX, destZ, ok) : new ArrayList<>();
+        car = wasCar;
+        STEP = 2;
+        straightRest = 0;
+        ROUTE.clear();
+        ROUTE_WAYS.clear();
+        ROUTE.addAll(head);
+        for (int i = 0; i < head.size(); i++) ROUTE_WAYS.add(null);
+        ROUTE.addAll(r.pts());
+        ROUTE_WAYS.addAll(r.ways());
+        int base = head.size();
+        if (!tail.isEmpty()) tail.remove(0);
+        ROUTE.addAll(tail);
+        for (int i = 0; i < tail.size(); i++) ROUTE_WAYS.add(null);
+        if (ROUTE.isEmpty() || ROUTE.get(ROUTE.size() - 1)[0] != destX || ROUTE.get(ROUTE.size() - 1)[1] != destZ) {
+            ROUTE.add(new int[]{destX, destZ});
+            ROUTE_WAYS.add(null);
+        }
+        TURNS.clear();
+        for (int[] t : r.turns()) if (t[1] != 2) TURNS.add(new int[]{t[0] + base, t[1], t[2]});
+        TURNS.add(new int[]{ROUTE.size() - 1, 2, -1});
+        toll = r.toll();
+        nearest = 0;
+        return true;
+    }
+
+    /** Voie sur laquelle on roule en ce moment (null hors réseau). */
+    public static Roads.Way currentWay() {
+        if (ROUTE_WAYS.isEmpty()) return null;
+        int i = Math.min(nearest, ROUTE_WAYS.size() - 1);
+        return ROUTE_WAYS.get(i);
+    }
+
+    /** Nom de la voie après un virage (vide si inconnu). */
+    public static String turnName(int[] t) {
+        if (t.length < 3 || t[2] < 0 || t[2] >= Roads.WAYS.size()) return "";
+        return Roads.WAYS.get(t[2]).label();
+    }
+
+    /** A* sur les blocs de (sx, sz) vers (tx, tz) ; ok[0] = arrivée atteinte (sinon on s'arrête au plus près). */
+    private static List<int[]> astar(Level lv, int sx, int sz, int tx, int tz, boolean[] ok) {
         int minX = Math.min(sx, tx) - 64, minZ = Math.min(sz, tz) - 64;
         int gw = (Math.abs(tx - sx) + 128) / STEP + 1, gh = (Math.abs(tz - sz) + 128) / STEP + 1;
         roadsHere = false;
@@ -248,46 +316,8 @@ public final class Gps {
                 found >= 0 ? "trouvée" : "NON trouvée (repli au plus près)");
         LinkedList<int[]> pts = new LinkedList<>();
         for (int c = end; c != -1; c = from[c]) pts.addFirst(new int[]{minX + (c % gw) * STEP, minZ + (c / gw) * STEP});
-        if (found < 0) straightRest += (int) Math.hypot(tx - pts.getLast()[0], tz - pts.getLast()[1]);
-        ROUTE.clear();
-        ROUTE.addAll(pts);
-        if (straightRest > 0) ROUTE.add(new int[]{destX, destZ});
-        nearest = 0;
-        buildTurns();
-    }
-
-    /** Itinéraire sur le réseau de rues tracé à l'outil Voirie, s'il couvre le départ et l'arrivée. */
-    private static boolean planRoads() {
-        var mc = Minecraft.getInstance();
-        if (Roads.WAYS.isEmpty()) return false;
-        String dim = mc.level.dimension().location().toString();
-        var r = Roads.route(dim, mc.player.getX(), mc.player.getY(), mc.player.getZ(), destX + 0.5, destY, destZ + 0.5,
-                car, avoidTolls, 96);
-        if (r == null) return false;
-        STEP = 2;
-        straightRest = 0;
-        ROUTE.clear();
-        ROUTE.addAll(r.pts());
-        ROUTE_WAYS.clear();
-        ROUTE_WAYS.addAll(r.ways());
-        TURNS.clear();
-        TURNS.addAll(r.turns());
-        toll = r.toll();
-        nearest = 0;
-        return true;
-    }
-
-    /** Voie sur laquelle on roule en ce moment (null hors réseau). */
-    public static Roads.Way currentWay() {
-        if (ROUTE_WAYS.isEmpty()) return null;
-        int i = Math.min(nearest, ROUTE_WAYS.size() - 1);
-        return ROUTE_WAYS.get(i);
-    }
-
-    /** Nom de la voie après un virage (vide si inconnu). */
-    public static String turnName(int[] t) {
-        if (t.length < 3 || t[2] < 0 || t[2] >= Roads.WAYS.size()) return "";
-        return Roads.WAYS.get(t[2]).label();
+        ok[0] = found >= 0;
+        return pts;
     }
 
     private static int idx(int x, int z, int w) {

@@ -172,6 +172,7 @@ public class MinePhone {
             com.minephone.server.ServerCalendar.tick(e.getServer());
             com.minephone.server.ServerVideo.tick(e.getServer());
             com.minephone.server.ServerTorch.tick(e.getServer());
+            com.minephone.server.ServerRoads.tick(e.getServer());
         }
     }
 

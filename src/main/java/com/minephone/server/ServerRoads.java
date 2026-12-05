@@ -228,6 +228,52 @@ public final class ServerRoads {
         broadcast(p.server);
     }
 
+    // ------------------------------------------------------------ péages
+
+    /** Dernier passage vu (joueur|voie → tick) : un péage est payé à chaque nouveau passage (absent depuis 60 s). */
+    private static final java.util.Map<String, Integer> SEEN = new java.util.HashMap<>();
+
+    /** Joueurs en véhicule sur une voie à péage : débit sur leur compte bancaire. */
+    public static void tick(MinecraftServer s) {
+        int now = s.getTickCount();
+        if (now % 10 != 0) return;
+        PhoneData d = PhoneData.get(s);
+        if (ways(d).isEmpty()) return;
+        for (ServerPlayer p : s.getPlayerList().getPlayers()) {
+            if (p.getVehicle() == null) continue;
+            CompoundTag w = tollWay(d, p.level().dimension().location().toString(), p.getX(), p.getY(), p.getZ());
+            if (w == null) continue;
+            String key = p.getUUID() + "|" + w.getLong("id");
+            Integer last = SEEN.put(key, now);
+            if (last != null && now - last < 1200) continue;
+            long cents = w.getInt("toll") * 100L;
+            ServerEco.credit(d, ServerEco.bankUser(p), -cents, "Péage " + label(w));
+            d.setDirty();
+            p.displayClientMessage(Component.literal("§ePéage " + label(w) + " : " + w.getInt("toll") + " € débités"), true);
+            p.level().playSound(null, p.blockPosition(), net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BELL.get(),
+                    net.minecraft.sounds.SoundSource.PLAYERS, 0.6f, 1.6f);
+        }
+        if (now % 6000 == 0) SEEN.values().removeIf(t -> now - t > 1200);
+    }
+
+    private static CompoundTag tollWay(PhoneData d, String dim, double x, double y, double z) {
+        for (Tag t : ways(d)) {
+            CompoundTag w = (CompoundTag) t;
+            if (w.getInt("toll") <= 0 || !w.getString("dim").equals(dim)) continue;
+            long[] n = w.getLongArray("n");
+            for (int i = 0; i + 1 < n.length; i++) {
+                CompoundTag a = node(d, n[i]), b = node(d, n[i + 1]);
+                if (a == null || b == null) continue;
+                double ax = a.getInt("x") + 0.5, az = a.getInt("z") + 0.5, vx = b.getInt("x") - a.getInt("x"), vz = b.getInt("z") - a.getInt("z");
+                double len2 = vx * vx + vz * vz;
+                double k = len2 < 1e-6 ? 0 : Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / len2));
+                double py = a.getInt("y") + (b.getInt("y") - a.getInt("y")) * k + 1;
+                if (sq(ax + vx * k - x) + sq(az + vz * k - z) <= 16 && Math.abs(py - y) < 3) return w;
+            }
+        }
+        return null;
+    }
+
     static String label(CompoundTag w) {
         String n = w.getString("name");
         return n.isBlank() ? "La voie" : n;

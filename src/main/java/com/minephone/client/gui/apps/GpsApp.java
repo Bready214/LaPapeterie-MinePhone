@@ -139,8 +139,10 @@ public class GpsApp extends App {
         int vw = (int) Math.ceil(w / (double) ppb) + 1, vh = (int) Math.ceil(mh / (double) ppb) + 1;
         g.blit(texId, 0, 0, vw, vh, u0, v0, vw, vh, SIZE, SIZE);
         g.pose().popPose();
-        // Itinéraire
+        // Rues tracées (outil Voirie) et leurs noms
         int cxs = x + w / 2, cys = top + mh / 2;
+        drawRoads(g, x, top, w, mh, cxs, cys, px, pz, ppb);
+        // Itinéraire
         if (Gps.active) {
             for (int i = Math.max(0, Gps.nearest); i < Gps.ROUTE.size(); i++) {
                 int[] p = Gps.ROUTE.get(i);
@@ -362,6 +364,56 @@ public class GpsApp extends App {
         g.pose().popPose();
         g.disableScissor();
         g.drawString(mc.font, "N", x + s - 8, y + 2, 0xFFEA4335, true);
+    }
+
+    /** Voies du réseau dessinées sur la carte, avec le nom des rues (sans chevauchement). */
+    private void drawRoads(GuiGraphics g, int x, int top, int w, int mh, int cxs, int cys, double px, double pz, int ppb) {
+        var mc = Minecraft.getInstance();
+        if (mc.level == null || com.minephone.client.Roads.WAYS.isEmpty()) return;
+        String dim = mc.level.dimension().location().toString();
+        int r = ppb >= 2 ? 2 : 1;
+        List<int[]> used = new ArrayList<>();
+        List<Object[]> labels = new ArrayList<>();
+        for (var wy : com.minephone.client.Roads.WAYS) {
+            if (!wy.dim.equals(dim)) continue;
+            int col = wy.kind.equals("tunnel") ? 0xC0B04DFF : (com.minephone.client.RoadOverlay.color(wy) & 0x00FFFFFF) | 0xE0000000;
+            double bestLen = 0;
+            int[] best = null;
+            for (int i = 0; i + 1 < wy.n.length; i++) {
+                int[] a = com.minephone.client.Roads.NODES.get(wy.n[i]), b = com.minephone.client.Roads.NODES.get(wy.n[i + 1]);
+                if (a == null || b == null) continue;
+                int ax = cxs + (int) ((a[0] + 0.5 - px) * ppb), ay = cys + (int) ((a[2] + 0.5 - pz) * ppb);
+                int bx = cxs + (int) ((b[0] + 0.5 - px) * ppb), by = cys + (int) ((b[2] + 0.5 - pz) * ppb);
+                if (Math.max(ax, bx) < x || Math.min(ax, bx) > x + w || Math.max(ay, by) < top || Math.min(ay, by) > top + mh) continue;
+                double len = Math.hypot(bx - ax, by - ay);
+                int steps = Math.max(1, (int) len);
+                boolean dash = wy.kind.equals("tunnel");
+                for (int s = 0; s <= steps; s++) {
+                    if (dash && (s / 3) % 2 == 1) continue;
+                    int sx = ax + (bx - ax) * s / steps, sy = ay + (by - ay) * s / steps;
+                    g.fill(sx - r, sy - r, sx + r, sy + r, col);
+                }
+                int mxp = (ax + bx) / 2, myp = (ay + by) / 2;
+                if (len > bestLen && mxp > x + 10 && mxp < x + w - 10 && myp > top + 6 && myp < top + mh - 6) {
+                    bestLen = len;
+                    best = new int[]{mxp, myp};
+                }
+            }
+            if (best != null && !wy.name.isBlank() && bestLen > 20) labels.add(new Object[]{wy.name, best});
+        }
+        float sc = 0.55f;
+        for (Object[] l : labels) {
+            String name = (String) l[0];
+            int[] p = (int[]) l[1];
+            int tw = (int) (font.width(name) * sc), th = 6;
+            int lx = p[0] - tw / 2, ly = p[1] - th / 2;
+            boolean clash = false;
+            for (int[] u : used) if (lx < u[2] && lx + tw > u[0] && ly < u[3] && ly + th > u[1]) clash = true;
+            if (clash) continue;
+            used.add(new int[]{lx - 2, ly - 1, lx + tw + 2, ly + th + 1});
+            g.fill(lx - 2, ly - 1, lx + tw + 2, ly + th + 1, 0xB0000000);
+            Ui.scaled(g, name, lx, ly, sc, 0xFFFFFFFF, false);
+        }
     }
 
     private void go() {

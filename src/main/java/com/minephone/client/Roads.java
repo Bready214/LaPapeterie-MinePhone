@@ -126,7 +126,7 @@ public final class Roads {
 
     private record Edge(long to, double cost, Way w) {}
 
-    /** Résultat : points (x, z) tous les 2 blocs, voie de chaque point (null hors réseau), virages et péage. */
+    /** Résultat (du point d'entrée sur le réseau au point de sortie) : points (x, z) tous les 2 blocs, voie de chaque point (null hors réseau), virages et péage. */
     public record Result(List<int[]> pts, List<Way> ways, List<int[]> turns, int toll) {}
 
     private static final long S = -1, G = -2;
@@ -192,9 +192,6 @@ public final class Roads {
         List<double[]> verts = new ArrayList<>();
         List<Way> vway = new ArrayList<>(); // voie empruntée pour arriver à ce sommet
         List<Long> vid = new ArrayList<>();
-        verts.add(new double[]{sx, sz});
-        vway.add(null);
-        vid.add(0L);
         for (long id : ids) {
             double[] p;
             if (id == S) p = new double[]{a.px, a.pz};
@@ -207,9 +204,6 @@ public final class Roads {
             vway.add(id == S ? null : via.get(id));
             vid.add(id);
         }
-        verts.add(new double[]{tx, tz});
-        vway.add(null);
-        vid.add(0L);
         // Points tous les 2 blocs + virages
         List<int[]> pts = new ArrayList<>();
         List<Way> pw = new ArrayList<>();
@@ -222,7 +216,7 @@ public final class Roads {
         for (int v = 0; v + 1 < verts.size(); v++) {
             double[] p = verts.get(v), q = verts.get(v + 1);
             Way w = vway.get(v + 1);
-            if (v > 0 && v + 1 < verts.size() - 1 && vid.get(v) > 0) {
+            if (v > 0 && vid.get(v) > 0) {
                 Way in = vway.get(v);
                 double d = Math.toDegrees(norm(Math.atan2(q[1] - p[1], q[0] - p[0]) - Math.atan2(p[1] - verts.get(v - 1)[1], p[0] - verts.get(v - 1)[0])));
                 int wi = w == null ? -1 : WAYS.indexOf(w);
@@ -238,8 +232,8 @@ public final class Roads {
                 pw.add(w);
             }
         }
-        pts.add(new int[]{(int) Math.floor(tx), (int) Math.floor(tz)});
-        pw.add(null);
+        pts.add(new int[]{(int) Math.floor(b.px), (int) Math.floor(b.pz)});
+        pw.add(b.w);
         turns.add(new int[]{pts.size() - 1, 2, -1});
         int toll = 0;
         if (car) {
