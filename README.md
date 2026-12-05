@@ -107,6 +107,10 @@
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
 
+### Nouveautés 2.24.5
+- YouTube Music ne se recharge plus tout seul quand une musique joue (la détection d'erreur se trompait).
+- Écran verrouillé : « suivant » passe bien au morceau suivant, « précédent » revient au début ou au morceau d'avant.
+
 ### Nouveautés 2.24.4
 - Une fois ta demande terminée, Lumi ne réagit plus à ce que tu dis ou chantes : il faut redire « Lumi » ou « dis Lumi ».
 

@@ -1,1 +1,2 @@
-- Une fois ta demande terminée, Lumi ne réagit plus à ce que tu dis ou chantes : il faut redire « Lumi » ou « dis Lumi ».
+- YouTube Music ne se recharge plus tout seul quand une musique joue (la détection d'erreur se trompait).
+- Écran verrouillé : « suivant » passe bien au morceau suivant, « précédent » revient au début ou au morceau d'avant.

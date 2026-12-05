@@ -85,21 +85,23 @@ public final class BackgroundMedia {
     }
 
     public static void next(String key) {
-        click(key, "suivant|next");
+        click(key, ".next-button", "^(titre |morceau |chanson )?(suivant|next)( song| track)?$", false);
     }
 
     public static void prev(String key) {
-        click(key, "pr[eé]c[eé]dent|previous");
+        click(key, ".previous-button", "^(titre |morceau |chanson )?(pr[eé]c[eé]dent|previous)( song| track)?$", true);
     }
 
-    /** Clique le bouton du lecteur dont le libellé (aria-label / title / classe) correspond. */
-    private static void click(String key, String re) {
+    /** Clique le bouton du lecteur (classe YouTube Music, sinon libellé exact) ; « précédent » revient au début si le morceau a commencé. */
+    private static void click(String key, String css, String re, boolean back) {
         Entry e = ENTRIES.get(key);
         if (e == null) return;
-        e.browser.executeJavaScript("(function(){var r=/" + re + "/i;var l=document.querySelectorAll('button,tp-yt-paper-icon-button,yt-icon-button,[role=button]');"
-                + "for(var i=0;i<l.length;i++){var b=l[i];var t=(b.getAttribute('aria-label')||'')+' '+(b.getAttribute('title')||'')+' '+(b.className||'');"
-                + "if(r.test(t)&&b.offsetParent!==null){b.click();return;}}"
-                + "for(var i=0;i<l.length;i++){var b=l[i];var t=(b.getAttribute('aria-label')||'')+' '+(b.getAttribute('title')||'')+' '+(b.className||'');if(r.test(t)){b.click();return;}}})();", "", 0);
+        e.browser.executeJavaScript("(function(){var v=document.querySelector('video');"
+                + (back ? "if(v&&v.currentTime>4){v.currentTime=0;return;}" : "")
+                + "var b=document.querySelector('ytmusic-player-bar " + css + "')||document.querySelector('" + css + "');"
+                + "if(!b){var r=/" + re + "/i;var l=document.querySelectorAll('button,tp-yt-paper-icon-button,yt-icon-button,[role=button]');"
+                + "for(var i=0;i<l.length;i++){var t=(l[i].getAttribute('aria-label')||l[i].getAttribute('title')||'').trim();if(r.test(t)){b=l[i];break;}}}"
+                + "if(b){var i2=b.querySelector('button');(i2||b).click();}})();", "", 0);
     }
 
     /** Demande à chaque page le morceau en cours (réponse « MPNOW|clé|titre|artiste|lecture » dans la console). */

@@ -143,9 +143,9 @@ public class BrowserApp extends App {
             // YouTube Music : page d'erreur (« Une erreur s'est produite », hors ligne, plantage du rendu)
             // → rechargement automatique, au plus toutes les 15 s.
             if (persist != null && ticks % 60 == 0) {
-                browser.executeJavaScript("(function(){try{var t=(document.body&&document.body.innerText)||'';"
-                        + "var bad=/erreur s.est produite|something went wrong|une erreur est survenue|r\u00e9essayer|try again|aw, snap|oh non/i.test(t.substring(0,3000))"
-                        + "||document.querySelector('ytmusic-message-renderer,yt-player-error-message-renderer,.ytp-error');"
+                browser.executeJavaScript("(function(){try{var v=document.querySelector('video');if(v&&!v.paused)return;var t=(document.body&&document.body.innerText)||'';"
+                        + "var bad=/erreur s.est produite|something went wrong|une erreur est survenue|aw, snap/i.test(t.substring(0,3000))"
+                        + "||!!document.querySelector('yt-player-error-message-renderer');"
                         + "if(bad&&!window.__mpReload){window.__mpReload=1;setTimeout(function(){location.reload();},1500);}}catch(e){}})();", cur, 0);
             }
             if (persist == null && cur != null && !cur.isEmpty() && !cur.equals(mobileFor)) {
