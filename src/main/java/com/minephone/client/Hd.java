@@ -14,8 +14,21 @@ public final class Hd {
     private Hd() {}
 
     public static final ResourceLocation ID = new ResourceLocation("minephone", "hd2");
-    private static final String[] OS = {"hd1", "hd1_5", "hd2", "hd2_5", "hd3", "hd4"};
-    private static final float[] OSV = {1, 1.5f, 2, 2.5f, 3, 4};
+    private static final String[] OS = {"hd1", "hd1_5", "hd2", "hd2_5", "hd3", "hd4", "hd5", "hd6", "hd8"};
+    private static final float[] OSV = {1, 1.5f, 2, 2.5f, 3, 4, 5, 6, 8};
+    private static final ResourceLocation[] IDS = new ResourceLocation[OS.length];
+    /** Planche choisie pour le texte en cours de dessin (selon sa taille réelle à l'écran). */
+    private static ResourceLocation drawing;
+
+    /** Planche dont la finesse correspond à la taille réelle du texte : net en petit comme en grand. */
+    static void pick(org.joml.Matrix4f m) {
+        double gs = Minecraft.getInstance().getWindow().getGuiScale();
+        double ps = Math.sqrt(m.m00() * m.m00() + m.m01() * m.m01()) * gs; // pixels écran par unité de texte
+        int best = 0;
+        for (int i = 0; i < OSV.length; i++) if (OSV[i] <= ps * 1.1) best = i;
+        if (IDS[best] == null) IDS[best] = new ResourceLocation("minephone", OS[best]);
+        drawing = IDS[best];
+    }
 
     /**
      * Planche de glyphes adaptée à la taille d'interface : le texte (souvent réduit à 0,6-0,8) est affiché
@@ -40,7 +53,7 @@ public final class Hd {
     @SuppressWarnings("unchecked")
     public static Font font() {
         Minecraft mc = Minecraft.getInstance();
-        if (ClientPhone.flag("pixelFont")) return mc.font; // Réglages › Police lisse désactivée
+        if (!ClientPhone.flag("hdFont")) return mc.font; // police lisse : option (Réglages › Police lisse)
         if (font != null) return font;
         if (failed) return mc.font;
         try {
@@ -63,15 +76,17 @@ public final class Hd {
             }
             final Map<ResourceLocation, FontSet> s = sets;
             setMap = s;
-            font = new Font(id -> s.getOrDefault(current(), s.get(ID)), false) {
+            font = new Font(id -> s.getOrDefault(drawing != null ? drawing : current(), s.get(ID)), false) {
                 // police fine : l'ombre portée décalée d'un pixel la faisait paraître dédoublée
                 @Override
                 public int drawInBatch(String t, float x, float y, int c, boolean sh, org.joml.Matrix4f m, net.minecraft.client.renderer.MultiBufferSource b, Font.DisplayMode d, int bg, int l) {
+                    pick(m);
                     return super.drawInBatch(noBold(t), x, y, c, false, m, b, d, bg, l);
                 }
 
                 @Override
                 public int drawInBatch(String t, float x, float y, int c, boolean sh, org.joml.Matrix4f m, net.minecraft.client.renderer.MultiBufferSource b, Font.DisplayMode d, int bg, int l, boolean bidi) {
+                    pick(m);
                     return super.drawInBatch(noBold(t), x, y, c, false, m, b, d, bg, l, bidi);
                 }
 
@@ -82,11 +97,13 @@ public final class Hd {
 
                 @Override
                 public int drawInBatch(net.minecraft.network.chat.Component t, float x, float y, int c, boolean sh, org.joml.Matrix4f m, net.minecraft.client.renderer.MultiBufferSource b, Font.DisplayMode d, int bg, int l) {
+                    pick(m);
                     return super.drawInBatch(t, x, y, c, false, m, b, d, bg, l);
                 }
 
                 @Override
                 public int drawInBatch(net.minecraft.util.FormattedCharSequence t, float x, float y, int c, boolean sh, org.joml.Matrix4f m, net.minecraft.client.renderer.MultiBufferSource b, Font.DisplayMode d, int bg, int l) {
+                    pick(m);
                     return super.drawInBatch(t, x, y, c, false, m, b, d, bg, l);
                 }
             };

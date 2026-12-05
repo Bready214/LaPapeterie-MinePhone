@@ -567,6 +567,28 @@ public final class Lumi {
                 com.minephone.client.gui.apps.PhoneApp.call(num);
                 return;
             }
+            // Cast : « mets la musique sur la télé », « envoie la vidéo sur l'écran », « diffuse sur la télé »
+            if (c.matches(".*\\b(sur|vers|a) (la |l |les |le )?(tele|television|tv|ecran|ecrans|cinema|enceinte|enceintes)\\b.*")
+                    && c.matches("^(mets|met|mais|envoie|envoi|diffuse|cast|caste|passe|lance|joue|transfere|balance).*")) {
+                var b = Cast.playingBrowser();
+                if (b == null) {
+                    reply("Aucune musique ni vidéo en cours à diffuser.");
+                    return;
+                }
+                Cast.nearest(s -> {
+                    if (s == null) reply("Aucun appareil connecté à proximité.");
+                    else {
+                        reply("Je diffuse sur " + s.getString("name") + ".");
+                        Cast.send(b, s.getLong("pos"));
+                    }
+                });
+                return;
+            }
+            if (c.matches("^(arrete|stop|coupe|arreter)( la)? (diffusion|cast|tele|television|ecran).*") && Cast.castingTo != 0) {
+                Cast.stop();
+                reply("Diffusion arrêtée.");
+                return;
+            }
             // Message direct : « envoie salut à Mélissa », « écris je suis en retard à Paul », « envoie à Paul : salut »
             {
                 Matcher m3 = Pattern.compile("^(?:envoie|envoi|envoyer|ecris|ecrit|ecrire|envoie lui|dis|dit)(?: un message| un texto| un sms)? (?!a )(.+) (?:a|au) (.+)$").matcher(c);

@@ -107,6 +107,11 @@
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
 
+### Nouveautés 2.29.0
+- Retour à la police d'origine par défaut. La police lisse reste disponible en option (Réglages › affichage › « Police lisse (HD) »), maintenant nette à chaque taille de texte.
+- Lumi diffuse sur la télé : « mets la musique sur la télé » envoie le morceau ou la vidéo en cours sur l'écran CinemaTV le plus proche ; sinon elle dit qu'aucun appareil n'est connecté. « Arrête la diffusion » pour couper.
+- Avec CinemaTV 1.18.1 : le son de YouTube et YouTube Music revient sur le téléphone.
+
 ### Nouveautés 2.28.0
 - Police HD plus lisible : lettres un peu plus grandes et jamais plus fines que l'écran. Réglages › Luminosité et affichage › « Police lisse (HD) » pour revenir à la police d'origine.
 - Bouton Cast : gros bouton rond à droite, au-dessus de la barre de YouTube, enfin cliquable.

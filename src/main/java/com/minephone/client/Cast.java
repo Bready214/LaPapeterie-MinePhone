@@ -43,6 +43,31 @@ public final class Cast {
         for (int i = 0; i < l.size(); i++) screens.add(l.getCompound(i));
         screens.sort((a, b) -> Integer.compare(a.getInt("d"), b.getInt("d")));
         loading = false;
+        if (auto != null) {
+            var cb = auto;
+            auto = null;
+            open = false;
+            cb.accept(screens.isEmpty() ? null : screens.get(0));
+        }
+    }
+
+    private static java.util.function.Consumer<CompoundTag> auto;
+
+    /** Pour Lumi : cherche les écrans proches et rappelle avec le plus proche (null = aucun). */
+    public static void nearest(java.util.function.Consumer<CompoundTag> cb) {
+        auto = cb;
+        loading = true;
+        screens.clear();
+        CompoundTag t = new CompoundTag();
+        t.putString("a", "cast_list");
+        Net.toServer(t);
+    }
+
+    /** Le média du téléphone en cours (YouTube Music, YouTube…) : son navigateur, ou null. */
+    public static org.cef.browser.CefBrowser playingBrowser() {
+        for (var e : BackgroundMedia.all().values())
+            if (e.browser != null && videoId(e.browser.getURL()) != null) return e.browser;
+        return null;
     }
 
     /** Choix d'un écran : on demande d'abord à la page où en est la vidéo (réponse « MPCAST|secondes »). */
