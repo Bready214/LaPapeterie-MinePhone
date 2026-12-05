@@ -1,0 +1,652 @@
+package com.minephone.client;
+
+import com.minephone.MinePhone;
+import net.minecraft.client.Minecraft;
+import net.minecraft.nbt.CompoundTag;
+import com.minephone.network.Net;
+
+import javax.sound.sampled.AudioFormat;
+import javax.sound.sampled.AudioSystem;
+import javax.sound.sampled.SourceDataLine;
+import javax.sound.sampled.TargetDataLine;
+import java.io.File;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+
+/**
+ * Lumi, l'assistante vocale du téléphone. Tout est hors ligne :
+ * reconnaissance vocale Vosk (modèle français inclus dans le jar), voix Piper (voix neuronale « siwis », Windows),
+ * voix du système en secours ailleurs. Écoute « Lumi » quand un téléphone est dans l'inventaire.
+ */
+public final class Lumi {
+    private Lumi() {}
+
+    private static final String PACK = "1"; // à changer si les fichiers embarqués changent
+    private static final float RATE = 16000f;
+
+    /** État affiché (HUD et appli). */
+    public static volatile String state = "off"; // off, loading, idle, listening, thinking, speaking, error
+    public static volatile String heard = "", answer = "", error = "";
+    public static volatile long shownAt;
+    public static volatile float level;
+
+    private static volatile boolean want, pushToTalk;
+    private static volatile long awaitUntil;
+    private static volatile boolean speaking;
+    private static Thread worker;
+    private static Path dir;
+    private static final Random RND = new Random();
+
+    // ---------- Côté jeu (thread client) ----------
+
+    /** Appelé à chaque tick client. */
+    public static void tick() {
+        var mc = Minecraft.getInstance();
+        boolean has = false;
+        if (mc.player != null) {
+            var inv = mc.player.getInventory();
+            for (int i = 0; i < inv.getContainerSize() && !has; i++)
+                has = inv.getItem(i).getItem() instanceof com.minephone.item.PhoneItem;
+        }
+        boolean inCall = !ClientPhone.callState.isEmpty() && !ClientPhone.callState.equals("ended");
+        want = has && !inCall && (enabled() || pushToTalk) && mc.level != null;
+        if (want && worker == null) {
+            worker = new Thread(Lumi::run, "MinePhone-Lumi");
+            worker.setDaemon(true);
+            worker.start();
+        }
+        Runnable r;
+        while ((r = PENDING.poll()) != null) r.run();
+        Music.tick();
+    }
+
+    public static boolean enabled() {
+        return !ClientPhone.flag("lumiOff");
+    }
+
+    /** Bouton « parler » de l'appli : écoute directement une commande. */
+    public static void talk() {
+        pushToTalk = true;
+        awaitUntil = System.currentTimeMillis() + 8000;
+        show("listening", "", "Je t'écoute…");
+    }
+
+    private static final java.util.concurrent.ConcurrentLinkedQueue<Runnable> PENDING = new java.util.concurrent.ConcurrentLinkedQueue<>();
+
+    private static void onGame(Runnable r) {
+        PENDING.add(r);
+    }
+
+    private static void show(String st, String h, String a) {
+        state = st;
+        if (h != null) heard = h;
+        if (a != null) answer = a;
+        shownAt = System.currentTimeMillis();
+    }
+
+    // ---------- Fichiers embarqués ----------
+
+    private static Path dir() throws Exception {
+        if (dir != null) return dir;
+        Path d = Minecraft.getInstance().gameDirectory.toPath().resolve("minephone").resolve("lumi");
+        Path mark = d.resolve("version.txt");
+        if (!Files.exists(mark) || !Files.readString(mark).trim().equals(PACK)) {
+            Files.createDirectories(d);
+            unzip("model.zip", d.resolve("model"));
+            if (windows()) {
+                unzip("piper.zip", d);
+                copy("voice.onnx", d.resolve("voice.onnx"));
+                copy("voice.onnx.json", d.resolve("voice.onnx.json"));
+            }
+            Files.writeString(mark, PACK);
+        }
+        dir = d;
+        return d;
+    }
+
+    private static boolean windows() {
+        return System.getProperty("os.name", "").toLowerCase().contains("win");
+    }
+
+    private static InputStream res(String name) throws Exception {
+        InputStream in = Lumi.class.getResourceAsStream("/assets/minephone/lumi/" + name);
+        if (in == null) throw new IllegalStateException("fichier manquant : " + name);
+        return in;
+    }
+
+    private static void copy(String name, Path to) throws Exception {
+        try (InputStream in = res(name)) {
+            Files.copy(in, to, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    /** Décompresse en retirant le premier dossier de l'archive. */
+    private static void unzip(String name, Path to) throws Exception {
+        Files.createDirectories(to);
+        try (ZipInputStream z = new ZipInputStream(res(name))) {
+            ZipEntry e;
+            while ((e = z.getNextEntry()) != null) {
+                String n = e.getName().replace('\\', '/');
+                int i = n.indexOf('/');
+                if (i < 0 || i == n.length() - 1) continue;
+                Path p = to.resolve(n.substring(i + 1)).normalize();
+                if (!p.startsWith(to)) continue;
+                if (e.isDirectory()) Files.createDirectories(p);
+                else {
+                    Files.createDirectories(p.getParent());
+                    Files.copy(z, p, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                }
+            }
+        }
+    }
+
+    // ---------- Écoute (thread dédié) ----------
+
+    private static void run() {
+        try {
+            show("loading", "", "Préparation de Lumi…");
+            Path d = dir();
+            org.vosk.LibVosk.setLogLevel(org.vosk.LogLevel.WARNINGS);
+            org.vosk.Model model = new org.vosk.Model(d.resolve("model").toString());
+            org.vosk.Recognizer rec = new org.vosk.Recognizer(model, RATE);
+            AudioFormat fmt = new AudioFormat(RATE, 16, 1, true, false);
+            TargetDataLine line = null;
+            byte[] buf = new byte[3200];
+            show("idle", "", "");
+            while (true) {
+                if (!want) {
+                    if (line != null) {
+                        line.stop();
+                        line.close();
+                        line = null;
+                    }
+                    if (state.equals("listening") || state.equals("idle")) state = "off";
+                    Thread.sleep(400);
+                    continue;
+                }
+                if (line == null) {
+                    line = AudioSystem.getTargetDataLine(fmt);
+                    line.open(fmt, 16000);
+                    line.start();
+                    rec.reset();
+                    if (state.equals("off") || state.equals("loading")) state = "idle";
+                }
+                int n = line.read(buf, 0, buf.length);
+                if (n <= 0) continue;
+                if (speaking) { // on n'écoute pas sa propre voix
+                    rec.reset();
+                    continue;
+                }
+                long sum = 0;
+                for (int i = 0; i + 1 < n; i += 2) {
+                    int s = (short) ((buf[i] & 0xFF) | (buf[i + 1] << 8));
+                    sum += (long) s * s;
+                }
+                level = (float) Math.min(1, Math.sqrt(sum / (n / 2.0)) / 6000);
+                boolean awaiting = System.currentTimeMillis() < awaitUntil;
+                if (!awaiting && pushToTalk) pushToTalk = false;
+                if (awaiting && !state.equals("listening")) state = "listening";
+                if (!awaiting && state.equals("listening")) {
+                    show("idle", null, "");
+                }
+                if (rec.acceptWaveForm(buf, n)) {
+                    String text = text(rec.getResult());
+                    if (!text.isEmpty()) hear(text, awaiting);
+                } else if (awaiting) {
+                    String p = text(rec.getPartialResult(), "partial");
+                    if (!p.isEmpty()) {
+                        heard = p;
+                        shownAt = System.currentTimeMillis();
+                        awaitUntil = Math.max(awaitUntil, System.currentTimeMillis() + 2500);
+                    }
+                }
+            }
+        } catch (Throwable t) {
+            MinePhone.LOGGER.warn("Lumi indisponible : {}", t.toString());
+            error = t instanceof UnsatisfiedLinkError || t instanceof NoClassDefFoundError
+                    ? "Reconnaissance vocale non disponible sur ce système." : "Micro ou fichiers indisponibles.";
+            show("error", "", error);
+        }
+    }
+
+    private static String text(String json) {
+        return text(json, "text");
+    }
+
+    private static String text(String json, String key) {
+        Matcher m = Pattern.compile("\"" + key + "\"\\s*:\\s*\"(.*?)\"").matcher(json);
+        return m.find() ? m.group(1).trim() : "";
+    }
+
+    private static final Pattern WAKE = Pattern.compile("\\b(dis |dit |hey |h[eé] |ok )?(lumi|lumie|lumis|lumy|loumi|lou mi|lu mi|l'humi|humi|lumière|l'umi|lu mie)\\b");
+
+    private static void hear(String raw, boolean awaiting) {
+        String t = raw.toLowerCase();
+        if (awaiting) {
+            awaitUntil = 0;
+            pushToTalk = false;
+            Matcher w = WAKE.matcher(t);
+            String cmd = w.find() && w.start() < 4 ? t.substring(w.end()).trim() : t;
+            if (cmd.isEmpty()) {
+                wake();
+                return;
+            }
+            show("thinking", raw, "…");
+            onGame(() -> command(cmd));
+            return;
+        }
+        Matcher w = WAKE.matcher(t);
+        if (!w.find()) return;
+        String cmd = t.substring(w.end()).replaceFirst("^[ ,?]+", "").trim();
+        if (cmd.split(" ").length < 2) { // « Lumi ? » tout seul → « Oui ? »
+            wake();
+            return;
+        }
+        show("thinking", raw, "…");
+        onGame(() -> command(cmd));
+    }
+
+    private static void wake() {
+        String r = RND.nextInt(3) == 0 ? "Hum ?" : "Oui ?";
+        show("listening", "", r);
+        say(r, () -> awaitUntil = System.currentTimeMillis() + 7000);
+    }
+
+    // ---------- Commandes (thread client) ----------
+
+    private static String plain(String s) {
+        return Normalizer.normalize(s.toLowerCase(), Normalizer.Form.NFD).replaceAll("\\p{M}", "").replaceAll("[^a-z0-9 ]", " ")
+                .replaceAll("\\s+", " ").trim();
+    }
+
+    static void command(String cmd) {
+        String c = plain(cmd);
+        Matcher m;
+        if (nextCommand != null) {
+            var nc = nextCommand;
+            nextCommand = null;
+            if (!c.matches("^(annule|laisse tomber|rien|non)$")) nc.accept(original(cmd, c));
+            else reply("D'accord.");
+            return;
+        }
+        {
+            // Volume
+            if (c.matches(".*\\b(monte|augmente|plus fort|hausse|leve)\\b.*") && c.matches(".*\\b(son|volume|fort|musique)\\b.*")) {
+                volume(+20);
+                return;
+            }
+            if (c.matches(".*\\b(baisse|diminue|moins fort)\\b.*") && c.matches(".*\\b(son|volume|fort|musique)\\b.*")) {
+                volume(-20);
+                return;
+            }
+            if (c.matches(".*\\b(coupe|mute)\\b.*\\b(son|volume)\\b.*")) {
+                volume(-100);
+                return;
+            }
+            if (c.matches(".*\\b(arrete|stop|stoppe|coupe) (la |le )?(musique|morceau|chanson|lecture)\\b.*")) {
+                BackgroundMedia.stop("ytmusic");
+                reply("Musique arrêtée.");
+                return;
+            }
+            // Appel
+            if ((m = Pattern.compile("^(?:appelle|appeler|telephone a|telephoner a|passe un appel a|compose)(?: le numero)? (.+)$").matcher(c)).find()) {
+                String num = contact(m.group(1));
+                if (num == null) {
+                    reply("Je ne trouve pas " + m.group(1) + " dans tes contacts.");
+                    return;
+                }
+                if (needPhone()) return;
+                reply("J'appelle " + ClientPhone.name(num) + ".");
+                com.minephone.client.gui.apps.PhoneApp.call(num);
+                return;
+            }
+            // Message
+            m = Pattern.compile("^(?:envoie|envoyer|ecris|ecrire)(?: un)? (?:message|texto|sms|imessage)? ?a (.+?)(?: (?:pour (?:lui )?dire|disant|qui dit|dis lui|que|en disant) (.+))?$").matcher(c);
+            Matcher m2 = Pattern.compile("^(?:dis|dit) a (.+?) (?:que|qu) ?(.+)$").matcher(c);
+            if (m.find() || (m = m2).find()) {
+                String who = m.group(1), msg = m.group(2);
+                String num = null;
+                // le nom peut absorber le message (« envoie un message à Paul je suis en retard »)
+                String[] words = who.split(" ");
+                for (int k = words.length; k >= 1 && num == null; k--) {
+                    String cand = String.join(" ", java.util.Arrays.copyOfRange(words, 0, k));
+                    num = contact(cand);
+                    if (num != null && msg == null && k < words.length)
+                        msg = String.join(" ", java.util.Arrays.copyOfRange(words, k, words.length));
+                }
+                if (num == null) {
+                    reply("Je ne trouve pas " + who + " dans tes contacts.");
+                    return;
+                }
+                if (msg == null || msg.isBlank()) {
+                    String fnum = num, q = "Que veux-tu dire à " + ClientPhone.name(num) + " ?";
+                    nextCommand = text -> sendMsg(fnum, text);
+                    show("speaking", null, q);
+                    say(q, () -> {
+                        awaitUntil = System.currentTimeMillis() + 9000;
+                        pushToTalk = true;
+                    });
+                    return;
+                }
+                sendMsg(num, original(cmd, msg));
+                return;
+            }
+            // Musique
+            if ((m = Pattern.compile("^(?:mets|met|joue|lance|ecoute|ecouter|jouer|mettre)(?: moi)?(?: de la| la| le| du| les| des| un| une)?(?: musique| chanson| morceau| titre| album| playlist)?(?: de| du| des)? ?(.*)$").matcher(c)).find()
+                    && !c.startsWith("lance le gps") && !c.startsWith("lance l itineraire")) {
+                String q = m.group(1).replaceFirst("^(sur |avec )?youtube( music)?", "").replaceFirst(" sur youtube( music)?$", "").trim();
+                if (q.isEmpty()) q = "musique du moment";
+                reply("Je lance " + q + " sur YouTube Music.");
+                Music.play(q);
+                return;
+            }
+            // GPS
+            if ((m = Pattern.compile("^(?:emmene|amene|conduis|guide|dirige)(?: moi| nous)?(?: jusqu)? ?(?:a|au|aux|vers|chez|en|jusqu a)? (.+)$|^(?:aller|va|allons|itineraire|trajet|direction|navigation|gps)(?: jusqu)?(?: pour aller)? ?(?:a|au|aux|vers|chez|pour|jusqu a)? (.+)$|^(?:comment aller|comment je vais|ou est|ou se trouve) ?(?:a|au|aux|chez)? (.+)$").matcher(c)).find()) {
+                String q = m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : m.group(3);
+                destination(q);
+                return;
+            }
+            if (c.matches(".*\\b(arrete|annule|stop) (le |la )?(gps|guidage|navigation|itineraire|trajet)\\b.*")) {
+                Gps.stop();
+                reply("Guidage arrêté.");
+                return;
+            }
+            if (c.matches("^(merci|merci beaucoup|c est bon|rien|laisse tomber|non)$")) {
+                reply(c.startsWith("merci") ? "Avec plaisir !" : "D'accord.");
+                return;
+            }
+            if (c.matches(".*\\b(bonjour|salut|coucou|hello)\\b.*")) {
+                reply("Bonjour ! Que puis-je faire pour toi ?");
+                return;
+            }
+            if (c.matches(".*\\b(quelle heure|l heure)\\b.*")) {
+                var l = Minecraft.getInstance().level;
+                reply("Il est " + com.minephone.client.gui.Ui.hm(l == null ? 0 : l.getDayTime()).replace(":", " heures ") + ".");
+                return;
+            }
+            reply("Désolée, je n'ai pas compris. Tu peux me demander d'appeler, d'envoyer un message, de lancer une musique, un itinéraire ou de changer le volume.");
+        }
+    }
+
+    private static java.util.function.Consumer<String> nextCommand;
+
+    /** Retrouve le passage du texte d'origine (avec ses accents) correspondant à la version simplifiée. */
+    private static String original(String raw, String part) {
+        String r = raw.trim();
+        String[] rw = r.split("\\s+");
+        int n = part.split(" ").length;
+        if (n <= rw.length) {
+            String tail = String.join(" ", java.util.Arrays.copyOfRange(rw, rw.length - n, rw.length));
+            if (plain(tail).equals(part)) return Character.toUpperCase(tail.charAt(0)) + tail.substring(1);
+        }
+        return Character.toUpperCase(part.charAt(0)) + part.substring(1);
+    }
+
+    private static boolean needPhone() {
+        if (ClientPhone.id == null || !ClientPhone.unlocked) {
+            reply("Ouvre et déverrouille ton téléphone une première fois, puis redemande-moi.");
+            return true;
+        }
+        return false;
+    }
+
+    private static void sendMsg(String num, String text) {
+        if (needPhone()) return;
+        CompoundTag t = ClientPhone.action("send_msg");
+        t.putString("to", num);
+        t.putString("type", "text");
+        t.putString("text", text);
+        Net.toServer(t);
+        reply("Message envoyé à " + ClientPhone.name(num) + " : « " + text + " ».");
+    }
+
+    private static void volume(int d) {
+        int v = Math.max(0, Math.min(100, ClientPhone.setting("mediaVol", 80) + d));
+        ClientPhone.settings().putInt("mediaVol", v);
+        ClientPhone.saveSettings();
+        BackgroundMedia.applyVolumeAll();
+        reply(v == 0 ? "Son coupé." : "Volume à " + v + " %.");
+    }
+
+    /** Numéro d'un contact par son nom (approché), ou numéro dicté. */
+    private static String contact(String spoken) {
+        String q = plain(spoken).replaceFirst("^(a |chez |le |la |mon |ma )", "");
+        String digits = q.replaceAll("[^0-9]", "");
+        if (digits.length() == 10) return digits;
+        String best = null;
+        int bestD = 99;
+        for (String k : ClientPhone.contacts.getAllKeys()) {
+            String n = plain(ClientPhone.contacts.getString(k));
+            if (n.isEmpty()) continue;
+            int d = n.equals(q) ? 0 : (n.startsWith(q + " ") || n.split(" ")[0].equals(q)) ? 1 : lev(n, q);
+            if (d < bestD) {
+                bestD = d;
+                best = k;
+            }
+        }
+        return best != null && bestD <= Math.max(1, q.length() / 4) ? best : null;
+    }
+
+    private static int lev(String a, String b) {
+        int[] p = new int[b.length() + 1], c = new int[b.length() + 1];
+        for (int j = 0; j <= b.length(); j++) p[j] = j;
+        for (int i = 1; i <= a.length(); i++) {
+            c[0] = i;
+            for (int j = 1; j <= b.length(); j++)
+                c[j] = Math.min(Math.min(c[j - 1] + 1, p[j] + 1), p[j - 1] + (a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1));
+            int[] t = p;
+            p = c;
+            c = t;
+        }
+        return p[b.length()];
+    }
+
+    private static void destination(String spoken) {
+        String q = plain(spoken).replaceFirst("^(la |le |l |les |un |une )", "");
+        // Contact avec une adresse (« chez Paul »)
+        String num = contact(q);
+        if (num != null && ClientPhone.contactAddr.contains(num)) {
+            CompoundTag a = ClientPhone.contactAddr.getCompound(num);
+            go(a.getInt("x"), a.getInt("y"), a.getInt("z"), ClientPhone.name(num));
+            return;
+        }
+        if (q.matches("(la )?maison|chez moi|domicile")) {
+            for (CompoundTag f : GpsFavs.all())
+                if (plain(f.getString("name")).matches(".*(maison|domicile|chez moi).*")) {
+                    go(f.getInt("x"), f.getInt("y"), f.getInt("z"), f.getString("name"));
+                    return;
+                }
+        }
+        CompoundTag best = null;
+        int bestD = 99;
+        List<CompoundTag> all = new ArrayList<>(GpsFavs.all());
+        all.addAll(Gps.PLACES);
+        for (CompoundTag p : all) {
+            for (String key : new String[]{"name", "label"}) {
+                String n = plain(p.getString(key));
+                if (n.isEmpty()) continue;
+                int d = n.equals(q) ? 0 : n.contains(q) || q.contains(n) ? 1 : lev(n, q);
+                if (d < bestD) {
+                    bestD = d;
+                    best = p;
+                }
+            }
+        }
+        if (best != null && bestD <= Math.max(1, q.length() / 4)) {
+            String name = best.getString("label").isEmpty() ? best.getString("name") : best.getString("label");
+            go(best.getInt("x"), best.contains("y") ? best.getInt("y") : 64, best.getInt("z"), name);
+            return;
+        }
+        // Rue
+        Roads.Way way = null;
+        bestD = 99;
+        for (Roads.Way w : Roads.WAYS) {
+            String n = plain(w.name);
+            if (n.isEmpty()) continue;
+            int d = n.equals(q) ? 0 : n.contains(q) ? 1 : lev(n, q);
+            if (d < bestD) {
+                bestD = d;
+                way = w;
+            }
+        }
+        if (way != null && bestD <= Math.max(1, q.length() / 4)) {
+            int[] a = Roads.NODES.get(way.n[way.n.length / 2]);
+            if (a != null) {
+                go(a[0], a[1], a[2], way.label());
+                return;
+            }
+        }
+        reply("Je ne trouve pas « " + spoken + " » sur la carte.");
+    }
+
+    private static void go(int x, int y, int z, String name) {
+        Gps.start(x, y, z, name);
+        reply("C'est parti pour " + name + ".");
+    }
+
+    private static void reply(String text) {
+        show("speaking", null, text);
+        say(text, null);
+    }
+
+    // ---------- Voix ----------
+
+    private static final java.util.concurrent.ExecutorService VOICE = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "MinePhone-Lumi-voix");
+        t.setDaemon(true);
+        return t;
+    });
+
+    /** Fait parler Lumi (voix Piper), puis lance « after » (sur le thread de la voix). */
+    public static void say(String text, Runnable after) {
+        VOICE.submit(() -> {
+            speaking = true;
+            try {
+                if (!piper(text)) {
+                    try {
+                        com.mojang.text2speech.Narrator.getNarrator().say(text, true);
+                    } catch (Throwable ignored) {}
+                    Thread.sleep(Math.min(6000, 400 + text.length() * 60L));
+                }
+            } catch (Throwable ignored) {
+            } finally {
+                speaking = false;
+                if (state.equals("speaking")) state = want ? "idle" : "off";
+                if (after != null) after.run();
+            }
+        });
+    }
+
+    private static boolean piper(String text) {
+        try {
+            if (!windows()) return false;
+            Path d = dir();
+            File exe = d.resolve("piper.exe").toFile();
+            if (!exe.exists()) return false;
+            ProcessBuilder pb = new ProcessBuilder(exe.getAbsolutePath(), "--model", d.resolve("voice.onnx").toString(),
+                    "--output_raw", "--length_scale", "0.95", "--sentence_silence", "0.15", "-q");
+            pb.directory(d.toFile());
+            pb.redirectError(ProcessBuilder.Redirect.DISCARD);
+            Process p = pb.start();
+            try (OutputStream o = p.getOutputStream()) {
+                o.write(text.replace('\n', ' ').replace("«", "").replace("»", "").getBytes(StandardCharsets.UTF_8));
+                o.write('\n');
+            }
+            AudioFormat f = new AudioFormat(22050f, 16, 1, true, false);
+            SourceDataLine out = AudioSystem.getSourceDataLine(f);
+            out.open(f, 22050);
+            float vol = ClientPhone.setting("mediaVol", 80) / 100f;
+            out.start();
+            byte[] b = new byte[4410];
+            try (InputStream in = p.getInputStream()) {
+                int n;
+                while ((n = in.read(b)) > 0) {
+                    if ((n & 1) == 1) n--;
+                    for (int i = 0; i + 1 < n; i += 2) {
+                        int s = (int) ((short) ((b[i] & 0xFF) | (b[i + 1] << 8)) * Math.max(0.15f, vol));
+                        b[i] = (byte) s;
+                        b[i + 1] = (byte) (s >> 8);
+                    }
+                    out.write(b, 0, n);
+                }
+            }
+            out.drain();
+            out.close();
+            p.waitFor();
+            return true;
+        } catch (Throwable t) {
+            MinePhone.LOGGER.warn("Voix de Lumi indisponible : {}", t.toString());
+            return false;
+        }
+    }
+
+    // ---------- YouTube Music en arrière-plan ----------
+
+    static final class Music {
+        private static int autoplay;
+
+        static void play(String q) {
+            String url = "https://music.youtube.com/search?q=" + java.net.URLEncoder.encode(q, StandardCharsets.UTF_8);
+            var e = BackgroundMedia.get("ytmusic");
+            if (e != null) e.browser.loadURL(url);
+            else {
+                if (!com.cinemamod.mcef.MCEF.isInitialized()) {
+                    reply("Le lecteur n'est pas prêt, réessaie dans un instant.");
+                    return;
+                }
+                try {
+                    int w = 600, h = 1100;
+                    var b = com.cinemamod.mcef.MCEF.createBrowser(url, false, w, h);
+                    var tex = new net.minecraft.resources.ResourceLocation(MinePhone.MODID, "phone_browser/lumi" + System.nanoTime());
+                    var r = b.getRenderer();
+                    Minecraft.getInstance().getTextureManager().register(tex, new net.minecraft.client.renderer.texture.AbstractTexture() {
+                        @Override
+                        public int getId() {
+                            return r.getTextureID();
+                        }
+
+                        @Override
+                        public void load(net.minecraft.server.packs.resources.ResourceManager m) {}
+
+                        @Override
+                        public void releaseId() {}
+                    });
+                    BackgroundMedia.put("ytmusic", b, tex, w, h, "ytmusic");
+                } catch (Throwable t) {
+                    reply("Je n'arrive pas à ouvrir YouTube Music.");
+                    return;
+                }
+            }
+            autoplay = 400;
+        }
+
+        static void tick() {
+            if (autoplay <= 0) return;
+            autoplay--;
+            if (autoplay % 40 != 0 || autoplay > 360) return;
+            var e = BackgroundMedia.get("ytmusic");
+            if (e == null) {
+                autoplay = 0;
+                return;
+            }
+            // Clique « lecture » sur le meilleur résultat tant que rien ne joue
+            e.browser.executeJavaScript("(function(){var v=document.querySelector('video');if(v&&!v.paused&&v.currentTime>0)return;"
+                    + "var b=document.querySelector('ytmusic-card-shelf-renderer ytmusic-play-button-renderer,"
+                    + "ytmusic-shelf-renderer ytmusic-responsive-list-item-renderer ytmusic-play-button-renderer,"
+                    + "ytmusic-responsive-list-item-renderer ytmusic-play-button-renderer');"
+                    + "if(b){b.click();}else{var a=document.querySelector('ytmusic-responsive-list-item-renderer a[href*=\"watch\"]');if(a)a.click();}})();", "", 0);
+            BackgroundMedia.applyVolume(e.browser);
+        }
+    }
+}

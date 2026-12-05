@@ -107,6 +107,13 @@
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
 
+### Nouveautés 2.21.0 : Lumi, l'assistante vocale
+- Dis **« Lumi »** quand ton téléphone est dans l'inventaire ; « Lumi ? » seul et elle te répond « Oui ? » ou « Hum ? ».
+- Appels, messages, musique sur YouTube Music, destination GPS (lieux, rues, contacts avec adresse, favoris), volume.
+- Tout est hors ligne : reconnaissance [Vosk](https://alphacephei.com/vosk/) (modèle français *small 0.22*) et voix neuronale [Piper](https://github.com/rhasspy/piper) (*fr_FR-siwis-medium*, Windows). Sur Mac/Linux, la reconnaissance n'est pas incluse.
+- Appli **Lumi** par défaut : toucher l'orbe pour parler, interrupteur pour couper l'écoute.
+- Compiler avec Lumi : placer `vosk-0.3.45.jar` dans `lumi_dl/` et les fichiers `model.zip`, `piper.zip` (dossier `piper/` de Piper Windows), `voice.onnx`, `voice.onnx.json` dans `lumi_assets/assets/minephone/lumi/` (non versionnés).
+
 ### Nouveautés 2.20.2
 - **Mise à jour de MineOS** : à chaque nouvelle version du mod, le téléphone impose l'installation (téléchargement, installation, puis page des nouveautés, une seule fois par version). Version affichée dans Réglages. Texte des nouveautés : `src/main/resources/assets/minephone/nouveautes.txt`.
 - GPS : toucher la carte sur une adresse affiche l'adresse.

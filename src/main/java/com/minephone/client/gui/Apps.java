@@ -23,6 +23,7 @@ public final class Apps {
         add("settings", "Réglages", "Apple", "Réglages du téléphone", "Utilitaires", 0, true, SettingsApp::new);
         add("store", "Store", "Apple", "Télécharger des applications", "Utilitaires", 0, true, StoreApp::new);
         add("calculator", "Calculette", "Apple", "Calculatrice", "Utilitaires", 0, false, CalculatorApp::new);
+        add("lumi", "Lumi", "Apple", "Ton assistante vocale : dis « Lumi » !", "Utilitaires", 0, true, LumiApp::new);
         add("torch", "Lampe", "Apple", "Lampe torche", "Utilitaires", 0, true, TorchApp::new);
         add("notes", "Notes", "Apple", "Prends des notes", "Productivité", 0, false, NotesApp::new);
         add("minechats", "MineChats", "Mine Inc.", "Envoie des snaps éphémères et partage ta story. Les photos disparaissent après lecture !",
@@ -115,6 +116,14 @@ public final class Apps {
                 Ui.roundRect(g, x, y, s, s, r, 0xFF1C1C1E);
                 Ui.circle(g, x + (int) (22 * k), y + (int) (22 * k), (int) (5 * k), Ui.ORANGE);
                 glyph(g, "±", x - (int) (4 * k), y - (int) (4 * k), s, 0xFFFFFFFF, 1.3f);
+            }
+            case "lumi" -> {
+                Ui.roundRectV(g, x, y, s, s, r, 0xFF2B1055, 0xFF0B0B1E);
+                int c = s / 2;
+                Ui.circle(g, x + c, y + c, (int) (s * 0.32f), 0xFF7A5CFF);
+                Ui.circle(g, x + c - (int) (2 * k), y + c - (int) (2 * k), (int) (s * 0.24f), 0xFF34C8FF);
+                Ui.circle(g, x + c + (int) (2 * k), y + c + (int) (1 * k), (int) (s * 0.16f), 0xFFFF5CC8);
+                Ui.circle(g, x + c, y + c, (int) (s * 0.09f), 0xFFFFFFFF);
             }
             case "torch" -> {
                 Ui.roundRect(g, x, y, s, s, r, com.minephone.client.ClientPhone.torch ? 0xFFFFD60A : 0xFF2C2C2E);

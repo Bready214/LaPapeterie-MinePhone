@@ -22,7 +22,7 @@ public final class ServerPhone {
     private static final Map<UUID, Integer> SPAM = new HashMap<>();
 
     public static final List<String> DEFAULT_APPS = List.of("messages", "phone", "internet", "camera", "photos",
-            "settings", "store", "calculator", "notes", "mail", "calendrier", "torch");
+            "settings", "store", "calculator", "notes", "mail", "calendrier", "torch", "lumi");
 
     private ServerPhone() {}
 
@@ -48,6 +48,15 @@ public final class ServerPhone {
             if (!has) apps.add(StringTag.valueOf("torch"));
             t.put("apps", apps);
             t.putBoolean("torchApp", true);
+        }
+        // Assistant vocal Lumi ajouté aux téléphones existants (une seule fois)
+        if (!t.getBoolean("lumiApp")) {
+            ListTag apps = t.getList("apps", Tag.TAG_STRING);
+            boolean has = false;
+            for (Tag x : apps) has |= x.getAsString().equals("lumi");
+            if (!has) apps.add(StringTag.valueOf("lumi"));
+            t.put("apps", apps);
+            t.putBoolean("lumiApp", true);
         }
         // Calendrier ajouté aux téléphones existants (une seule fois)
         if (!t.getBoolean("calApp")) {

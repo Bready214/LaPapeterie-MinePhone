@@ -47,6 +47,7 @@ public final class ClientSetup {
 
         @SubscribeEvent
         public static void overlays(RegisterGuiOverlaysEvent e) {
+            e.registerAboveAll("lumi", (gui, g, pt, w, h) -> LumiHud.render(g, w, h));
             e.registerAboveAll("camera", (gui, g, pt, w, h) -> CameraMode.render(g, w, h));
             e.registerAbove(VanillaGuiOverlay.CHAT_PANEL.id(), "banners", (gui, g, pt, w, h) -> Banners.render(g, w, h));
         }
@@ -67,6 +68,7 @@ public final class ClientSetup {
             if (++volTick % 40 == 0) BackgroundMedia.applyVolumeAll();
             if (volTick % 5 == 0) Gps.tick();
             ClientBt.tick();
+            Lumi.tick();
             AirPods.tick();
             VideoCache.tick();
             VideoRecorder.tick();

@@ -1,10 +1,10 @@
-Plans (GPS)
-- Toucher la carte sur une adresse affiche l'adresse au lieu de « Point sur la carte ».
-- Clic gauche glissé pour déplacer, clic droit glissé pour tourner la carte ; boussole en aiguille.
-- Noms des rues écrits le long des routes ; volet repliable.
-- Favoris et partage de lieux dans Messages, MineChats et MineGram.
-- Carte de Xaero's World Map affichée telle quelle.
-Contacts
-- Adresse des contacts (avec ville et pays) : la toucher lance le GPS.
-Système
-- Mises à jour de MineOS : nouvelle page d'installation et nouveautés à chaque version.
+Lumi, ton assistante vocale
+- Dis « Lumi » quand ton téléphone est dans ton inventaire, puis demande ce que tu veux.
+- « Lumi ? » tout seul : elle te répond « Oui ? » et attend ta demande.
+- Appels : « Lumi, appelle Paul ».
+- Messages : « Lumi, envoie un message à Léa pour dire j'arrive ».
+- Musique : « Lumi, mets Daft Punk » lance YouTube Music.
+- GPS : « Lumi, emmène-moi à la mairie » ou « chez Paul ».
+- Volume : « Lumi, monte le son » ou « baisse le son ».
+- Voix naturelle et reconnaissance vocale hors ligne, rien n'est envoyé sur Internet.
+- L'appli Lumi permet aussi de parler en touchant l'orbe et de couper l'écoute.
