@@ -60,6 +60,35 @@ public final class XaeroMap {
         return ok;
     }
 
+    private static boolean shTried;
+    private static Method mEnsure, mBright, mLight;
+    private static java.lang.reflect.Field fShader;
+
+    /** Le shader « minimap_world_map » de Xaero, tel que l'utilise sa minimap. */
+    private static net.minecraft.client.renderer.ShaderInstance shader() {
+        try {
+            if (!shTried) {
+                shTried = true;
+                Class<?> ls = Class.forName("xaero.lib.client.graphics.shader.LibShaders");
+                mEnsure = ls.getMethod("ensureShaders");
+                fShader = ls.getField("MINIMAP_WORLD_MAP");
+                Class<?> wm = Class.forName("xaero.lib.client.graphics.shader.WorldMapShader");
+                mBright = wm.getMethod("setBrightness", float.class);
+                mLight = wm.getMethod("setWithLight", boolean.class);
+            }
+            if (fShader == null) return null;
+            mEnsure.invoke(null);
+            Object s = fShader.get(null);
+            if (s == null) return null;
+            mBright.invoke(s, 1f);
+            mLight.invoke(s, false);
+            return (net.minecraft.client.renderer.ShaderInstance) s;
+        } catch (Throwable e) {
+            fShader = null;
+            return null;
+        }
+    }
+
     public static boolean available() {
         return init() && processor() != null;
     }
@@ -93,9 +122,11 @@ public final class XaeroMap {
             double bx0 = cx - w / 2.0 / ppb, bz0 = cz - h / 2.0 / ppb, bx1 = cx + w / 2.0 / ppb, bz1 = cz + h / 2.0 / ppb;
             int c0x = (int) Math.floor(bx0 / 64), c1x = (int) Math.floor(bx1 / 64), c0z = (int) Math.floor(bz0 / 64), c1z = (int) Math.floor(bz1 / 64);
             g.flush();
-            RenderSystem.setShader(GameRenderer::getPositionTexShader);
+            // Shader de carte de Xaero (xaerolib) : l'alpha des textures code la lumière, pas la transparence
+            net.minecraft.client.renderer.ShaderInstance sh = shader();
+            if (sh != null) RenderSystem.setShader(() -> sh);
+            else RenderSystem.setShader(GameRenderer::getPositionTexShader);
             RenderSystem.setShaderColor(1, 1, 1, 1);
-            // L'alpha des textures Xaero ne sert pas à la transparence (il code le relief) : pas de mélange
             RenderSystem.disableBlend();
             Matrix4f m = g.pose().last().pose();
             float size = 64 * ppb;

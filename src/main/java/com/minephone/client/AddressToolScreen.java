@@ -33,7 +33,24 @@ public class AddressToolScreen extends Screen {
         var mc = Minecraft.getInstance();
         String dim = mc.level == null ? "" : mc.level.dimension().location().toString();
         streets = Roads.near(dim, x + 0.5, y, z + 0.5, 64);
+        // Clic sur (ou tout près d') un numéro déjà posé : on l'ouvre en modification
+        CompoundTag best = null;
+        double bd = 3.5;
+        for (CompoundTag p : Gps.PLACES) {
+            if (!p.contains("way") || !p.getString("dim").equals(dim)) continue;
+            double d = Math.sqrt(Math.pow(p.getInt("x") - x, 2) + Math.pow(p.getInt("y") - 1 - y, 2) + Math.pow(p.getInt("z") - z, 2));
+            if (d < bd) {
+                bd = d;
+                best = p;
+            }
+        }
+        if (best != null) {
+            for (int i = 0; i < streets.size(); i++) if (streets.get(i).id == best.getLong("way")) street = i;
+            pending = best;
+        }
     }
+
+    private CompoundTag pending;
 
     public static void open(int x, int y, int z) {
         Minecraft.getInstance().setScreen(new AddressToolScreen(x, y, z));
@@ -126,6 +143,11 @@ public class AddressToolScreen extends Screen {
             }).bounds(rx + 134, 202, 20, 16).build());
         }
         addRenderableWidget(Button.builder(Component.literal("Fermer"), b -> onClose()).bounds(cx - 50, height - 26, 100, 20).build());
+        if (pending != null) {
+            CompoundTag p = pending;
+            pending = null;
+            edit(p);
+        }
     }
 
     private void keep() {

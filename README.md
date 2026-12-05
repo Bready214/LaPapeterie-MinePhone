@@ -107,6 +107,10 @@
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
 
+### Nouveautés 2.19.6
+- Carte GPS rendue avec le shader de carte de Xaero (le même que sa minimap) : terrain identique à la World Map.
+- Outil Adresses : clic droit sur un numéro déjà posé → il s'ouvre en modification (numéro, complément, nom, suppression).
+
 ### Nouveautés 2.19.5
 - Carte Xaero dans le GPS : terrain complet (plus seulement les villages).
 - Zoom à la molette partout sur la carte (centré sur la souris), 10 niveaux de ×0,125 à ×4.
