@@ -119,9 +119,23 @@ public class SettingsWin extends Win {
                     if (os.setting("wall", 0) == i) Pc.outline(g, tx - 1, cy - 1, tw + 2, tw * 2 / 3 + 2, Pc.accent());
                     Pc.scaled(g, names[i], tx, cy + tw * 2 / 3 + 2, 0.6f, os.sub());
                     int k = i;
-                    os.hit(tx, cy, tw, tw * 2 / 3, () -> setInt("wall", k));
+                    os.hit(tx, cy, tw, tw * 2 / 3, () -> {
+                        setInt("wall", k);
+                        os.set.putLong("wallPhoto", 0); // un fond prédéfini remplace la photo
+                        os.save();
+                    });
                 }
                 cy += tw * 2 / 3 + 14;
+                // photo personnelle en fond d'écran
+                long wp = os.set.getLong("wallPhoto");
+                os.button(g, "Choisir une photo…", cx, cy, 104, 14, false, () -> os.openApp("photos"));
+                os.button(g, "Importer depuis le PC…", cx + 108, cy, 124, 14, true, () -> ImageImport.pick(os, true));
+                if (wp > 0) os.button(g, "Retirer la photo", cx + 236, cy, 90, 14, false, () -> {
+                    os.set.putLong("wallPhoto", 0);
+                    os.save();
+                });
+                if (!ImageImport.status.isEmpty()) Pc.scaled(g, ImageImport.status, cx, cy + 16, 0.65f, os.sub());
+                cy += 26;
                 cy = row(g, "Mode sombre", "Thème des fenêtres et applications", os.dark(), () -> toggle("light"), cx, cy, cw);
                 Pc.text(g, "Couleur d'accentuation", cx, cy + 2, os.sub());
                 int[] cols = {0xFF0067C0, 0xFF8764B8, 0xFF00B294, 0xFFE81123, 0xFFFF8C00, 0xFF498205};

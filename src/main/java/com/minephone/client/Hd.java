@@ -24,7 +24,7 @@ public final class Hd {
      */
     static ResourceLocation current() {
         double gs = Minecraft.getInstance().getWindow().getGuiScale();
-        float want = (float) (gs * 0.7);
+        float want = (float) (gs * 0.5); // jamais plus fin que l'écran : pas de traits perdus
         int best = 0;
         for (int i = 0; i < OSV.length; i++) if (Math.abs(OSV[i] - want) < Math.abs(OSV[best] - want)) best = i;
         return new ResourceLocation("minephone", OS[best]);
@@ -40,10 +40,8 @@ public final class Hd {
     @SuppressWarnings("unchecked")
     public static Font font() {
         Minecraft mc = Minecraft.getInstance();
-        if (font != null) {
-
-            return font;
-        }
+        if (ClientPhone.flag("pixelFont")) return mc.font; // Réglages › Police lisse désactivée
+        if (font != null) return font;
         if (failed) return mc.font;
         try {
             FontManager fm = null;

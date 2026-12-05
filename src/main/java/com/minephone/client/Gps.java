@@ -475,6 +475,14 @@ public final class Gps {
         if (!voice) return;
         lastSpoken = System.currentTimeMillis();
         // voix de Lumi (Piper), au volume « Médias » du téléphone ; la musique baisse pendant l'annonce
-        Lumi.say(text, null);
+        Lumi.say(spoken(text), null);
+    }
+
+    /** « 330 m » → « 330 mètres », « 1,2 km » → « 1,2 kilomètres » : la voix lit les unités en entier. */
+    static String spoken(String t) {
+        t = t.replaceAll("([0-9]+(?:[.,][0-9]+)?) ?km/h", "$1 kilomètres heure");
+        t = t.replaceAll("(^|[^0-9,.])1 ?km(?![a-z])", "$11 kilomètre").replaceAll("([0-9]+(?:[.,][0-9]+)?) ?km(?![a-z])", "$1 kilomètres");
+        t = t.replaceAll("(^|[^0-9,.])1 ?m(?![a-zè])", "$11 mètre").replaceAll("([0-9]+) ?m(?![a-zè])", "$1 mètres");
+        return t.replaceAll("([0-9])[.]([0-9])", "$1,$2");
     }
 }

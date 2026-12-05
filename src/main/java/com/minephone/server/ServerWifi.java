@@ -305,6 +305,27 @@ public final class ServerWifi {
                 r.putLongArray("photos", pc.data.getLongArray("photos"));
                 send(p, "pc_photos", r);
             }
+            case "pc_photo_import" -> {
+                // image importée depuis l'ordinateur réel du joueur (JPEG déjà réduit côté client)
+                if (pc == null) return;
+                byte[] img = t.getByteArray("img");
+                if (img.length < 100 || img.length > 64000) return;
+                long pid = PhoneData.get(p.server).storePhoto(img);
+                if (pid < 0) return;
+                long[] old = pc.data.getLongArray("photos");
+                long[] n = java.util.Arrays.copyOf(old, old.length + 1);
+                n[old.length] = pid;
+                pc.data.putLongArray("photos", n);
+                pc.setChanged();
+                CompoundTag r = new CompoundTag();
+                r.putLongArray("photos", n);
+                send(p, "pc_photos", r);
+                if (t.getBoolean("wall")) {
+                    CompoundTag w = new CompoundTag();
+                    w.putLong("pid", pid);
+                    send(p, "pc_wall_photo", w);
+                }
+            }
             case "pc_photo_del" -> {
                 if (pc == null) return;
                 long pid = t.getLong("pid");

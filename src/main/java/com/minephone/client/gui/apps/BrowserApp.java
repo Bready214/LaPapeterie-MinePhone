@@ -265,12 +265,15 @@ public class BrowserApp extends App {
         if (browser == null) return;
         boolean video = com.minephone.client.Cast.videoId(browser.getURL()) != null;
         boolean casting = com.minephone.client.Cast.castingTo != 0;
+        castChip = null;
         if (!video && !casting && !com.minephone.client.Cast.open) return;
-        // pastille flottante en haut à droite
-        int cx = bx + bw - 24, cy = by + 6;
-        Ui.roundRect(g, cx, cy, 20, 15, 7, casting ? 0xE01A73E8 : 0xB0000000);
-        castIcon(g, cx + 4, cy + 3, 0xFFFFFFFF);
-        os.hit(cx, cy, 20, 15, () -> {
+        // bouton flottant à droite, au-dessus de la barre du bas de YouTube (hors des icônes du lecteur)
+        int cx = bx + bw - 30, cy = by + bh - 64;
+        castChip = new int[]{cx, cy, 24, 24};
+        Ui.circle(g, cx + 12, cy + 12, 13, 0x50000000);
+        Ui.circle(g, cx + 12, cy + 12, 12, casting ? 0xFF1A73E8 : 0xF0202124);
+        castIcon(g, cx + 6, cy + 7, 0xFFFFFFFF);
+        os.hit(cx, cy, 24, 24, () -> {
             if (com.minephone.client.Cast.open) com.minephone.client.Cast.open = false;
             else com.minephone.client.Cast.ask();
         });
@@ -311,7 +314,12 @@ public class BrowserApp extends App {
 
     // ---------- Entrées transmises au navigateur ----------
 
+    /** Pastille « cast » affichée (zone à ne pas transmettre à la page). */
+    private int[] castChip;
+
     private boolean inside(double mx, double my) {
+        if (com.minephone.client.Cast.open) return false; // feuille de choix d'écran ouverte : rien ne passe à la page
+        if (castChip != null && Ui.in(mx, my, castChip[0] - 2, castChip[1] - 2, castChip[2] + 4, castChip[3] + 4)) return false;
         return browser != null && Ui.in(mx, my, bx, by, bw, bh);
     }
 

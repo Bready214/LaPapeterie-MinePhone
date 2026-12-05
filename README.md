@@ -107,6 +107,13 @@
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
 
+### Nouveautés 2.28.0
+- Police HD plus lisible : lettres un peu plus grandes et jamais plus fines que l'écran. Réglages › Luminosité et affichage › « Police lisse (HD) » pour revenir à la police d'origine.
+- Bouton Cast : gros bouton rond à droite, au-dessus de la barre de YouTube, enfin cliquable.
+- Le GPS dit « 330 mètres » et « 1,2 kilomètres » en entier.
+- Lumi : « mets Ciel de Gims » lance bien la musique (ne répond plus la météo).
+- Ordinateur : photo personnelle en fond d'écran (Paramètres › Personnalisation) et import d'images depuis ton vrai PC (Photos › « Importer depuis le PC… »).
+
 ### Nouveautés 2.27.1
 - Lumi comprend les messages dits directement : « envoie salut à Mélissa », « écris j'arrive à Paul ».
 

@@ -50,6 +50,7 @@ public final class ClientWifi {
                 boxAt = System.currentTimeMillis();
             }
             case "pc_photos" -> pcPhotos = t.getLongArray("photos");
+            case "pc_wall_photo" -> com.minephone.client.pc.ImageImport.wallReceived(t.getLong("pid"));
             default -> {}
         }
     }

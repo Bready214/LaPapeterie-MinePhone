@@ -648,7 +648,9 @@ public final class Lumi {
                 nearest(c);
                 return;
             }
-            if (siri(c)) return;
+            // « mets Ciel de Gims » : une demande de musique, pas la météo (le titre peut contenir n'importe quel mot)
+            boolean musicAsk = c.matches("^(mets|met|mais|mes|joue|ecoute|mettre|jouer)\\b.*") && !c.matches(".*\\b(son|volume|minuteur|lampe|torche|gps)\\b.*");
+            if (!musicAsk && siri(c)) return;
             // Volume précis : « mets le son à 15 % », « volume à quinze pour cent »
             if (c.matches(".*\\b(son|volume)\\b.*") && (c.matches(".*\\bpour ?cent.*") || c.matches(".*\\b(son|volume) (a|est|et|au|de) .*") || c.matches(".*[0-9].*"))) {
                 int v = spokenNumber(c.replaceFirst("^.*?\\b(son|volume)\\b", ""));
@@ -1153,6 +1155,8 @@ public final class Lumi {
     }
 
     private static boolean fuzzyCustom(String c) {
+        // une demande de musique contient un titre libre : pas de rapprochement approximatif
+        if (c.matches("^(mets|met|mais|mes|joue|ecoute|mettre|jouer)\\b.*")) return false;
         java.util.List<String> heard = words(c);
         CompoundTag best = null;
         double bs = 0;

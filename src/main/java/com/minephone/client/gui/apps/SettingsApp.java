@@ -371,6 +371,10 @@ public class SettingsApp extends App {
             set("zoom", !ClientPhone.flag("zoom"));
             os.init(Minecraft.getInstance(), os.width, os.height);
         });
+        toggleRow(g, Ui.BLUE, "A", "Police lisse (HD)", !ClientPhone.flag("pixelFont"), () -> {
+            set("pixelFont", !ClientPhone.flag("pixelFont"));
+            os.init(Minecraft.getInstance(), os.width, os.height);
+        });
     }
 
     private void wall(GuiGraphics g) {

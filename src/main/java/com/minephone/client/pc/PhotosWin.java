@@ -58,11 +58,13 @@ public class PhotosWin extends Win {
         Pc.scaled(g, "Galerie", x + 8, y + 6, 1.2f, os.fg());
         Pc.scaled(g, ph.length + " photo(s) reçue(s) du téléphone", x + 8, y + 20, 0.7f, os.sub());
         os.button(g, "Actualiser", x + w - 66, y + 5, 60, 13, false, this::refresh);
+        os.button(g, "Importer depuis le PC…", x + w - 192, y + 5, 120, 13, true, () -> ImageImport.pick(os, false));
+        if (!ImageImport.status.isEmpty()) Pc.scaled(g, ImageImport.status, x + w - 192, y + 20, 0.65f, os.sub());
         int top = y + 30, cell = (w - 16) / 4;
         os.pushClip(g, x, top, x + w, y + h);
         if (ph.length == 0) {
             int ty = top + 10;
-            for (String l : Pc.wrap("Aucune photo. Sur le téléphone, connecte-toi au Wi-Fi de la même box, ouvre une photo puis touche « Envoyer au PC ».", w - 20)) {
+            for (String l : Pc.wrap("Aucune photo. Importe une image depuis ton PC, ou sur le téléphone : Wi-Fi de la même box, ouvre une photo puis « Envoyer au PC ».", w - 20)) {
                 Pc.text(g, l, x + 10, ty, os.sub());
                 ty += 10;
             }
