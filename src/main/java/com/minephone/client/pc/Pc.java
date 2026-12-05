@@ -17,8 +17,11 @@ public final class Pc {
         return accent;
     }
 
+    /** Réglages › Écran › Police : police Minecraft d'origine (par défaut) ou police lisse. */
+    public static boolean smooth;
+
     public static Font font() {
-        return com.minephone.client.Hd.font();
+        return smooth ? com.minephone.client.Hd.smooth() : net.minecraft.client.Minecraft.getInstance().font;
     }
 
     public static void round(GuiGraphics g, int x, int y, int w, int h, int r, int c) {

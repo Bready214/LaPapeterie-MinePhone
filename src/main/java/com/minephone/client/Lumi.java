@@ -450,6 +450,9 @@ public final class Lumi {
             "quelle heure est il", "plus proche", "la plus proche", "le plus proche", "combien font", "combien fait", "plus", "moins", "fois", "divisé par", "racine de", "pour cent de", "minuteur", "minutes", "secondes", "météo", "quel temps fait il", "pile ou face", "lance un dé", "raconte moi une blague", "où suis je", "mille", "soixante", "soixante dix", "quatre vingt", "quel jour on est", "quel jour sommes nous", "on est quel jour", "quelle date", "la date", "qu'est ce que tu sais faire", "tu sais faire quoi", "que sais tu faire", "aide moi", "s'il te plaît", "est ce que", "tu peux", "bonjour", "salut", "ouvre", "ouvre moi", "ouvrir", "démarre", "affiche", "l'application", "l'appli", "appareil photo", "l'appareil photo", "la caméra", "allume", "éteins", "la lampe", "la lampe torche", "la torche", "le flash",
             "rue", "avenue", "boulevard", "place", "chemin", "allée", "impasse", "route", "quai", "la", "le", "les", "l'", "bis",
             "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze", "douze", "treize", "quatorze", "quinze",
+            "sur la télé", "sur la télévision", "sur la tv", "sur l'écran", "sur le cinéma", "la télé", "la télévision", "l'écran", "télé", "écran",
+            "mets la musique sur la télé", "mets la vidéo sur la télé", "envoie la musique sur la télé", "envoie la vidéo sur la télé", "diffuse", "diffuse sur la télé",
+            "caste", "cast", "caste sur la télé", "la vidéo", "arrête la diffusion", "arrête le cast", "stop la diffusion",
             "seize", "dix sept", "dix huit", "dix neuf", "vingt", "trente", "quarante", "cinquante", "cent"};
 
     private static void updateGrammar() {
@@ -527,6 +530,7 @@ public final class Lumi {
         cmd = cmd.replaceFirst("(?i)^(oui|non|ben|bah|euh) ", "");
         if (custom(cmd, c)) return;
         if (freeText != null && custom(freeText, plain(freeText))) return;
+        if (castCmd(c)) return;
         // phrase de Lumi Studio à peu près reconnue (un mot mal entendu, un article en trop…)
         if (fuzzyCustom(c) || (freeText != null && fuzzyCustom(plain(freeText)))) return;
         // « ouvre / lance l'appli X »
@@ -565,28 +569,6 @@ public final class Lumi {
                 if (needPhone()) return;
                 reply("J'appelle " + ClientPhone.name(num) + ".");
                 com.minephone.client.gui.apps.PhoneApp.call(num);
-                return;
-            }
-            // Cast : « mets la musique sur la télé », « envoie la vidéo sur l'écran », « diffuse sur la télé »
-            if (c.matches(".*\\b(sur|vers|a) (la |l |les |le )?(tele|television|tv|ecran|ecrans|cinema|enceinte|enceintes)\\b.*")
-                    && c.matches("^(mets|met|mais|envoie|envoi|diffuse|cast|caste|passe|lance|joue|transfere|balance).*")) {
-                var b = Cast.playingBrowser();
-                if (b == null) {
-                    reply("Aucune musique ni vidéo en cours à diffuser.");
-                    return;
-                }
-                Cast.nearest(s -> {
-                    if (s == null) reply("Aucun appareil connecté à proximité.");
-                    else {
-                        reply("Je diffuse sur " + s.getString("name") + ".");
-                        Cast.send(b, s.getLong("pos"));
-                    }
-                });
-                return;
-            }
-            if (c.matches("^(arrete|stop|coupe|arreter)( la)? (diffusion|cast|tele|television|ecran).*") && Cast.castingTo != 0) {
-                Cast.stop();
-                reply("Diffusion arrêtée.");
                 return;
             }
             // Message direct : « envoie salut à Mélissa », « écris je suis en retard à Paul », « envoie à Paul : salut »
@@ -1200,6 +1182,31 @@ public final class Lumi {
     }
 
     /** « ouvre l'appareil photo », « lance YouTube », « démarre les réglages »… */
+    /** « mets la musique sur la télé », « caste la vidéo », « arrête la diffusion ». */
+    private static boolean castCmd(String c) {
+        if (c.matches("^(arrete|stop|stoppe|coupe|arreter)( la| le)? (diffusion|cast|tele|television|tv|ecran)\\b.*") && Cast.castingTo != 0) {
+            Cast.stop();
+            reply("Diffusion arrêtée.");
+            return true;
+        }
+        boolean target = c.matches(".*\\b(sur|vers|a|dans) (la |l |les |le |mon |ma )?(tele|teles|television|tv|ecran|ecrans|cinema|enceinte|enceintes|projecteur)\\b.*");
+        boolean verb = c.matches(".*\\b(mets|met|mais|mettre|envoie|envoi|envoyer|diffuse|diffuser|cast|caste|caster|passe|lance|joue|transfere|balance|partage)\\b.*");
+        if (!(target && verb) && !c.matches("^(cast|caste|caster|diffuse|diffuser)\\b.*")) return false;
+        var b = Cast.playingBrowser();
+        if (b == null) {
+            reply("Aucune musique ni vidéo en cours à diffuser.");
+            return true;
+        }
+        Cast.nearest(sc -> {
+            if (sc == null) reply("Aucun appareil connecté à proximité.");
+            else {
+                reply("Je diffuse sur " + sc.getString("name") + ".");
+                Cast.send(b, sc.getLong("pos"));
+            }
+        });
+        return true;
+    }
+
     private static boolean openApp(String c) {
         Matcher m = Pattern.compile("^(?:ouvre|ouvrir|ouvres|lance|demarre|affiche|va sur|montre)(?: moi)? (?:l application |l appli |l app |application |appli )?(.+)$").matcher(c);
         if (!m.find()) return false;
@@ -1442,7 +1449,10 @@ public final class Lumi {
     }
 
     private static final String[] NUM = {"zero", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix",
-            "onze", "douze", "treize", "quatorze", "quinze", "seize", "dix sept", "dix huit", "dix neuf", "vingt"};
+            "onze", "douze", "treize", "quatorze", "quinze", "sur la télé", "sur la télévision", "sur la tv", "sur l'écran", "sur le cinéma", "la télé", "la télévision", "l'écran", "télé", "écran",
+            "mets la musique sur la télé", "mets la vidéo sur la télé", "envoie la musique sur la télé", "envoie la vidéo sur la télé", "diffuse", "diffuse sur la télé",
+            "caste", "cast", "caste sur la télé", "la vidéo", "arrête la diffusion", "arrête le cast", "stop la diffusion",
+            "seize", "dix sept", "dix huit", "dix neuf", "vingt"};
 
     /** « deux rue de la paix » → « 2 rue de la paix » (numéros de maison dictés). */
     private static String numbers(String q) {

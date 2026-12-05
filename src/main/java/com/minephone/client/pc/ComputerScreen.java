@@ -115,6 +115,7 @@ public class ComputerScreen extends Screen {
         this.tower = tower;
         ClientEco.request();
         Pc.accent = set.contains("accent") ? set.getInt("accent") : 0xFF0067C0;
+        Pc.smooth = set.getBoolean("hdFont");
     }
 
     // ---------- Réglages ----------
@@ -234,9 +235,14 @@ public class ComputerScreen extends Screen {
     /** Échelle virtuelle quand l'interface de Minecraft est trop grande (tout reste accessible). */
     private float k = 1;
 
+    public void refreshFont() {
+        this.font = Pc.font();
+    }
+
     @Override
     protected void init() {
-        this.font = com.minephone.client.Hd.font();
+        Pc.smooth = set.getBoolean("hdFont");
+        this.font = Pc.font();
         if (minecraft != null && !embedded) {
             int rw = minecraft.getWindow().getGuiScaledWidth(), rh = minecraft.getWindow().getGuiScaledHeight();
             k = 1; // la taille d'interface est adaptée par GuiFit (texte net)
@@ -316,7 +322,7 @@ public class ComputerScreen extends Screen {
         ComputerScreen s = new ComputerScreen(mc.player == null ? BlockPos.ZERO : mc.player.blockPosition(), new CompoundTag(), false, false);
         s.embedded = true;
         s.minecraft = mc;
-        s.font = com.minephone.client.Hd.font();
+        s.font = Pc.font();
         w.os = s;
         s.embeddedWin = w;
         s.wins.add(w);

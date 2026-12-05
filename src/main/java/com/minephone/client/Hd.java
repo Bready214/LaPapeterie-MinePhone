@@ -54,6 +54,13 @@ public final class Hd {
     public static Font font() {
         Minecraft mc = Minecraft.getInstance();
         if (!ClientPhone.flag("hdFont")) return mc.font; // police lisse : option (Réglages › Police lisse)
+        return smooth();
+    }
+
+    /** Police lisse, sans regarder le réglage du téléphone (l'ordinateur a son propre réglage). */
+    @SuppressWarnings("unchecked")
+    public static Font smooth() {
+        Minecraft mc = Minecraft.getInstance();
         if (font != null) return font;
         if (failed) return mc.font;
         try {

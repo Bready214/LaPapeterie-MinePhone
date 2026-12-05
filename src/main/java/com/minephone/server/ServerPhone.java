@@ -362,7 +362,7 @@ public final class ServerPhone {
             return;
         }
         // Galerie : liée au téléphone (pas à la SIM), marche sans carte SIM.
-        if (a.equals("photo_up") || a.equals("photo_del") || a.equals("photo_keep")) {
+        if (a.equals("photo_up") || a.equals("photo_del") || a.equals("photo_keep") || a.equals("photo_bt")) {
             if (!deviceOk(p, phone)) {
                 send(p, "device_locked", new CompoundTag());
                 return;
@@ -383,6 +383,16 @@ public final class ServerPhone {
                 r.putLong("pid", pid);
                 r.put("ctx", t.getCompound("ctx"));
                 send(p, "photo_saved", r);
+            } else if (a.equals("photo_bt")) {
+                // Photo envoyée depuis un ordinateur par Bluetooth
+                long pid = t.getLong("pid");
+                if (pid <= 0 || data.photo(pid) == null) return;
+                if (java.util.Arrays.stream(data.galleryOf(gk)).anyMatch(x -> x == pid)) {
+                    toast(p, "Photo déjà sur le téléphone");
+                    return;
+                }
+                data.addToGallery(gk, pid);
+                toast(p, "Photo reçue par Bluetooth");
             } else if (a.equals("photo_keep")) {
                 // Photo reçue (message, discussion) enregistrée dans la galerie de ce téléphone
                 long pid = t.getLong("pid");

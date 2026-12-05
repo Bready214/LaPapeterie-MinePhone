@@ -42,11 +42,16 @@ public class PhotosWin extends Win {
             os.button(g, "‹ Retour", x + 6, y + h - 20, 56, 14, false, () -> view = 0);
             os.button(g, "Imprimer", x + 66, y + h - 20, 54, 14, false,
                     () -> ClientWifi.print(os.pos.asLong(), "photo", "Photo", "", v));
-            os.button(g, "Fond d'écran", x + w / 2 - 36 + 20, y + h - 20, 72, 14, true, () -> {
+            os.button(g, "Vers le tél.", x + 124, y + h - 20, 62, 14, false, () -> {
+                CompoundTag t = com.minephone.client.ClientPhone.action("photo_bt");
+                t.putLong("pid", v);
+                com.minephone.network.Net.toServer(t);
+            });
+            os.button(g, "Fond d'écran", x + 190, y + h - 20, 60, 14, true, () -> {
                 os.set.putLong("wallPhoto", v);
                 os.save();
             });
-            os.button(g, "Supprimer", x + w - 66, y + h - 20, 60, 14, false, () -> {
+            os.button(g, "Supprimer", x + w - 56, y + h - 20, 50, 14, false, () -> {
                 CompoundTag t = new CompoundTag();
                 t.putLong("pc", os.pos.asLong());
                 t.putLong("pid", v);

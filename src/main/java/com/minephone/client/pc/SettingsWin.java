@@ -63,6 +63,11 @@ public class SettingsWin extends Win {
             case "display" -> {
                 cy = slider(g, "Luminosité", "bright", 100, 15, cx, cy, cw, mx, my);
                 cy = row(g, "Éclairage nocturne", "Teinte plus chaude pour reposer les yeux", os.set.getBoolean("night"), () -> toggle("night"), cx, cy, cw);
+                cy = row(g, "Police lisse", "Désactivée : police Minecraft d'origine", os.set.getBoolean("hdFont"), () -> {
+                    toggle("hdFont");
+                    Pc.smooth = os.set.getBoolean("hdFont");
+                    os.refreshFont();
+                }, cx, cy, cw);
             }
             case "sound" -> cy = slider(g, "Volume principal", "vol", 70, 0, cx, cy, cw, mx, my);
             case "network" -> {
