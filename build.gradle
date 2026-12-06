@@ -139,8 +139,9 @@ configurations {
 dependencies {
     // JCodec (Java pur) : encodage et lecture des vidéos MP4 H.264, inclus dans le jar.
     shade "org.jcodec:jcodec:0.2.5"
-    // Lumi : reconnaissance vocale hors ligne (Vosk). Le jar est dans lumi_dl/ (non versionné, voir README).
+    // Lumi : reconnaissance vocale hors ligne (Vosk) : jar local de lumi_dl/ s'il existe, sinon Maven Central (JNA fourni par Minecraft).
     if (file('lumi_dl/vosk-0.3.45.jar').exists()) shade files('lumi_dl/vosk-0.3.45.jar')
+    else shade('com.alphacephei:vosk:0.3.45') { transitive = false }
     // Specify the version of Minecraft to use.
     // Any artifact can be supplied so long as it has a "userdev" classifier artifact and is a compatible patcher artifact.
     // The "userdev" classifier will be requested and setup by ForgeGradle.
