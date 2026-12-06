@@ -117,7 +117,7 @@
 - Date et heure du monde fournies par [La Papeterie - Temps](https://github.com/Yahiito/LaPapeterie-Temps) (**obligatoire**) : téléphone, PC, messages, banque, mails et sites affichent le jour et l'heure Minecraft (« Mardi 22 Mars 2010 »). L'heure suit le soleil selon la saison.
 - Les dates enregistrées restent fixes, même quand la durée des journées change.
 - Appli **Calendrier** : vue du mois et événements personnels.
-- **Météo par zones** : outil **Zone météo** (admins, sélection A/B nommée « ville, pays ») ; l'appli Météo affiche la ville, le pays, la température de saison et les prévisions heure par heure.
+- **Météo par zones** : outil **Zone météo** (admins, sélection A/B nommée « ville, pays ») ; l'appli Météo affiche la ville, le pays, la température de saison, les prévisions heure par heure et l'heure du **lever et du coucher du soleil** du jour (selon la saison).
 
 ### 🔊 Enceinte Bluetooth
 - Bloc **Enceinte Bluetooth** (clic droit pour l'allumer) ; *Réglages → Bluetooth* : recherche des enceintes allumées à **50 blocs**.
