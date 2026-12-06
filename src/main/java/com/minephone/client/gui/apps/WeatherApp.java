@@ -56,15 +56,14 @@ public class WeatherApp extends App {
         g.drawString(font, "LUNE", x + 22 + (w - 24) / 2, cy + 5, 0xC0FFFFFF, false);
         String[] phases = {"Pleine", "Gibbeuse", "Dernier qu.", "Croissant", "Nouvelle", "Croissant", "Premier qu.", "Gibbeuse"};
         g.drawString(font, Ui.clip(font, phases[level.getMoonPhase()], (w - 24) / 2 - 10), x + 22 + (w - 24) / 2, cy + 22, 0xFFFFFFFF, false);
-        // Lever et coucher du soleil du jour, selon la saison (La Papeterie - Temps) : « 6h00 – 22h00 »
-        String[] sun = fr.lapapeterie.temps.Horloge.sunText(level.getDayTime()).split(" – ");
+        // Lever et coucher du soleil du jour, selon la saison (La Papeterie - Temps) 
         cy += 52;
         Ui.roundRect(g, x + 8, cy, (w - 24) / 2, 34, 10, 0x40FFFFFF);
         Ui.roundRect(g, x + 16 + (w - 24) / 2, cy, (w - 24) / 2, 34, 10, 0x40FFFFFF);
         g.drawString(font, "LEVER", x + 14, cy + 5, 0xC0FFFFFF, false);
-        g.drawString(font, "☀ " + sun[0], x + 14, cy + 19, 0xFFFFD60A, false);
+        g.drawString(font, "☀ " + fr.lapapeterie.temps.Horloge.sunriseText(level.getDayTime()), x + 14, cy + 19, 0xFFFFD60A, false);
         g.drawString(font, "COUCHER", x + 22 + (w - 24) / 2, cy + 5, 0xC0FFFFFF, false);
-        g.drawString(font, "☾ " + (sun.length > 1 ? sun[1] : ""), x + 22 + (w - 24) / 2, cy + 19, 0xFFE0E0FF, false);
+        g.drawString(font, "☾ " + fr.lapapeterie.temps.Horloge.sunsetText(level.getDayTime()), x + 22 + (w - 24) / 2, cy + 19, 0xFFE0E0FF, false);
     }
 
     @Override
