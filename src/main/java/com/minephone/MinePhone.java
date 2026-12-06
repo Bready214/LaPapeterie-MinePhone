@@ -148,8 +148,9 @@ public class MinePhone {
         MinecraftForge.EVENT_BUS.addListener(this::logout);
         MinecraftForge.EVENT_BUS.addListener(this::commands);
         MinecraftForge.EVENT_BUS.addListener(com.minephone.server.ServerCalendar::onCommand);
-        MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.server.ServerStartingEvent e) -> com.minephone.server.ServerCalendar.start());
+        MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.server.ServerStartingEvent e) -> com.minephone.server.ServerCalendar.start(e.getServer()));
         MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.server.ServerStoppingEvent e) -> com.minephone.server.ServerTorch.stopAll());
+        MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.server.ServerStoppingEvent e) -> com.minephone.server.ServerCalendar.saveTimeline());
         MinecraftForge.EVENT_BUS.addListener(this::prefecture);
         MinecraftForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent e) -> {
             if (e.getEntity() instanceof net.minecraft.server.level.ServerPlayer p) {

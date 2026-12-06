@@ -1,2 +1,1 @@
-- Lumi Studio › Vocabulaire : ajoute des mots que Lumi doit reconnaître (noms d'applis, de joueurs, de lieux…), avec leur prononciation s'ils ne s'écrivent pas comme ils se disent (« MineGram » se dit « mine gramme »).
-- Les mots de tes commandes Lumi Studio sont appris automatiquement, et Lumi compare maintenant les sons : « ouvre magne grammes » est reconnu comme « Ouvre MineGram ».
+- Dates fixes avec les mods qui changent la durée des journées (Time System Overclock…) : la date d'une transaction, d'un mail ou d'un message ne recule plus. Le serveur note l'heure du monde au fil du temps (minephone_timeline.dat dans le monde).

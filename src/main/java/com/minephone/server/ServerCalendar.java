@@ -13,11 +13,70 @@ import net.minecraft.server.level.ServerPlayer;
 public final class ServerCalendar {
     private static long lastDay = Long.MIN_VALUE;
 
+    /** Fichier de la chronologie heure réelle → instant du monde (voir WorldCalendar.timeline). */
+    private static java.nio.file.Path tlFile;
+    private static final int TL_MAX = 4096;
+    /** Écart toléré (ticks) avant de poser un nouveau point d'ancrage. */
+    private static final long TL_TOL = 40;
+
     private ServerCalendar() {}
 
-    public static void start() {
+    public static void start(MinecraftServer s) {
         WorldCalendar.load();
         lastDay = Long.MIN_VALUE;
+        tlFile = s.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("minephone_timeline.dat");
+        long[][] tl = {new long[0], new long[0]};
+        try {
+            if (java.nio.file.Files.exists(tlFile)) {
+                var t = net.minecraft.nbt.NbtIo.readCompressed(tlFile.toFile());
+                tl = new long[][]{t.getLongArray("t"), t.getLongArray("g")};
+            }
+        } catch (Exception e) {
+            com.minephone.MinePhone.LOGGER.warn("Chronologie du calendrier illisible", e);
+        }
+        WorldCalendar.timeline = tl;
+    }
+
+    public static void saveTimeline() {
+        if (tlFile == null) return;
+        try {
+            var t = new net.minecraft.nbt.CompoundTag();
+            long[][] tl = WorldCalendar.timeline;
+            t.putLongArray("t", tl[0]);
+            t.putLongArray("g", tl[1]);
+            net.minecraft.nbt.NbtIo.writeCompressed(t, tlFile.toFile());
+        } catch (Exception e) {
+            com.minephone.MinePhone.LOGGER.warn("Chronologie du calendrier : écriture impossible", e);
+        }
+    }
+
+    /** Relève (heure réelle, instant du monde) ; prolonge le dernier segment tant que la vitesse du temps ne change pas. */
+    private static void sample(MinecraftServer s) {
+        long ts = System.currentTimeMillis(), gt = s.overworld().getDayTime();
+        long[][] tl = WorldCalendar.timeline;
+        long[] t = tl[0], g = tl[1];
+        int n = t.length;
+        if (n > 0 && ts <= t[n - 1]) return; // horloge réelle reculée : on garde l'existant
+        if (n >= 2 && gt >= g[n - 1]) {
+            long pred = g[n - 2] + Math.round((double) (ts - t[n - 2]) * (g[n - 1] - g[n - 2]) / Math.max(1, t[n - 1] - t[n - 2]));
+            if (Math.abs(pred - gt) <= TL_TOL) { // même vitesse : on déplace le dernier point
+                t = t.clone();
+                g = g.clone();
+                t[n - 1] = ts;
+                g[n - 1] = gt;
+                WorldCalendar.timeline = new long[][]{t, g};
+                return;
+            }
+        }
+        int drop = Math.max(0, n + 1 - TL_MAX);
+        long[] nt = new long[n + 1 - drop], ng = new long[n + 1 - drop];
+        System.arraycopy(t, drop, nt, 0, n - drop);
+        System.arraycopy(g, drop, ng, 0, n - drop);
+        nt[nt.length - 1] = ts;
+        ng[ng.length - 1] = gt;
+        WorldCalendar.timeline = new long[][]{nt, ng};
+        saveTimeline();
+        sendAll(s);
     }
 
     public static void send(ServerPlayer p) {
@@ -30,6 +89,8 @@ public final class ServerCalendar {
 
     public static void tick(MinecraftServer s) {
         if (s.getTickCount() % 20 != 0) return;
+        if (s.getTickCount() % 400 == 0) sample(s);
+        if (s.getTickCount() % 6000 == 0) saveTimeline();
         long day = WorldCalendar.dayOf(s.overworld().getDayTime());
         if (lastDay != Long.MIN_VALUE && day != lastDay && WorldCalendar.cfg.announce) {
             var d = WorldCalendar.of(day);

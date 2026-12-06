@@ -107,6 +107,9 @@
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
 
+### Nouveautés 2.34.1
+- Dates fixes avec les mods qui changent la durée des journées (Time System Overclock…) : la date d'une transaction, d'un mail ou d'un message ne recule plus. Le serveur note l'heure du monde au fil du temps (minephone_timeline.dat dans le monde).
+
 ### Nouveautés 2.34.0
 - Lumi Studio › Vocabulaire : ajoute des mots que Lumi doit reconnaître (noms d'applis, de joueurs, de lieux…), avec leur prononciation s'ils ne s'écrivent pas comme ils se disent (« MineGram » se dit « mine gramme »).
 - Les mots de tes commandes Lumi Studio sont appris automatiquement, et Lumi compare maintenant les sons : « ouvre magne grammes » est reconnu comme « Ouvre MineGram ».

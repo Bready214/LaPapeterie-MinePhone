@@ -64,6 +64,31 @@ public final class WorldCalendar {
     }
 
     public static Config cfg = new Config();
+
+    /**
+     * Chronologie heure réelle → instant du monde, relevée par le serveur : un point d'ancrage à chaque changement
+     * de vitesse du temps (mod qui allonge les journées, /time set, serveur éteint…). Sert à dater un horodatage
+     * réel sans supposer 20 ticks par seconde, pour qu'une date enregistrée ne bouge plus.
+     */
+    public static volatile long[][] timeline = {new long[0], new long[0]};
+
+    /** Instant du monde (getDayTime) à l'heure réelle {@code ts}, l'instant actuel étant {@code nowGt}. */
+    public static long gameTimeAt(long ts, long nowGt) {
+        long now = System.currentTimeMillis();
+        long[][] tl = timeline;
+        long[] t = tl[0], g = tl[1];
+        int n = Math.min(t.length, g.length);
+        if (n == 0) return Math.max(0, nowGt - Math.max(0, now - ts) / 50);
+        if (ts >= t[n - 1]) { // après le dernier relevé : entre lui et maintenant
+            if (now <= t[n - 1] || ts >= now) return Math.max(0, nowGt - Math.max(0, now - ts) / 50);
+            return Math.max(0, g[n - 1] + Math.round((double) (ts - t[n - 1]) * (nowGt - g[n - 1]) / (now - t[n - 1])));
+        }
+        if (ts <= t[0]) return Math.max(0, g[0] - (t[0] - ts) / 50); // avant le premier relevé : 20 ticks/s
+        int i = java.util.Arrays.binarySearch(t, 0, n, ts);
+        if (i >= 0) return g[i];
+        i = -i - 2; // t[i] < ts < t[i + 1]
+        return g[i] + Math.round((double) (ts - t[i]) * (g[i + 1] - g[i]) / Math.max(1, t[i + 1] - t[i]));
+    }
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
     private WorldCalendar() {}
@@ -159,6 +184,9 @@ public final class WorldCalendar {
         for (String s : cfg.weekdays) w.add(StringTag.valueOf(s));
         t.put("m", m);
         t.put("w", w);
+        long[][] tl = timeline;
+        t.putLongArray("tlt", tl[0]);
+        t.putLongArray("tlg", tl[1]);
         return t;
     }
 
@@ -176,5 +204,6 @@ public final class WorldCalendar {
         c.weekdays = new String[w.size()];
         for (int i = 0; i < w.size(); i++) c.weekdays[i] = w.getString(i);
         cfg = sane(c);
+        if (t.contains("tlt")) timeline = new long[][]{t.getLongArray("tlt"), t.getLongArray("tlg")};
     }
 }

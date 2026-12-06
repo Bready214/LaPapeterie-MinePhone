@@ -177,7 +177,7 @@ public final class Ui {
     public static long gt(long ts) {
         var l = Minecraft.getInstance().level;
         if (l == null) return 0;
-        return Math.max(0, l.getDayTime() - (System.currentTimeMillis() - ts) / 50);
+        return com.minephone.WorldCalendar.gameTimeAt(ts, l.getDayTime());
     }
 
     /** Heure du monde « HH:mm » d'un instant du monde. */
@@ -223,7 +223,7 @@ public final class Ui {
         var l = Minecraft.getInstance().level;
         if (l == null) return day(m.getLong("ts"));
         long now = l.getDayTime();
-        long gt = m.contains("gt") ? m.getLong("gt") : now - Math.max(0, System.currentTimeMillis() - m.getLong("ts")) / 50;
+        long gt = m.contains("gt") ? m.getLong("gt") : com.minephone.WorldCalendar.gameTimeAt(m.getLong("ts"), now);
         if (gt < 0) gt = 0;
         String hm = hm(gt);
         long dayOf = com.minephone.WorldCalendar.dayOf(gt), today = com.minephone.WorldCalendar.dayOf(now); // même « Jour N » que l'écran du téléphone
