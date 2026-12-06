@@ -37,11 +37,9 @@ public final class ClientWeather {
         return best;
     }
 
-    /** Température qui suit l'heure du jeu : minimum vers 5 h, maximum vers 15 h. */
+    /** Température qui suit l'heure et la saison du monde (La Papeterie - Temps). */
     public static int tempAt(int base, long dayTime, boolean rain) {
-        double hour = fr.lapapeterie.temps.Horloge.minuteOfDay(dayTime) / 60.0;
-        double curve = Math.cos((hour - 15) / 24.0 * 2 * Math.PI); // 1 à 15 h, -1 à 3 h
-        return (int) Math.round(base + curve * 5 - (rain ? 3 : 0));
+        return fr.lapapeterie.temps.Meteo.temperature(base, dayTime, rain);
     }
 
     public static Info current() {

@@ -109,6 +109,7 @@ Le catalogue et les fonctions disponibles dépendent des applications installée
 
 ### Nouveautés 2.35.0
 - Le calendrier, l'heure et les saisons passent dans le nouveau mod **La Papeterie - Temps**, désormais obligatoire. MinePhone lit la date et l'heure chez lui (l'heure suit le soleil selon la saison) ; `/date`, `/minephone date` et la gestion de `/time set` sont retirés de MinePhone. Les réglages existants sont repris automatiquement par Temps.
+- La météo du téléphone suit la saison (températures de La Papeterie - Temps) et les prévisions heure par heure suivent la vraie course du soleil.
 
 ### Nouveautés 2.34.1
 - Dates fixes avec les mods qui changent la durée des journées (Time System Overclock…) : la date d'une transaction, d'un mail ou d'un message ne recule plus. Le serveur note l'heure du monde au fil du temps (minephone_timeline.dat dans le monde).

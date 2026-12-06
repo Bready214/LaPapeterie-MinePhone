@@ -43,7 +43,8 @@ public class WeatherApp extends App {
             boolean n = hour < 6 || hour >= 19;
             String icon = rain ? (storm ? "⚡" : snow ? "❄" : "☂") : n ? "☾" : "☀";
             Ui.fit(g, icon, cx, cy + 30, col, 1.3f, rain ? 0xFFFFFFFF : n ? 0xFFE0E0FF : 0xFFFFD60A, true);
-            int ht = com.minephone.client.ClientWeather.tempAt(base, level.getDayTime() + i * 1000L, rain);
+            long at = (long) fr.lapapeterie.temps.Horloge.dayTimeOf(fr.lapapeterie.temps.Horloge.clockOf(level.getDayTime()) + i * 1000);
+            int ht = com.minephone.client.ClientWeather.tempAt(base, at, rain);
             if (!wi.zone()) ht = temp + (ht - com.minephone.client.ClientWeather.tempAt(base, level.getDayTime(), rain));
             Ui.fit(g, ht + "°", cx, cy + 46, col, 1f, 0xFFFFFFFF, true);
         }
