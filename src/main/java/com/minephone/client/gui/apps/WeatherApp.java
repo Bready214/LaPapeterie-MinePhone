@@ -33,18 +33,22 @@ public class WeatherApp extends App {
         // Prévisions heure par heure (heures du jeu)
         int cy = y + TOP + 104;
         Ui.roundRect(g, x + 8, cy, w - 16, 62, 10, 0x40FFFFFF);
-        Ui.fit(g, "PRÉVISIONS (HEURE DU JEU)", x + 14, cy + 5, w - 30, 1f, 0xC0FFFFFF, false);
+        Ui.fit(g, forecastLine(level.getDayTime()), x + 14, cy + 5, w - 30, 1f, 0xC0FFFFFF, false);
         int col = (w - 16) / 5 - 2;
         long dt = fr.lapapeterie.temps.Horloge.hour(level.getDayTime()) * 1000L;
         for (int i = 0; i < 5; i++) {
             int hour = (int) ((dt / 1000 + i) % 24);
             int cx = x + 8 + (w - 16) * (2 * i + 1) / 10;
             Ui.fit(g, i == 0 ? "Maint." : hour + "h", cx, cy + 18, col, 1f, 0xFFFFFFFF, true);
-            boolean n = hour < 6 || hour >= 19;
-            String icon = rain ? (storm ? "⚡" : snow ? "❄" : "☂") : n ? "☾" : "☀";
-            Ui.fit(g, icon, cx, cy + 30, col, 1.3f, rain ? 0xFFFFFFFF : n ? 0xFFE0E0FF : 0xFFFFD60A, true);
             long at = (long) fr.lapapeterie.temps.Horloge.dayTimeOf(fr.lapapeterie.temps.Horloge.clockOf(level.getDayTime()) + i * 1000);
-            int ht = com.minephone.client.ClientWeather.tempAt(base, at, rain);
+            // Maintenant : la météo réelle ; ensuite : la météo prévue par La Papeterie - Temps
+            var ty = i == 0 ? null : fr.lapapeterie.temps.Meteo.typeA(at);
+            boolean rh = ty == null ? rain : ty != fr.lapapeterie.temps.Prevision.Type.CLAIR;
+            boolean sh = ty == null ? storm : ty == fr.lapapeterie.temps.Prevision.Type.ORAGE;
+            boolean n = hour < 6 || hour >= 19;
+            String icon = rh ? (sh ? "⚡" : snow ? "❄" : "☂") : n ? "☾" : "☀";
+            Ui.fit(g, icon, cx, cy + 30, col, 1.3f, rh ? 0xFFFFFFFF : n ? 0xFFE0E0FF : 0xFFFFD60A, true);
+            int ht = com.minephone.client.ClientWeather.tempAt(base, at, rh);
             if (!wi.zone()) ht = temp + (ht - com.minephone.client.ClientWeather.tempAt(base, level.getDayTime(), rain));
             Ui.fit(g, ht + "°", cx, cy + 46, col, 1f, 0xFFFFFFFF, true);
         }
@@ -64,6 +68,22 @@ public class WeatherApp extends App {
         g.drawString(font, "☀ " + fr.lapapeterie.temps.Horloge.sunriseText(level.getDayTime()), x + 14, cy + 19, 0xFFFFD60A, false);
         g.drawString(font, "COUCHER", x + 22 + (w - 24) / 2, cy + 5, 0xC0FFFFFF, false);
         g.drawString(font, "☾ " + fr.lapapeterie.temps.Horloge.sunsetText(level.getDayTime()), x + 22 + (w - 24) / 2, cy + 19, 0xFFE0E0FF, false);
+    }
+
+    /** « Pluie vers 14:00 », « Orage demain vers 9:30 », « Fin de la pluie vers 18:30 »… (prévisions de Temps). */
+    private static String forecastLine(long now) {
+        var cur = fr.lapapeterie.temps.Meteo.actuelle(now);
+        if (cur != null && cur.type() != fr.lapapeterie.temps.Prevision.Type.CLAIR)
+            return "Fin " + (cur.type() == fr.lapapeterie.temps.Prevision.Type.ORAGE ? "de l'orage" : "de la pluie") + " " + when(now, cur.fin());
+        var p = fr.lapapeterie.temps.Meteo.prochainePluie(now);
+        if (p == null) return "Pas de pluie prévue";
+        return p.type().nom + " " + when(now, p.debut());
+    }
+
+    private static String when(long now, long t) {
+        long d = fr.lapapeterie.temps.WorldCalendar.dayOf(t) - fr.lapapeterie.temps.WorldCalendar.dayOf(now);
+        String day = d == 0 ? "" : d == 1 ? "demain " : fr.lapapeterie.temps.WorldCalendar.ofTime(t).shortText() + " ";
+        return day + "vers " + fr.lapapeterie.temps.Horloge.text(t);
     }
 
     @Override
