@@ -81,9 +81,9 @@
 - **Snap Map** (bouton ⌖) : tes amis connectés sur la carte, avec « Chat » et « Y aller » (GPS). Mode **fantôme** pour te cacher.
 
 ### 📅 Calendrier du monde
-- Date commune à tout le serveur : 1 jour Minecraft = 1 jour, mois de 30 jours, 12 mois, semaines du lundi au dimanche, à partir de **2010**.
-- Téléphone, PC et horodatage des messages affichent la vraie date (« Mardi 22 Mars 2010 »). Appli **Calendrier** (vue du mois, événements personnels). Annonce dans le chat à chaque nouveau jour, commande `/date`.
-- Réglable dans `config/minephone-calendrier.json` : année de départ, nombre de mois, jours par mois, noms des mois et des jours, annonce. `/minephone date reload` pour recharger.
+- Date commune à tout le serveur, fournie par [La Papeterie - Temps](https://github.com/Yahiito/LaPapeterie-Temps).
+- Téléphone, PC et horodatage des messages affichent la vraie date (« Mardi 22 Mars 2010 »). Appli **Calendrier** (vue du mois, événements personnels).
+- Le calendrier, l'heure (lever et coucher du soleil selon la saison) et les réglages viennent de **La Papeterie - Temps**, obligatoire.
 
 ### 🔊 Enceinte Bluetooth
 - Bloc **Enceinte Bluetooth** : clic droit pour l'allumer ou l'éteindre.
@@ -106,6 +106,9 @@
 - API serveur `com.minephone.api.BusinessApi` pour les autres mods : entreprises d’un joueur, UUID du compte, nom, crédit/débit et `recordSale(...)` (crédite le compte et l’inscrit dans « Ventes » — voir la Javadoc pour l’appel par réflexion depuis une station-service).
 
 Le catalogue et les fonctions disponibles dépendent des applications installées, des objets utilisés et des mods d’intégration présents.
+
+### Nouveautés 2.35.0
+- Le calendrier, l'heure et les saisons passent dans le nouveau mod **La Papeterie - Temps**, désormais obligatoire. MinePhone lit la date et l'heure chez lui (l'heure suit le soleil selon la saison) ; `/date`, `/minephone date` et la gestion de `/time set` sont retirés de MinePhone. Les réglages existants sont repris automatiquement par Temps.
 
 ### Nouveautés 2.34.1
 - Dates fixes avec les mods qui changent la durée des journées (Time System Overclock…) : la date d'une transaction, d'un mail ou d'un message ne recule plus. Le serveur note l'heure du monde au fil du temps (minephone_timeline.dat dans le monde).
@@ -355,6 +358,7 @@ Le catalogue et les fonctions disponibles dépendent des applications installée
 | Minecraft | Oui | 1.20.1 |
 | Minecraft Forge | Oui | 47.x |
 | [MCEF](https://www.curseforge.com/minecraft/mc-mods/mcef) | **Oui côté client** | Version compatible Minecraft 1.20.1; utilisé pour le contenu Chromium. |
+| [La Papeterie - Temps](https://github.com/Yahiito/LaPapeterie-Temps) | **Oui** | Calendrier du monde, heure et saisons. Sans lui, MinePhone ne démarre pas. |
 | La Papeterie - Économie | Non | Intégration facultative si le mod est installé. |
 | La Papeterie - Véhicules | Non | Intégration facultative pour les fonctions liées aux permis/amendes. |
 | La Papeterie - FlenixRoads | Non | Routes reconnues par le GPS en mode voiture. |
@@ -410,9 +414,6 @@ Ces mods ne sont **pas** requis pour installer ou utiliser le téléphone et les
 | `/creditcraft amende <joueur> <montant> <motif>` | 2 | Ajoute une amende au joueur. |
 | `/minebusiness mairie ajouter <joueur>` / `retirer <joueur>` | 2 | Donne ou retire le rôle mairie (valide les demandes d’entreprise). |
 | `/minephone sim <numéro> [joueur]` | 2 | Redonne une carte SIM déjà attribuée (même numéro, PIN et PUK), par exemple après la perte du téléphone. |
-| `/date` | 0 | Affiche la date du monde. |
-| `/minephone date set <jour> <mois> <année>` | 2 | Change la date du monde (ex. `22 3 2010`). |
-| `/minephone date reload` | 2 | Recharge `config/minephone-calendrier.json`. |
 | `/minephone revoquer <joueur>` | 2 | Révoque l'identité (comme « Révoquer » sur Info.gouv). |
 
 Les adresses GPS partagées se gèrent dans l'appli PC **Gestion GPS**, et les zones météo avec l'objet **Zone météo** (réservés aux admins).
@@ -423,7 +424,7 @@ Certaines fonctions et intégrations téléphoniques sont accessibles par les ap
 
 ### Configuration
 
-`config/minephone-calendrier.json` : calendrier du monde (date, noms des jours et des mois), rechargé avec `/minephone date reload`.
+Le calendrier du monde, l'heure et les saisons sont réglés dans La Papeterie - Temps (`config/lapapeterie-temps.json`, commandes `/date` et `/temps`).
 
 ## 💾 Données et sécurité
 
@@ -474,6 +475,7 @@ La Papeterie est une suite de mods développée par **Bready**, en collaboration
 | [La Papeterie - MTR](https://github.com/Yahiito/LaPapeterie-MTR) | Yahiito | Addon Minecraft Transit Railway : rails tout droit et rapides, styles de voie, rames, écrans et annonces de gare. |
 | [La Papeterie - NoCraft](https://github.com/Yahiito/LaPapeterie-NoCraft) | Yahiito | Désactivation des recettes de craft en jeu, par recette ou par mod. |
 | [La Papeterie - PersoManager](https://github.com/Bready214/LaPapeterie-PersoManager) | Bready | Création et personnalisation du personnage (taille, carrure, tête, couleur, nom RP). |
+| [La Papeterie - Temps](https://github.com/Yahiito/LaPapeterie-Temps) | Yahiito | Durée des journées réglable, soleil qui se couche plus tard l'été, calendrier du monde commun aux mods. |
 | [La Papeterie - Véhicules](https://github.com/Yahiito/LaPapeterie-Vehicules) | Yahiito | Addon Immersive Vehicles : stations-service, radars, avis de contravention, cartes grises. |
 | [La Papeterie - WorldGuard](https://github.com/Yahiito/LaPapeterie-WorldGuard) | Yahiito | Régions protégées avec flags, membres et règles pour chaque mod installé. |
 

@@ -555,9 +555,8 @@ public class ComputerScreen extends Screen {
         var mc = minecraft;
         String time = "--:--", date = "";
         if (mc.level != null) {
-            long dt = (mc.level.getDayTime() + 6000) % 24000;
-            time = String.format("%02d:%02d", dt / 1000, dt % 1000 * 60 / 1000);
-            date = com.minephone.WorldCalendar.today(mc.level).numeric();
+            time = fr.lapapeterie.temps.Horloge.text(mc.level);
+            date = fr.lapapeterie.temps.WorldCalendar.today(mc.level).numeric();
         }
         int rx = width - 6;
         Pc.text(g, time, rx - Pc.font().width(time), ty + 3, fg());

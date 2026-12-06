@@ -835,7 +835,7 @@ public final class Lumi {
             }
             if (c.matches(".*\\b(quel jour|quelle date|la date|on est le combien|sommes nous)\\b.*")) {
                 var l = Minecraft.getInstance().level;
-                String d = com.minephone.WorldCalendar.ofTime(l == null ? 0 : l.getDayTime()).full();
+                String d = fr.lapapeterie.temps.WorldCalendar.ofTime(l == null ? 0 : l.getDayTime()).full();
                 reply("Nous sommes le " + d.substring(0, 1).toLowerCase() + d.substring(1).toLowerCase() + ".");
                 return;
             }
@@ -1461,7 +1461,7 @@ public final class Lumi {
         long dt = l == null ? 0 : l.getDayTime();
         String[] hm = com.minephone.client.gui.Ui.hm(dt).split(":");
         int hh = Integer.parseInt(hm[0].trim()), mm = Integer.parseInt(hm[1].trim());
-        String d = com.minephone.WorldCalendar.ofTime(dt).full().toLowerCase();
+        String d = fr.lapapeterie.temps.WorldCalendar.ofTime(dt).full().toLowerCase();
         var pl = Minecraft.getInstance().player;
         return s.replace("{x}", x).replace("{heure}", hh + (hh <= 1 ? " heure" : " heures") + (mm == 0 ? "" : " " + mm))
                 .replace("{date}", d).replace("{joueur}", pl == null ? "" : pl.getGameProfile().getName());

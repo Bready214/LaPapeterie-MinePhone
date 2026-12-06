@@ -435,7 +435,6 @@ public final class ClientPhone {
             }
             case "eco" -> ClientEco.update(t);
             case "wx_zones" -> ClientWeather.receive(t);
-            case "cal" -> com.minephone.WorldCalendar.fromTag(t);
             case "airpods" -> AirPods.handle(t);
             case "store_reviews" -> {
                 storeAvgs = t.getCompound("avgs");

@@ -84,7 +84,7 @@ public class BankSite implements BrowserWin.Site {
         }
         if (pro) return banker(os, g, x, y, mx, cy, mw);
         Pc.scaled(g, "§lBonjour " + ClientEco.player, mx, cy, 1.25f, Sites.TEXT);
-        Pc.scaled(g, com.minephone.WorldCalendar.today(net.minecraft.client.Minecraft.getInstance().level).full(), mx, cy + 14, 0.7f, Sites.GRAY);
+        Pc.scaled(g, fr.lapapeterie.temps.WorldCalendar.today(net.minecraft.client.Minecraft.getInstance().level).full(), mx, cy + 14, 0.7f, Sites.GRAY);
         cy += 28;
         // Carte du compte + RIB (côte à côte sur PC, empilés sur mobile)
         int cardW = mob ? mw : (mw - 10) * 3 / 5, ribW = mob ? mw : mw - 10 - cardW;

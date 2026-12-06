@@ -114,7 +114,7 @@ public final class HeldPhoneScreen {
         g.fill(lx - 3, sy + 10, lx - 2, sy + 14, 0xFFFFFFFF);
         g.fill(lx + 2, sy + 10, lx + 3, sy + 14, 0xFFFFFFFF);
         g.fill(lx - 2, sy + 9, lx + 2, sy + 10, 0xFFFFFFFF);
-        String date = com.minephone.WorldCalendar.today(lvl).full();
+        String date = fr.lapapeterie.temps.WorldCalendar.today(lvl).full();
         Ui.scaled(g, date, lx, sy + 28, 1f, 0xF0FFFFFF, true);
         Ui.scaled(g, Ui.gameTime(), lx, sy + 40, 4f, 0xFFFFFFFF, true);
         // Notifications

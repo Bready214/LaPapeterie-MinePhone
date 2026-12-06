@@ -177,13 +177,12 @@ public final class Ui {
     public static long gt(long ts) {
         var l = Minecraft.getInstance().level;
         if (l == null) return 0;
-        return com.minephone.WorldCalendar.gameTimeAt(ts, l.getDayTime());
+        return fr.lapapeterie.temps.WorldCalendar.gameTimeAt(ts, l.getDayTime());
     }
 
     /** Heure du monde « HH:mm » d'un instant du monde. */
     public static String hm(long gt) {
-        long dt = Math.floorMod(gt + 6000, 24000);
-        return String.format("%02d:%02d", dt / 1000, dt % 1000 * 60 / 1000);
+        return fr.lapapeterie.temps.Horloge.text(gt);
     }
 
     /** Heure Minecraft d'un horodatage réel. */
@@ -193,7 +192,7 @@ public final class Ui {
 
     /** « 22/03/2010 » (date du monde) d'un horodatage réel. */
     public static String dateNum(long ts) {
-        return com.minephone.WorldCalendar.ofTime(gt(ts)).numeric();
+        return fr.lapapeterie.temps.WorldCalendar.ofTime(gt(ts)).numeric();
     }
 
     /** « 22/03 14:05 » (date et heure du monde) d'un horodatage réel. */
@@ -204,15 +203,14 @@ public final class Ui {
 
     /** « Mardi 22 Mars 2010 » d'un horodatage réel. */
     public static String dateFull(long ts) {
-        return com.minephone.WorldCalendar.ofTime(gt(ts)).full();
+        return fr.lapapeterie.temps.WorldCalendar.ofTime(gt(ts)).full();
     }
 
     /** Heure du monde Minecraft (6:00 au lever du jour). */
     public static String gameTime() {
         var l = Minecraft.getInstance().level;
         if (l == null) return "--:--";
-        long dt = (l.getDayTime() + 6000) % 24000;
-        return String.format("%02d:%02d", dt / 1000, dt % 1000 * 60 / 1000);
+        return fr.lapapeterie.temps.Horloge.text(l);
     }
 
     /**
@@ -223,19 +221,19 @@ public final class Ui {
         var l = Minecraft.getInstance().level;
         if (l == null) return day(m.getLong("ts"));
         long now = l.getDayTime();
-        long gt = m.contains("gt") ? m.getLong("gt") : com.minephone.WorldCalendar.gameTimeAt(m.getLong("ts"), now);
+        long gt = m.contains("gt") ? m.getLong("gt") : fr.lapapeterie.temps.WorldCalendar.gameTimeAt(m.getLong("ts"), now);
         if (gt < 0) gt = 0;
         String hm = hm(gt);
-        long dayOf = com.minephone.WorldCalendar.dayOf(gt), today = com.minephone.WorldCalendar.dayOf(now); // même « Jour N » que l'écran du téléphone
-        return dayOf == today ? hm : com.minephone.WorldCalendar.ofTime(gt).shortText() + " · " + hm;
+        long dayOf = fr.lapapeterie.temps.WorldCalendar.dayOf(gt), today = fr.lapapeterie.temps.WorldCalendar.dayOf(now); // même « Jour N » que l'écran du téléphone
+        return dayOf == today ? hm : fr.lapapeterie.temps.WorldCalendar.ofTime(gt).shortText() + " · " + hm;
     }
 
     /** « 14:05 » le jour même (du monde), sinon « Mar. 22 Mars ». */
     public static String day(long ts) {
         var l = Minecraft.getInstance().level;
         long g = gt(ts);
-        if (l != null && com.minephone.WorldCalendar.dayOf(g) == com.minephone.WorldCalendar.dayOf(l.getDayTime())) return hm(g);
-        return com.minephone.WorldCalendar.ofTime(g).shortText();
+        if (l != null && fr.lapapeterie.temps.WorldCalendar.dayOf(g) == fr.lapapeterie.temps.WorldCalendar.dayOf(l.getDayTime())) return hm(g);
+        return fr.lapapeterie.temps.WorldCalendar.ofTime(g).shortText();
     }
 
     /** Icône Wi-Fi (éventail, 9 x 7 px). */

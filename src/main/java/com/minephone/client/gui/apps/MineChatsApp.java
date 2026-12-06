@@ -968,14 +968,14 @@ public class MineChatsApp extends App {
         }
         os.pushClip(g, x, top, x + w, y + h);
         int cols = 3, cw = (w - 16) / cols, ch = cw * 4 / 3, ry = top + 2 - scroll;
-        long today = com.minephone.WorldCalendar.today(net.minecraft.client.Minecraft.getInstance().level).index()
-                - com.minephone.WorldCalendar.cfg.offsetDays;
+        long today = fr.lapapeterie.temps.WorldCalendar.today(net.minecraft.client.Minecraft.getInstance().level).index()
+                - fr.lapapeterie.temps.WorldCalendar.cfg.offsetDays;
         String lastHead = "";
         int i = 0;
         for (CompoundTag m : mem) {
-            long day = com.minephone.WorldCalendar.dayOf(m.getLong("gt"));
+            long day = fr.lapapeterie.temps.WorldCalendar.dayOf(m.getLong("gt"));
             long ago = today - day;
-            String head = ago < 7 ? "Il y a " + ago + " jours" : com.minephone.WorldCalendar.ofTime(m.getLong("gt")).full();
+            String head = ago < 7 ? "Il y a " + ago + " jours" : fr.lapapeterie.temps.WorldCalendar.ofTime(m.getLong("gt")).full();
             if (!head.equals(lastHead)) {
                 if (i % cols != 0) ry += ch + 4;
                 i = 0;

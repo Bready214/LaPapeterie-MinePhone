@@ -117,7 +117,7 @@ if (file('lumi_assets').exists()) sourceSets.main.resources { srcDir 'lumi_asset
 
 repositories {
     // Jars locaux de test (Économie, Véhicules, Immersive Vehicles) : jamais inclus dans le jar.
-    flatDir { dirs 'libs', 'testmods' }
+    flatDir { dirs 'libs', 'testmods', '../../LaPapeterie-Temps/build/libs' }
     maven {
         name = 'Henkelmax'
         url = 'https://maven.maxhenkel.de/repository/public'
@@ -149,6 +149,8 @@ dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
     // MCEF (navigateur Chromium) - Forge 1.20.1, version 2.1.6
     implementation fg.deobf("maven.modrinth:mcef:x91l6OKB")
+    // La Papeterie - Temps (obligatoire) : calendrier, heure et saisons. Jar dans libs/ ou ../../LaPapeterie-Temps/build/libs.
+    implementation fg.deobf("local:lapapeterie_temps:1.0.0")
     // Simple Voice Chat (facultatif) : les appels passent par ses groupes s'il est installé.
     compileOnly "de.maxhenkel.voicechat:voicechat-api:2.5.0"
     // Instance de test complète : tous les mods du modpack client copiés dans testmods/ (jamais publiés).

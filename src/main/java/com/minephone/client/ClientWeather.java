@@ -39,7 +39,7 @@ public final class ClientWeather {
 
     /** Température qui suit l'heure du jeu : minimum vers 5 h, maximum vers 15 h. */
     public static int tempAt(int base, long dayTime, boolean rain) {
-        double hour = ((dayTime + 6000) % 24000) / 1000.0;
+        double hour = fr.lapapeterie.temps.Horloge.minuteOfDay(dayTime) / 60.0;
         double curve = Math.cos((hour - 15) / 24.0 * 2 * Math.PI); // 1 à 15 h, -1 à 3 h
         return (int) Math.round(base + curve * 5 - (rain ? 3 : 0));
     }

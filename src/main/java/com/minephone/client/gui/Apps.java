@@ -218,7 +218,7 @@ public final class Apps {
             }
             case "calendrier" -> {
                 Ui.roundRect(g, x, y, s, s, r, 0xFFFFFFFF);
-                var cd = com.minephone.WorldCalendar.today(net.minecraft.client.Minecraft.getInstance().level);
+                var cd = fr.lapapeterie.temps.WorldCalendar.today(net.minecraft.client.Minecraft.getInstance().level);
                 String wn = cd.weekdayName();
                 Ui.scaled(g, wn.length() > 3 ? wn.substring(0, 3) : wn, x + s / 2f, y + 3 * k, 0.55f * k, 0xFFFF3B30, true);
                 Ui.scaled(g, String.valueOf(cd.day()), x + s / 2f, y + 11 * k, 1.5f * k, 0xFF000000, true);

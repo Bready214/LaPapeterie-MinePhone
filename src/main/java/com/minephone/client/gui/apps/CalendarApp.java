@@ -2,7 +2,7 @@ package com.minephone.client.gui.apps;
 
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
-import com.minephone.WorldCalendar;
+import fr.lapapeterie.temps.WorldCalendar;
 import com.minephone.client.gui.App;
 import com.minephone.client.gui.TextField;
 import com.minephone.client.gui.Ui;

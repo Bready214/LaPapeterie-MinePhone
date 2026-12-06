@@ -30,7 +30,7 @@ public final class SnapStreaks {
     }
 
     public static long today(MinecraftServer s) {
-        return com.minephone.WorldCalendar.dayOf(s.overworld().getDayTime());
+        return fr.lapapeterie.temps.WorldCalendar.dayOf(s.overworld().getDayTime());
     }
 
     /** Snap photo ou vidéo envoyé de {@code me} à {@code to}. Renvoie true si la série a changé. */
@@ -106,7 +106,7 @@ public final class SnapStreaks {
         ListTag out = new ListTag();
         long day = today(s);
         for (Tag x : d.gram.getCompound("snapMem").getList(key, Tag.TAG_COMPOUND))
-            if (day - com.minephone.WorldCalendar.dayOf(((CompoundTag) x).getLong("gt")) >= MEM_DAYS) out.add(x.copy());
+            if (day - fr.lapapeterie.temps.WorldCalendar.dayOf(((CompoundTag) x).getLong("gt")) >= MEM_DAYS) out.add(x.copy());
         return out;
     }
 }

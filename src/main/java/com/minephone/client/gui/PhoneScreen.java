@@ -576,7 +576,7 @@ public class PhoneScreen extends Screen {
         Ui.wallpaper(g, sx, sy, sw, sh);
         long now = System.currentTimeMillis();
         var lvl = minecraft.level;
-        String date = com.minephone.WorldCalendar.today(lvl).full()
+        String date = fr.lapapeterie.temps.WorldCalendar.today(lvl).full()
                 + (lvl != null && lvl.isRaining() ? " · Pluie" : "");
         // Cadenas
         int lx = sx + sw / 2;
@@ -1030,7 +1030,7 @@ public class PhoneScreen extends Screen {
             Ui.scaled(g, wi.temp() + "°", sx + 16, wy + 6, 2f, 0xFFFFFFFF, false);
             g.drawString(font, Ui.clip(font, wi.sky(), sw / 2 - 24), sx + 16, wy + 26, 0xFFFFFFFF, false);
             g.drawString(font, Ui.clip(font, wi.place(), sw / 2 - 24), sx + 16, wy + 36, 0xFFC8C8D0, false);
-            String day = com.minephone.WorldCalendar.today(mc.level).shortText();
+            String day = fr.lapapeterie.temps.WorldCalendar.today(mc.level).shortText();
             g.drawString(font, day, sx + sw - 16 - font.width(day), wy + 8, 0xFFFFFFFF, false);
             String gt = Ui.gameTime();
             g.drawString(font, "⌚ " + gt, sx + sw - 16 - font.width("⌚ " + gt), wy + 20, 0xFFC8C8D0, false);

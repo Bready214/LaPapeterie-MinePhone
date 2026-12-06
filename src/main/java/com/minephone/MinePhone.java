@@ -147,10 +147,7 @@ public class MinePhone {
         MinecraftForge.EVENT_BUS.addListener(this::serverTick);
         MinecraftForge.EVENT_BUS.addListener(this::logout);
         MinecraftForge.EVENT_BUS.addListener(this::commands);
-        MinecraftForge.EVENT_BUS.addListener(com.minephone.server.ServerCalendar::onCommand);
-        MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.server.ServerStartingEvent e) -> com.minephone.server.ServerCalendar.start(e.getServer()));
         MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.server.ServerStoppingEvent e) -> com.minephone.server.ServerTorch.stopAll());
-        MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.server.ServerStoppingEvent e) -> com.minephone.server.ServerCalendar.saveTimeline());
         MinecraftForge.EVENT_BUS.addListener(this::prefecture);
         MinecraftForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent e) -> {
             if (e.getEntity() instanceof net.minecraft.server.level.ServerPlayer p) {
@@ -158,7 +155,6 @@ public class MinePhone {
                 com.minephone.server.ServerWeather.send(p);
                 com.minephone.server.ServerGps.send(p);
                 com.minephone.server.ServerLumi.send(p);
-                com.minephone.server.ServerCalendar.send(p);
                 com.minephone.server.ServerAirPods.sendAll(p);
                 com.minephone.compat.Names.of(p); // mémorise le nom RP pour l'affichage hors ligne
             }
@@ -174,7 +170,6 @@ public class MinePhone {
             CallManager.tick(e.getServer());
             com.minephone.server.ServerPermit.tick(e.getServer());
             com.minephone.server.ServerSpeaker.tick(e.getServer());
-            com.minephone.server.ServerCalendar.tick(e.getServer());
             com.minephone.server.ServerVideo.tick(e.getServer());
             com.minephone.server.ServerTorch.tick(e.getServer());
             com.minephone.server.ServerRoads.tick(e.getServer());
@@ -201,10 +196,8 @@ public class MinePhone {
     /** /creditcraft donner <joueur> <montant> : pour tester la banque en attendant le mod d'économie. */
     private void commands(net.minecraftforge.event.RegisterCommandsEvent e) {
         businessCommands(e.getDispatcher());
-        com.minephone.server.ServerCalendar.register(e.getDispatcher());
         e.getDispatcher().register(net.minecraft.commands.Commands.literal("minephone")
                 .requires(src -> src.hasPermission(2))
-                .then(com.minephone.server.ServerCalendar.adminNode())
                 .then(net.minecraft.commands.Commands.literal("mail")
                         .then(net.minecraft.commands.Commands.argument("adresse", com.mojang.brigadier.arguments.StringArgumentType.string())
                                 .suggests((c, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
