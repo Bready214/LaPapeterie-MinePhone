@@ -221,6 +221,10 @@ public final class ServerPhone {
             ServerStore.handle(p, t);
             return;
         }
+        if (a.equals("held_screen")) {
+            ServerHeldScreen.relay(p, t.getByteArray("img"));
+            return;
+        }
         if (a.equals("airpods")) {
             ServerAirPods.set(p, t.getBoolean("on"));
             return;

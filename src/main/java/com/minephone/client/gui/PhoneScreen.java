@@ -79,6 +79,7 @@ public class PhoneScreen extends Screen {
         render0(g, (int) (mx / k), (int) (my / k), pt);
         g.pose().popPose();
         g.flush();
+        com.minephone.client.HeldPhoneScreen.captureUi(sx * k, sy * k, sw * k, sh * k);
     }
 
     @Override

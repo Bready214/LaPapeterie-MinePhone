@@ -47,21 +47,28 @@ public final class PhotoCache {
         return p;
     }
 
+    /** JPEG vers image Minecraft, ou null si illisible. */
+    public static NativeImage decode(byte[] jpeg) throws java.io.IOException {
+        BufferedImage img = ImageIO.read(new ByteArrayInputStream(jpeg));
+        if (img == null) return null;
+        NativeImage ni = new NativeImage(img.getWidth(), img.getHeight(), false);
+        for (int y = 0; y < img.getHeight(); y++)
+            for (int x = 0; x < img.getWidth(); x++) {
+                int argb = img.getRGB(x, y);
+                int r = (argb >> 16) & 0xFF, g = (argb >> 8) & 0xFF, b = argb & 0xFF;
+                ni.setPixelRGBA(x, y, 0xFF000000 | (b << 16) | (g << 8) | r);
+            }
+        return ni;
+    }
+
     static void receive(long pid, byte[] jpeg) {
         if (jpeg.length == 0) return;
         try {
-            BufferedImage img = ImageIO.read(new ByteArrayInputStream(jpeg));
-            if (img == null) return;
-            NativeImage ni = new NativeImage(img.getWidth(), img.getHeight(), false);
-            for (int y = 0; y < img.getHeight(); y++)
-                for (int x = 0; x < img.getWidth(); x++) {
-                    int argb = img.getRGB(x, y);
-                    int r = (argb >> 16) & 0xFF, g = (argb >> 8) & 0xFF, b = argb & 0xFF;
-                    ni.setPixelRGBA(x, y, 0xFF000000 | (b << 16) | (g << 8) | r);
-                }
+            NativeImage ni = decode(jpeg);
+            if (ni == null) return;
             ResourceLocation rl = new ResourceLocation(MinePhone.MODID, "photo/" + pid);
             Minecraft.getInstance().getTextureManager().register(rl, new DynamicTexture(ni));
-            CACHE.put(pid, new Photo(rl, img.getWidth(), img.getHeight()));
+            CACHE.put(pid, new Photo(rl, ni.getWidth(), ni.getHeight()));
         } catch (Exception e) {
             MinePhone.LOGGER.warn("Photo illisible {}", pid);
         }

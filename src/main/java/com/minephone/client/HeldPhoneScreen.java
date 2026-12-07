@@ -46,8 +46,12 @@ public final class HeldPhoneScreen {
     private static final ResourceLocation[] TEX = {new ResourceLocation(MinePhone.MODID, "dynamic/held_screen"),
             new ResourceLocation(MinePhone.MODID, "dynamic/held_screen_public")};
     private static final TextureTarget[] TARGETS = new TextureTarget[2];
-    private static long lastDraw, lastCfg;
+    private static long lastDraw, lastCfg, lastUi, lastSend;
     private static boolean realistic, otherSeen;
+    private static final int SEND_MS = 1000, REMOTE_TTL_MS = 5000, SEND_WIDTH = 90;
+    /** Écran reçu des autres joueurs : texture et date de réception. */
+    private record Remote(ResourceLocation tex, net.minecraft.client.renderer.texture.DynamicTexture dyn, long at) {}
+    private static final Map<java.util.UUID, Remote> REMOTE = new HashMap<>();
     private static final Map<BakedModel, BakedModel> ORIGINAL = new HashMap<>();
     // Tranches de l'écran du modèle (coins arrondis) : x0, y0, x1, y1 en unités de modèle
     private static final float[][] SLICES = {
@@ -91,8 +95,83 @@ public final class HeldPhoneScreen {
         if (now - lastDraw < (realistic() ? 250 : 1000) || !(holding() || other)) return;
         lastDraw = now;
         otherSeen = false;
-        if (holding()) draw(0);
+        // Interface ouverte et capturée (Réaliste) : on ne la remplace pas par l'écran verrouillé
+        if (holding() && now - lastUi > 500) draw(0);
         if (other) draw(1);
+        if (holding()) send(now);
+    }
+
+    /**
+     * Après le rendu de l'interface du téléphone (coordonnées d'interface) : en qualité Réaliste, copie la zone
+     * de l'écran dans la texture du téléphone tenu (copie GPU, à la cadence de refresh).
+     */
+    public static void captureUi(float x, float y, float w, float h) {
+        long now = System.currentTimeMillis();
+        if (!realistic() || !holding() || now - lastUi < 250) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (TARGETS[0] == null) draw(0);
+        var main = mc.getMainRenderTarget();
+        double s = mc.getWindow().getGuiScale();
+        int x0 = (int) (x * s), x1 = (int) ((x + w) * s);
+        int y0 = main.height - (int) ((y + h) * s), y1 = main.height - (int) (y * s);
+        TextureTarget t = TARGETS[0];
+        org.lwjgl.opengl.GL30.glBindFramebuffer(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER, main.frameBufferId);
+        org.lwjgl.opengl.GL30.glBindFramebuffer(org.lwjgl.opengl.GL30.GL_DRAW_FRAMEBUFFER, t.frameBufferId);
+        org.lwjgl.opengl.GL30.glBlitFramebuffer(x0, y0, x1, y1, 0, 0, t.width, t.height,
+                org.lwjgl.opengl.GL11.GL_COLOR_BUFFER_BIT, org.lwjgl.opengl.GL11.GL_LINEAR);
+        main.bindWrite(true);
+        lastUi = now;
+    }
+
+    /** Envoie l'écran du téléphone tenu au serveur (petite image JPEG, une fois par seconde) pour les joueurs proches. */
+    private static void send(long now) {
+        Minecraft mc = Minecraft.getInstance();
+        if (now - lastSend < SEND_MS || TARGETS[0] == null || mc.getConnection() == null) return;
+        lastSend = now;
+        TextureTarget t = TARGETS[0];
+        try (var ni = new com.mojang.blaze3d.platform.NativeImage(t.width, t.height, false)) {
+            RenderSystem.bindTexture(t.getColorTextureId());
+            ni.downloadTexture(0, false);
+            // Pas de retournement : l'image garde le sens des lignes des textures de rendu (bas en premier)
+            var tag = new net.minecraft.nbt.CompoundTag();
+            tag.putString("a", "held_screen");
+            tag.putByteArray("img", PhotoCache.encode(ni, SEND_WIDTH));
+            com.minephone.network.Net.toServer(tag);
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** Écran du téléphone d'un autre joueur, reçu du serveur. */
+    public static void remote(java.util.UUID player, byte[] jpeg) {
+        try {
+            var ni = PhotoCache.decode(jpeg);
+            if (ni == null) return;
+            Remote r = REMOTE.get(player);
+            if (r != null && r.dyn().getPixels() != null && r.dyn().getPixels().getWidth() == ni.getWidth()
+                    && r.dyn().getPixels().getHeight() == ni.getHeight()) {
+                r.dyn().setPixels(ni);
+                r.dyn().upload();
+                REMOTE.put(player, new Remote(r.tex(), r.dyn(), System.currentTimeMillis()));
+            } else {
+                var dyn = new net.minecraft.client.renderer.texture.DynamicTexture(ni);
+                var rl = new ResourceLocation(MinePhone.MODID, "dynamic/held_remote/" + player);
+                Minecraft.getInstance().getTextureManager().register(rl, dyn);
+                REMOTE.put(player, new Remote(rl, dyn, System.currentTimeMillis()));
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** Texture de l'écran reçu du joueur qui tient ce téléphone (Réaliste seulement), ou null. */
+    private static ResourceLocation remoteTex(ItemStack stack) {
+        var level = Minecraft.getInstance().level;
+        if (level == null || !realistic()) return null;
+        for (var p : level.players()) {
+            if (stack != p.getMainHandItem() && stack != p.getOffhandItem()) continue;
+            Remote r = REMOTE.get(p.getUUID());
+            return r != null && System.currentTimeMillis() - r.at() < REMOTE_TTL_MS ? r.tex() : null;
+        }
+        return null;
     }
 
     private static void draw(int i) {
@@ -204,10 +283,15 @@ public final class HeldPhoneScreen {
             // Téléphone du joueur local (1re ou 3e personne) ou celui d'un autre joueur
             var me = Minecraft.getInstance().player;
             boolean own = ctx.firstPerson() || me != null && (stack == me.getMainHandItem() || stack == me.getOffhandItem());
-            if (!own) otherSeen = true;
             int i = own ? 0 : 1;
-            if (TARGETS[i] == null) return;
-            VertexConsumer vc = buf.getBuffer(RenderType.entityCutoutNoCull(TEX[i]));
+            // Autre joueur : son vrai écran reçu du serveur en qualité Réaliste, sinon un écran neutre (repli léger)
+            ResourceLocation tex = own ? null : remoteTex(stack);
+            if (tex == null) {
+                if (!own) otherSeen = true;
+                if (TARGETS[i] == null) return;
+                tex = TEX[i];
+            }
+            VertexConsumer vc = buf.getBuffer(RenderType.entityCutoutNoCull(tex));
             PoseStack.Pose p = pose.last();
             for (float[] s : SLICES) {
                 float x0 = s[0] / 16, y0 = s[1] / 16, x1 = s[2] / 16, y1 = s[3] / 16, z = Z / 16;
