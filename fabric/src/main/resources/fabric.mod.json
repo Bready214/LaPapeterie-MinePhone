@@ -12,6 +12,7 @@
     "client": ["com.minephone.client.ClientSetup"],
     "voicechat": ["com.minephone.compat.VoicePlugin"]
   },
+  "accessWidener": "minephone.accesswidener",
   "mixins": ["minephone.mixins.json"],
   "depends": { "fabricloader": ">=0.14", "fabric-api": "*", "minecraft": "~1.20.1", "java": ">=17", "mcef": "*", "lapapeterie_temps": "*" },
   "suggests": { "voicechat": "*" }

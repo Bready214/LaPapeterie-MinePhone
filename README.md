@@ -33,7 +33,7 @@
 - Téléphones avec **carte SIM**, numéro, code **PIN** et code **PUK**. Ouverture au clic droit ou avec la touche **Y** (modifiable dans les contrôles).
 - **Propriétaire** : le premier joueur qui déverrouille le téléphone (ou qui s'en sert, sans code) en devient propriétaire ; son nom s'affiche dans Réglages et sur « Ma fiche », avec sa **photo de profil** choisie dans la galerie.
 - **Une mémoire par appareil** : chaque téléphone (UUID) et chaque PC garde ses comptes, sa banque, ses photos et ses applis. Les sessions appartiennent à l'appareil, pas au joueur. Un téléphone copié en créatif est vierge.
-- **Écran vivant en main** : le téléphone tenu affiche son écran verrouillé (fond d'écran, heure, date, notifications) ; tenu droit, bras levé, en vue 3ᵉ personne.
+- **Écran vivant en main** (Forge et Fabric) : le téléphone tenu affiche son écran verrouillé (fond d'écran, heure, date, notifications) ; tenu droit, bras levé, en vue 3ᵉ personne. Les autres joueurs voient l'écran allumé (heure, date), sans votre fond d'écran ni vos notifications. Rafraîchi 4 fois par seconde en qualité **Réaliste** ([La Papeterie - Qualité](https://github.com/Yahiito/LaPapeterie-Qualite)), une fois par seconde sinon.
 - **Écran verrouillé** : morceau en cours (titre, artiste) avec précédent, lecture/pause et suivant.
 - **Écran d'accueil** : icônes **déplaçables** (appui long), **plusieurs pages** avec balayage gauche/droite.
 - **Première configuration** d'un téléphone neuf : installation de MineOS, présentation, thème, taille des icônes, texte en gras, connexion au compte MineMail.
@@ -145,7 +145,7 @@
 | Composant | Requis ? | Détail |
 |---|---|---|
 | Minecraft | Oui | 1.20.1 |
-| Minecraft Forge | Oui | 47.x |
+| Minecraft Forge **ou** Fabric | Oui | Forge 47.x, ou Fabric Loader 0.16+ avec Fabric API |
 | [MCEF](https://www.curseforge.com/minecraft/mc-mods/mcef) | **Oui côté client** | Version compatible Minecraft 1.20.1; utilisé pour le contenu Chromium. |
 | [La Papeterie - Temps](https://github.com/Yahiito/LaPapeterie-Temps) | **Oui** | Calendrier du monde, heure et saisons. Sans lui, MinePhone ne démarre pas. |
 | La Papeterie - Économie | Non | Intégration facultative si le mod est installé. |
@@ -154,8 +154,8 @@
 | Simple Voice Chat | Non | Les appels passent par Voice Chat s'il est installé (serveur + clients). |
 | Xaero's Minimap | Non | Balises utilisables comme destinations GPS, destination affichée sur la minimap. |
 
-1. Installez Minecraft 1.20.1 avec Forge 47.x.
-2. Téléchargez [`lapapeterie_minephone-2.15.4.jar`](../../releases/latest) depuis les [Releases](../../releases).
+1. Installez Minecraft 1.20.1 avec Forge 47.x, ou avec Fabric Loader et Fabric API.
+2. Téléchargez depuis les [Releases](../../releases) `lapapeterie_minephone-<version>.jar` (Forge) ou `lapapeterie_minephone-fabric-<version>.jar` (Fabric), avec la version de La Papeterie - Temps du même loader.
 3. Installez MinePhone sur le serveur et les clients du serveur moddé.
 4. Installez **MCEF sur les clients** : MinePhone le déclare comme dépendance client obligatoire.
 5. Installez les mods facultatifs de la suite si vous souhaitez utiliser leurs intégrations.
@@ -242,7 +242,7 @@ Prérequis : **JDK 17**.
 ./gradlew build
 ```
 
-Le JAR est généré dans `build/libs/`. Certaines dépendances d’intégration utilisées uniquement pour le développement peuvent devoir être fournies dans `libs/`; elles ne sont pas nécessaires à l’installation de base du mod.
+Le JAR Forge est généré dans `build/libs/`. Version Fabric : `./gradlew -p fabric build`, JAR dans `fabric/build/libs/` (MCEF et le jar Fabric de La Papeterie - Temps sont pris dans `../../New Fabric/mods` et `../../LaPapeterie-Temps-main` ou `../../../LaPapeterie-Temps`, sinon MCEF vient de Modrinth). Certaines dépendances d’intégration utilisées uniquement pour le développement peuvent devoir être fournies dans `libs/`; elles ne sont pas nécessaires à l’installation de base du mod.
 
 **La Papeterie - Temps** est obligatoire : place son jar dans `libs/` ou compile-le dans `../../LaPapeterie-Temps/build/libs/`.
 

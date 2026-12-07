@@ -7,16 +7,23 @@ tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8'; options.
 repositories {
     maven { url = 'https://maven.maxhenkel.de/repository/public' }
     mavenCentral()
+    maven { url = 'https://api.modrinth.com/maven'; content { includeGroup 'maven.modrinth' } }
 }
-loom { mixin.defaultRefmapName = 'minephone.refmap.json' }
+loom {
+    mixin.defaultRefmapName = 'minephone.refmap.json'
+    accessWidenerPath = file('src/main/resources/minephone.accesswidener')
+}
 def pack = '../../New Fabric/mods'
 dependencies {
     minecraft "com.mojang:minecraft:${minecraft_version}"
     mappings loom.officialMojangMappings()
     modImplementation "net.fabricmc:fabric-loader:${loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_version}"
-    modCompileOnly files("${pack}/mcef-fabric-2.1.6-1.20.1.jar")
-    modCompileOnly files('../../LaPapeterie-Temps-main/fabric/build/libs/lapapeterie_temps-fabric-1.0.0.jar')
+    // Jars locaux si présents, sinon MCEF depuis Modrinth et Temps depuis ../../../LaPapeterie-Temps
+    if (file("${pack}/mcef-fabric-2.1.6-1.20.1.jar").exists()) modCompileOnly files("${pack}/mcef-fabric-2.1.6-1.20.1.jar")
+    else modCompileOnly "maven.modrinth:mcef:klnKzTHB"
+    modCompileOnly files(['../../LaPapeterie-Temps-main', '../../../LaPapeterie-Temps']
+            .collect { file("${it}/fabric/build/libs/lapapeterie_temps-fabric-1.0.0.jar") }.find { it.exists() })
     compileOnly "de.maxhenkel.voicechat:voicechat-api:2.5.0"
     implementation "org.jcodec:jcodec:0.2.5"
     include "org.jcodec:jcodec:0.2.5"

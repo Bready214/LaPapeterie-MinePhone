@@ -49,6 +49,22 @@ public final class ClientSetup implements ClientModInitializer {
             CameraMode.render(g, w, h);
         });
         WorldRenderEvents.AFTER_TRANSLUCENT.register(RoadOverlay::render);
+        // iPhone en main : modèle enveloppé (rendu spécial) pour poser l'écran vivant sur le modèle
+        net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin.register(plugin -> {
+            HeldPhoneScreen.clearWrapped();
+            plugin.modifyModelAfterBake().register((model, ctx) -> {
+                if (model == null || !HeldPhoneScreen.isPhoneModel(ctx.id())) return model;
+                var wrap = new net.fabricmc.fabric.api.renderer.v1.model.ForwardingBakedModel() {
+                    { wrapped = model; }
+                    @Override public boolean isCustomRenderer() { return true; }
+                };
+                HeldPhoneScreen.wrapped(wrap, model);
+                return wrap;
+            });
+        });
+        for (var ph : com.minephone.MinePhone.PHONES)
+            net.fabricmc.fabric.api.client.rendering.v1.BuiltinItemRendererRegistry.INSTANCE.register(ph.get(),
+                    (stack, ctx, pose, buf, light, overlay) -> HeldPhoneScreen.renderer().renderByItem(stack, ctx, pose, buf, light, overlay));
         ClientTickEvents.END_CLIENT_TICK.register(mc -> tick());
         ClientPlayConnectionEvents.DISCONNECT.register((h, mc) -> logout());
     }
