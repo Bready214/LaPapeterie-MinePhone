@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "minephone",
+  "version": "${version}",
+  "name": "La Papeterie - MinePhone",
+  "description": "Des téléphones fonctionnels : carte SIM, appels vocaux, messages, photos, store d applications et MineChats.",
+  "authors": ["Bready"],
+  "license": "All Rights Reserved",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.minephone.MinePhone"],
+    "client": ["com.minephone.client.ClientSetup"],
+    "voicechat": ["com.minephone.compat.VoicePlugin"]
+  },
+  "mixins": ["minephone.mixins.json"],
+  "depends": { "fabricloader": ">=0.14", "fabric-api": "*", "minecraft": "~1.20.1", "java": ">=17", "mcef": "*", "lapapeterie_temps": "*" },
+  "suggests": { "voicechat": "*" }
+}

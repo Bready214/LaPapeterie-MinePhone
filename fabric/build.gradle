@@ -1,0 +1,29 @@
+plugins { id 'fabric-loom' version '1.7-SNAPSHOT' }
+version = mod_version
+group = 'com.minephone'
+base { archivesName = "lapapeterie_${mod_id}-fabric" }
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8'; options.release = 17 }
+repositories {
+    maven { url = 'https://maven.maxhenkel.de/repository/public' }
+    mavenCentral()
+}
+loom { mixin.defaultRefmapName = 'minephone.refmap.json' }
+def pack = '../../New Fabric/mods'
+dependencies {
+    minecraft "com.mojang:minecraft:${minecraft_version}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_version}"
+    modCompileOnly files("${pack}/mcef-fabric-2.1.6-1.20.1.jar")
+    modCompileOnly files('../../LaPapeterie-Temps-main/fabric/build/libs/lapapeterie_temps-fabric-1.0.0.jar')
+    compileOnly "de.maxhenkel.voicechat:voicechat-api:2.5.0"
+    implementation "org.jcodec:jcodec:0.2.5"
+    include "org.jcodec:jcodec:0.2.5"
+    implementation('com.alphacephei:vosk:0.3.45') { transitive = false }
+    include('com.alphacephei:vosk:0.3.45') { transitive = false }
+}
+processResources {
+    inputs.property 'version', version
+    filesMatching('fabric.mod.json') { expand version: version }
+}
