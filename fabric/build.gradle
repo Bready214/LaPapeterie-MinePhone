@@ -30,6 +30,9 @@ dependencies {
     implementation('com.alphacephei:vosk:0.3.45') { transitive = false }
     include('com.alphacephei:vosk:0.3.45') { transitive = false }
 }
+// Lumi : modèles de voix et de reconnaissance (non versionnés, comme côté Forge)
+if (file('../lumi_assets').exists()) sourceSets.main.resources { srcDir '../lumi_assets' }
+
 processResources {
     inputs.property 'version', version
     filesMatching('fabric.mod.json') { expand version: version }
