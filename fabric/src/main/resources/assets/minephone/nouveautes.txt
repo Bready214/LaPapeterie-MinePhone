@@ -1,2 +1,1 @@
-- Version Fabric : les écrans du mod (outil Voirie, téléphone, PC) ne sont plus décalés quand l'interface de Minecraft est grande.
-- Les notes de mise à jour du téléphone affichent de nouveau les vraies nouveautés.
+- Outil Voirie : l'écran s'affiche de nouveau au centre (il était collé à gauche et coupé depuis la 2.39.0).

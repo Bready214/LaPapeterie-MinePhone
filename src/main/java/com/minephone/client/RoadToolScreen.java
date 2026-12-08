@@ -25,7 +25,7 @@ public class RoadToolScreen extends Screen {
     private long editId;
     private int type, dir, kind, page;
     /** Largeur en blocs (0 : automatique, 6 en double sens, 3 en sens unique). */
-    private int width;
+    private int roadWidth;
     private static final int[] WIDTHS = {0, 2, 3, 4, 5, 6, 8, 10, 12, 16};
     private boolean noCar, speedTouched;
 
@@ -81,10 +81,10 @@ public class RoadToolScreen extends Screen {
             kind = (kind + 1) % Roads.KINDS.length;
             keep();
         }).bounds(lx, 106, 96, 18).build());
-        addRenderableWidget(Button.builder(Component.literal("↔ " + (width == 0 ? "auto" : width + " blocs")), b -> {
+        addRenderableWidget(Button.builder(Component.literal("↔ " + (roadWidth == 0 ? "auto" : roadWidth + " blocs")), b -> {
             int i = 0;
-            while (WIDTHS[i] != width && i + 1 < WIDTHS.length) i++;
-            width = WIDTHS[(i + 1) % WIDTHS.length];
+            while (WIDTHS[i] != roadWidth && i + 1 < WIDTHS.length) i++;
+            roadWidth = WIDTHS[(i + 1) % WIDTHS.length];
             keep();
         }).bounds(lx + 100, 106, 50, 18).tooltip(net.minecraft.client.gui.components.Tooltip.create(
                 Component.literal("Largeur de la chaussée : en double sens, le GPS guide sur la voie de droite"))).build());
@@ -176,7 +176,7 @@ public class RoadToolScreen extends Screen {
         type = Math.max(0, java.util.Arrays.asList(Roads.TYPES).indexOf(w.type));
         dir = w.dir;
         kind = Math.max(0, java.util.Arrays.asList(Roads.KINDS).indexOf(w.kind));
-        width = w.width;
+        roadWidth = w.width;
         speed.setValue(String.valueOf(w.speed));
         speedTouched = true;
         toll.setValue(String.valueOf(w.toll));
@@ -207,7 +207,7 @@ public class RoadToolScreen extends Screen {
         t.putInt("speed", num(speed, Roads.defSpeed(Roads.TYPES[type])));
         t.putInt("toll", Math.max(0, num(toll, 0)));
         t.putBoolean("nocar", noCar);
-        t.putInt("width", width);
+        t.putInt("width", roadWidth);
         t.putString("city", lastCity = city.getValue().trim());
         t.putString("cp", lastCp = cp.getValue().trim());
         t.putString("country", lastCountry = country.getValue().trim());
