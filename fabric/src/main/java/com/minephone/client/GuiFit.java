@@ -18,6 +18,13 @@ public final class GuiFit {
             onInit(s);
             net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.remove(s).register(GuiFit::onClose);
         });
+        // BEFORE_INIT tourne avant que Screen.init(mc, w, h) écrive width/height : la taille corrigée est écrasée,
+        // on relance donc l'init avec la bonne taille (le 2e passage ne change plus rien).
+        net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register((mc, s, w, h) -> {
+            Window win = mc.getWindow();
+            if (need(s) != null && (w != win.getGuiScaledWidth() || h != win.getGuiScaledHeight()))
+                s.resize(mc, win.getGuiScaledWidth(), win.getGuiScaledHeight());
+        });
     }
 
     /** Taille minimale (en points d'interface) voulue par un écran, ou null s'il n'est pas concerné. */

@@ -1,3 +1,21 @@
+# 2.39.2
+- Version Fabric : les écrans du mod (outil Voirie, téléphone, PC) ne sont plus décalés quand l'interface de Minecraft est grande.
+- Les notes de mise à jour du téléphone affichent de nouveau les vraies nouveautés.
+# 2.39.1
+- Outil Voirie : le texte d'aide du nom de voie ne déborde plus sur la recherche.
+# 2.39.0
+- Appareil photo : le zoom à la molette marche de nouveau (Fabric).
+- Bluetooth : les boutons volume du téléphone connecté règlent le son pour tous les auditeurs.
+- MineChats : la carte Snap se déplace et se zoome comme le GPS, avec la vraie position des joueurs.
+- GPS : largeur de route (le GPS guide sur la voie de droite en double sens), une même rue peut avoir plusieurs tracés (même nom exact), et ronds-points sans nom avec « prends la N sortie ».
+# 2.38.0
+- Bluetooth : le téléphone se connecte à l'autoradio des véhicules.
+# 2.37.0
+- Téléphone en main : interface ouverte et vrai écran visible par les joueurs proches en qualité Réaliste.
+- Version Fabric : Lumi marche sur une installation neuve (modèles inclus dans le jar).
+# 2.36.0
+- Nouvelle version Fabric 1.20.1 du mod.
+- Météo : lever et coucher du soleil, prévisions de pluie et d'orage heure par heure (La Papeterie - Temps).
 # 2.35.0
 - La météo du téléphone suit la saison (températures de La Papeterie - Temps) et les prévisions heure par heure suivent la vraie course du soleil.
 - Le calendrier, l'heure et les saisons passent dans le nouveau mod **La Papeterie - Temps**, désormais obligatoire. MinePhone lit la date et l'heure chez lui (l'heure suit le soleil selon la saison) ; `/date`, `/minephone date` et la gestion de `/time set` sont retirés de MinePhone. Les réglages existants sont repris automatiquement par Temps.

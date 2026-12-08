@@ -1,2 +1,2 @@
-- Le calendrier, l'heure et les saisons passent dans le nouveau mod **La Papeterie - Temps**, désormais obligatoire. MinePhone lit la date et l'heure chez lui (l'heure suit le soleil selon la saison) ; `/date`, `/minephone date` et la gestion de `/time set` sont retirés de MinePhone. Les réglages existants sont repris automatiquement par Temps.
-- La météo du téléphone suit la saison (températures de La Papeterie - Temps) et les prévisions heure par heure suivent la vraie course du soleil.
+- Version Fabric : les écrans du mod (outil Voirie, téléphone, PC) ne sont plus décalés quand l'interface de Minecraft est grande.
+- Les notes de mise à jour du téléphone affichent de nouveau les vraies nouveautés.
