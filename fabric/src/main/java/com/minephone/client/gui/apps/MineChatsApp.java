@@ -247,7 +247,21 @@ public class MineChatsApp extends App {
             manager.scroll(d);
             return true;
         }
+        if (page.equals("map")) {
+            mapZoom = Math.max(0.125f, Math.min(4f, mapZoom * (d > 0 ? 1.5f : 1 / 1.5f)));
+            return true;
+        }
         scroll = Math.max(0, scroll - (int) (d * 14));
+        return true;
+    }
+
+    /** Carte Snap : on la fait glisser comme celle du GPS. */
+    @Override
+    public boolean drag(double mx, double my, double dx, double dy) {
+        if (!page.equals("map")) return false;
+        mapFollow = false;
+        mapX -= dx / mapZoom;
+        mapZ -= dy / mapZoom;
         return true;
     }
 
@@ -750,6 +764,7 @@ public class MineChatsApp extends App {
         os.hit(x, by, w / 5, 40, () -> {
             page = "map";
             mapAt = 0;
+            mapFollow = true;
         });
         Ui.scaled(g, "✉", x + w * 3 / 10f, by + 12, 1.4f, stories ? 0xFF8E8E93 : Ui.SNAP, true);
         os.hit(x + w / 5, by, w / 5, 40, () -> {
@@ -857,7 +872,10 @@ public class MineChatsApp extends App {
     }
 
     private long mapAt;
-    private int mapZoom = 1;
+    private float mapZoom = 1f;
+    /** Centre de la carte ; suit le joueur tant qu'on ne l'a pas fait glisser. */
+    private double mapX, mapZ;
+    private boolean mapFollow = true;
     private String mapSel = "";
 
     /** Carte Snap : toi au centre, tes amis connectés (hors mode fantôme) ; toucher un ami pour discuter ou s'y rendre. */
@@ -870,24 +888,29 @@ public class MineChatsApp extends App {
         }
         int top = y + TOP, mh = h - TOP;
         double px = mc.player.getX(), pz = mc.player.getZ();
+        if (mapFollow) {
+            mapX = px;
+            mapZ = pz;
+        }
         os.pushClip(g, x, top, x + w, y + h);
-        GpsApp.drawMap(g, x, top, w, mh, mapZoom, px, pz);
+        GpsApp.drawMap(g, x, top, w, mh, mapZoom, mapX, mapZ);
         int cx = x + w / 2, cy = top + mh / 2;
-        // Moi
-        Ui.circle(g, cx, cy, 8, 0xFFFFFFFF);
-        Ui.circle(g, cx, cy, 7, ClientPhone.snapGhost ? 0xFF8E8E93 : Ui.SNAP);
-        Ui.centered(g, "☺", cx, cy - 4, 0xFF000000);
+        // Moi (à ma vraie place : la carte peut être décalée)
+        int mx = cx + (int) Math.round((px - mapX) * mapZoom), my = cy + (int) Math.round((pz - mapZ) * mapZoom);
+        Ui.circle(g, mx, my, 8, 0xFFFFFFFF);
+        Ui.circle(g, mx, my, 7, ClientPhone.snapGhost ? 0xFF8E8E93 : Ui.SNAP);
+        Ui.centered(g, "☺", mx, my - 4, 0xFF000000);
         // Amis
         for (CompoundTag f : ClientPhone.snapMap) {
             String k = f.getString("k");
-            int fx = cx + (int) ((f.getInt("x") + 0.5 - px) * mapZoom), fz = cy + (int) ((f.getInt("z") + 0.5 - pz) * mapZoom);
+            int fx = cx + (int) Math.round((f.getDouble("x") - mapX) * mapZoom), fz = cy + (int) Math.round((f.getDouble("z") - mapZ) * mapZoom);
             boolean out = fx < x + 10 || fx > x + w - 10 || fz < top + 10 || fz > y + h - 40;
             fx = Math.max(x + 10, Math.min(x + w - 10, fx));
             fz = Math.max(top + 10, Math.min(y + h - 40, fz));
             String nm = ClientPhone.snapName(k);
             Ui.circle(g, fx, fz, 9, 0xFFFFFFFF);
             MessagesApp.avatar(g, nm, fx - 8, fz - 8, 16);
-            int dist = (int) Math.sqrt(Math.pow(f.getInt("x") - px, 2) + Math.pow(f.getInt("z") - pz, 2));
+            int dist = (int) Math.sqrt(Math.pow(f.getDouble("x") - px, 2) + Math.pow(f.getDouble("z") - pz, 2));
             String lab = Ui.clip(font, nm, 70) + (out ? " · " + dist + " m" : "");
             int lw = font.width(lab) + 6;
             Ui.roundRect(g, fx - lw / 2, fz + 10, lw, 11, 5, 0xE0FFFFFF);
@@ -916,8 +939,13 @@ public class MineChatsApp extends App {
         Ui.roundRect(g, x + w - 22, top + 28, 16, 30, 6, 0xE0FFFFFF);
         Ui.centered(g, "+", x + w - 14, top + 32, 0xFF333333);
         Ui.centered(g, "−", x + w - 14, top + 46, 0xFF333333);
-        os.hit(x + w - 22, top + 28, 16, 15, () -> mapZoom = Math.min(3, mapZoom + 1));
-        os.hit(x + w - 22, top + 43, 16, 15, () -> mapZoom = Math.max(1, mapZoom - 1));
+        os.hit(x + w - 22, top + 28, 16, 15, () -> mapZoom = Math.min(4f, mapZoom * 1.5f));
+        os.hit(x + w - 22, top + 43, 16, 15, () -> mapZoom = Math.max(0.125f, mapZoom / 1.5f));
+        if (!mapFollow) {
+            Ui.roundRect(g, x + w - 22, top + 62, 16, 16, 6, 0xE0FFFFFF);
+            Ui.centered(g, "◎", x + w - 14, top + 66, Ui.SNAP);
+            os.hit(x + w - 22, top + 62, 16, 16, () -> mapFollow = true);
+        }
         // Ami sélectionné
         CompoundTag sel = null;
         for (CompoundTag f : ClientPhone.snapMap) if (f.getString("k").equals(mapSel)) sel = f;

@@ -466,16 +466,20 @@ public class GpsApp extends App {
             boolean shop = pl.contains("way") && !pl.getString("label").isEmpty();
             out.add(new Dest(title, sub, shop ? 0xFFFF9500 : RED, shop ? "★" : "⚑", pl.getInt("x"), pl.getInt("y"), pl.getInt("z"), d));
         }
+        java.util.Map<String, Dest> streets = new java.util.HashMap<>();
         for (var wy : com.minephone.client.Roads.WAYS) {
-            if (!wy.dim.equals(dim)) continue;
+            if (!wy.dim.equals(dim) || wy.roundabout() && wy.name.isBlank()) continue;
             int[] m = com.minephone.client.Roads.middle(wy);
             if (m == null) continue;
             double d = Math.hypot(m[0] - px, m[2] - pz);
+            String key = wy.name.isBlank() ? "#" + wy.id : wy.name + "|" + com.minephone.client.Roads.place(wy);
+            if (streets.containsKey(key) && streets.get(key).dist() <= d) continue;
             String kind = Character.toUpperCase(wy.type.charAt(0)) + wy.type.substring(1)
                     + (wy.kind.isEmpty() ? "" : " · " + wy.kind) + (wy.toll > 0 ? " · péage" : "");
-            out.add(new Dest(wy.label(), join(kind, com.minephone.client.Roads.place(wy), Gps.distanceText((int) d)),
+            streets.put(key, new Dest(wy.label(), join(kind, com.minephone.client.Roads.place(wy), Gps.distanceText((int) d)),
                     0xFF8E8E93, "≡", m[0], m[1] + 1, m[2], d));
         }
+        out.addAll(streets.values());
         if (!q.isEmpty()) out.removeIf(dd -> !(dd.title + " " + dd.sub).toLowerCase().contains(q));
         out.sort(java.util.Comparator.comparing((Dest dd) -> q.isEmpty() || !dd.title.toLowerCase().startsWith(q))
                 .thenComparingDouble(Dest::dist));
@@ -665,7 +669,7 @@ public class GpsApp extends App {
      * Dessine la carte du monde autour du joueur (nord en haut). Renvoie le facteur pixels/bloc utilisé ;
      * le centre de la zone correspond au point (cx, cz) du monde.
      */
-    public static void drawMap(GuiGraphics g, int x, int y, int w, int h, int ppb, double cx, double cz) {
+    public static void drawMap(GuiGraphics g, int x, int y, int w, int h, float ppb, double cx, double cz) {
         MINI.update((int) Math.floor(cx), (int) Math.floor(cz));
         if (MINI.texId == null) return;
         g.fill(x, y, x + w, y + h, 0xFF2A2420);
@@ -841,6 +845,7 @@ public class GpsApp extends App {
                 case -1 -> "↰";
                 case 1 -> "↱";
                 case 2 -> "⚑";
+                case 3 -> "⟳";
                 default -> "↑";
             };
             Ui.scaled(g, arrow, x + 22, top + 13, 2.4f, 0xFFFFFFFF, true);
@@ -850,10 +855,11 @@ public class GpsApp extends App {
                 case -1 -> tn.isEmpty() ? "Tournez à gauche" : tn;
                 case 1 -> tn.isEmpty() ? "Tournez à droite" : tn;
                 case 2 -> Gps.destName;
+                case 3 -> "Rond-point : " + Gps.exit(t) + " sortie";
                 default -> tn.isEmpty() ? "Continuez tout droit" : tn;
             };
             Ui.scaled(g, "§l" + Ui.clip(font, txt, (int) ((w - 86) / 0.8f)), x + 40, top + 25, 0.8f, 0xFFFFFFFF, false);
-            String then = t[1] == -1 ? "Tournez à gauche" : t[1] == 1 ? "Tournez à droite" : t[1] == 2 ? "Arrivée" : "Tout droit";
+            String then = t[1] == -1 ? "Tournez à gauche" : t[1] == 1 ? "Tournez à droite" : t[1] == 2 ? "Arrivée" : t[1] == 3 ? (tn.isEmpty() ? "" : "Vers " + tn) : "Tout droit";
             if (!tn.isEmpty() && t[1] != 2) Ui.scaled(g, then, x + 40, top + 37, 0.6f, 0xFFAEAEB2, false);
         }
         // Volet du bas : durée, distance, heure d'arrivée

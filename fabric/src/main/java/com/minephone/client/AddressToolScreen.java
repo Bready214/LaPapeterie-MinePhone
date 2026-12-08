@@ -20,6 +20,8 @@ import java.util.List;
 public class AddressToolScreen extends Screen {
     private final int bx, by, bz;
     private final List<Roads.Way> streets;
+    /** Toutes les voies proches (de la plus proche à la plus lointaine), rues de même nom comprises. */
+    private final List<Roads.Way> all;
     private int street, page;
     private long editId;
     private EditBox num, bis, label;
@@ -32,7 +34,9 @@ public class AddressToolScreen extends Screen {
         bz = z;
         var mc = Minecraft.getInstance();
         String dim = mc.level == null ? "" : mc.level.dimension().location().toString();
-        streets = Roads.near(dim, x + 0.5, y, z + 0.5, 64);
+        all = Roads.near(dim, x + 0.5, y, z + 0.5, 64);
+        streets = new ArrayList<>();
+        for (Roads.Way w : all) if (streets.stream().noneMatch(s -> Roads.same(s, w))) streets.add(w);
         // Clic sur (ou tout près d') un numéro déjà posé : on l'ouvre en modification
         CompoundTag best = null;
         double bd = 3.5;
@@ -45,7 +49,8 @@ public class AddressToolScreen extends Screen {
             }
         }
         if (best != null) {
-            for (int i = 0; i < streets.size(); i++) if (streets.get(i).id == best.getLong("way")) street = i;
+            Roads.Way bw = Roads.byId(best.getLong("way"));
+            for (int i = 0; i < streets.size(); i++) if (Roads.same(streets.get(i), bw)) street = i;
             pending = best;
         }
     }
@@ -60,18 +65,25 @@ public class AddressToolScreen extends Screen {
         return streets.isEmpty() ? null : streets.get(street % streets.size());
     }
 
+    /** Voie de la rue choisie la plus proche du bloc cliqué (côté pair/impair, rue de l'adresse). */
+    private Roads.Way seg() {
+        Roads.Way c = cur();
+        for (Roads.Way w : all) if (Roads.same(w, c)) return w;
+        return c;
+    }
+
     /** Numéros déjà posés dans la rue choisie, triés. */
     private List<CompoundTag> numbers() {
         List<CompoundTag> l = new ArrayList<>();
         Roads.Way w = cur();
         if (w == null) return l;
-        for (CompoundTag p : Gps.PLACES) if (p.getLong("way") == w.id) l.add(p);
+        for (CompoundTag p : Gps.PLACES) if (p.contains("way") && Roads.same(Roads.byId(p.getLong("way")), w)) l.add(p);
         l.sort(Comparator.comparingInt((CompoundTag p) -> p.getInt("num")).thenComparing(p -> p.getString("bis")));
         return l;
     }
 
     private int suggest() {
-        Roads.Way w = cur();
+        Roads.Way w = seg();
         if (w == null) return 1;
         int side = Roads.side(w, bx + 0.5, bz + 0.5);
         int max = 0;
@@ -163,7 +175,7 @@ public class AddressToolScreen extends Screen {
     }
 
     private void save() {
-        Roads.Way w = cur();
+        Roads.Way w = seg();
         if (w == null) return;
         int n;
         try {

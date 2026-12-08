@@ -225,7 +225,12 @@ public final class Gps {
             ROUTE_WAYS.add(null);
         }
         TURNS.clear();
-        for (int[] t : r.turns()) if (t[1] != 2) TURNS.add(new int[]{t[0] + base, t[1], t[2]});
+        for (int[] t : r.turns()) {
+            if (t[1] == 2) continue;
+            int[] c = t.clone();
+            c[0] += base;
+            TURNS.add(c);
+        }
         TURNS.add(new int[]{ROUTE.size() - 1, 2, -1});
         toll = r.toll();
         nearest = 0;
@@ -240,6 +245,12 @@ public final class Gps {
     }
 
     /** Nom de la voie après un virage (vide si inconnu). */
+    /** « première », « 2e »… pour la sortie d'un rond-point. */
+    public static String exit(int[] t) {
+        int n = t.length > 3 ? t[3] : 1;
+        return n == 1 ? "première" : n + "e";
+    }
+
     public static String turnName(int[] t) {
         if (t.length < 3 || t[2] < 0 || t[2] >= Roads.WAYS.size()) return "";
         return Roads.WAYS.get(t[2]).label();
@@ -387,7 +398,8 @@ public final class Gps {
         nearest = best;
         long now = System.currentTimeMillis();
         // Hors itinéraire : nouveau calcul
-        if (bd > 14 && now - lastPlan > 3000) {
+        Roads.Way onWay = currentWay();
+        if (bd > 14 + (onWay == null ? 0 : onWay.width / 2.0) && now - lastPlan > 3000) {
             plan();
             say("Recalcul de l'itinéraire.");
             return;
@@ -444,6 +456,7 @@ public final class Gps {
             case 2 -> d < 15 ? "Vous êtes arrivé" : dist + "vous arriverez à destination";
             case -1 -> dist + "tournez à gauche" + on;
             case 1 -> dist + "tournez à droite" + on;
+            case 3 -> dist + "au rond-point, prenez la " + exit(t) + " sortie" + on;
             default -> dist + (name.isEmpty() ? "continuez tout droit" : "continuez sur " + name);
         };
     }

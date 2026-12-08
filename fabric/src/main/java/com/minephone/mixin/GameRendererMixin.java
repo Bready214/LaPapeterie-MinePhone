@@ -5,7 +5,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(GameRenderer.class)
 public class GameRendererMixin {
@@ -18,8 +17,9 @@ public class GameRendererMixin {
         com.minephone.client.HeldPhoneScreen.refresh();
     }
 
-    @Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
-    private void minephone$fov(net.minecraft.client.Camera c, float pt, boolean b, CallbackInfoReturnable<Double> cir) {
-        cir.setReturnValue(com.minephone.client.ClientSetup.fov(cir.getReturnValue()));
+    // sur la matrice de projection plutôt que getFov : d'autres mods du pack réécrivent getFov après nous
+    @org.spongepowered.asm.mixin.injection.ModifyVariable(method = "getProjectionMatrix", at = @At("HEAD"), argsOnly = true)
+    private double minephone$fov(double fov) {
+        return com.minephone.client.ClientSetup.fov(fov);
     }
 }

@@ -59,7 +59,7 @@ public final class Banners {
         if (Gps.active && !(mc.screen instanceof PhoneScreen)) {
             int[] t = Gps.nextTurn();
             if (t != null) {
-                String arrow = t[1] == -1 ? "↰" : t[1] == 1 ? "↱" : t[1] == 2 ? "⚑" : "↑";
+                String arrow = t[1] == -1 ? "↰" : t[1] == 1 ? "↱" : t[1] == 2 ? "⚑" : t[1] == 3 ? "⟳" : "↑";
                 String l1 = Gps.distanceText(Gps.distTo(t[0])), l2 = Gps.durationText(Gps.remaining()) + " · " + Gps.distanceText(Gps.remaining());
                 int gw = Math.max(font.width(l1), font.width(l2)) + 36;
                 Ui.roundRect(g, 6, 30, gw, 26, 8, 0xE00F7B4F);

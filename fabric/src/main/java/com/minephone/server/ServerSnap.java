@@ -242,9 +242,9 @@ public final class ServerSnap {
                     if (!o.level().dimension().equals(p.level().dimension())) continue;
                     CompoundTag e = new CompoundTag();
                     e.putString("k", k);
-                    e.putInt("x", o.getBlockX());
+                    e.putDouble("x", o.getX());
                     e.putInt("y", o.getBlockY());
-                    e.putInt("z", o.getBlockZ());
+                    e.putDouble("z", o.getZ());
                     e.putString("u", user(d, k));
                     l.add(e);
                 }

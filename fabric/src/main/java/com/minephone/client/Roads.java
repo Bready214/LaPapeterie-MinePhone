@@ -12,13 +12,15 @@ import java.util.*;
 public final class Roads {
     private Roads() {}
 
-    public static final String[] TYPES = {"rue", "avenue", "boulevard", "allée", "impasse", "chemin", "route", "voie rapide", "autoroute", "parking", "piéton"};
+    public static final String[] TYPES = {"rue", "avenue", "boulevard", "allée", "impasse", "chemin", "route", "voie rapide", "autoroute", "parking", "piéton", "rond-point"};
     public static final String[] KINDS = {"", "pont", "tunnel"};
 
     public static final class Way {
         public long id;
         public String name, type, kind, dim, city = "", cp = "", country = "";
         public int dir, speed, toll;
+        /** Largeur de la chaussée en blocs (une voie par sens sur une route à double sens). */
+        public int width;
         public boolean noCar;
         public long[] n;
 
@@ -26,8 +28,13 @@ public final class Roads {
             return !noCar && !type.equals("piéton");
         }
 
+        public boolean roundabout() {
+            return type.equals("rond-point");
+        }
+
         public String label() {
             if (!name.isBlank()) return name;
+            if (roundabout()) return "Rond-point";
             return Character.toUpperCase(type.charAt(0)) + type.substring(1) + " sans nom";
         }
     }
@@ -43,6 +50,7 @@ public final class Roads {
             case "voie rapide" -> 110;
             case "autoroute" -> 130;
             case "parking" -> 20;
+            case "rond-point" -> 30;
             case "piéton" -> 5;
             default -> 50;
         };
@@ -67,6 +75,7 @@ public final class Roads {
             w.speed = c.getInt("speed") > 0 ? c.getInt("speed") : defSpeed(w.type);
             w.toll = c.getInt("toll");
             w.noCar = c.getBoolean("nocar");
+            w.width = c.getInt("width") > 0 ? c.getInt("width") : w.dir == 0 ? 6 : 3;
             w.n = c.getLongArray("n");
             w.city = c.getString("city");
             w.cp = c.getString("cp");
@@ -85,6 +94,7 @@ public final class Roads {
         t.putInt("speed", w.speed);
         t.putInt("toll", w.toll);
         t.putBoolean("nocar", w.noCar);
+        t.putInt("width", w.width);
         t.putString("city", w.city);
         t.putString("cp", w.cp);
         t.putString("country", w.country);
@@ -96,6 +106,12 @@ public final class Roads {
         String c = (w.cp + " " + w.city).trim();
         if (!w.country.isBlank()) c = c.isEmpty() ? w.country : c + ", " + w.country;
         return c;
+    }
+
+    /** Même rue : même nom exact (et même ville), même si elle est tracée en plusieurs voies. */
+    public static boolean same(Way a, Way b) {
+        if (a == null || b == null) return false;
+        return a == b || (!a.name.isBlank() && a.name.equals(b.name) && place(a).equals(place(b)));
     }
 
     public static Way byId(long id) {
@@ -304,15 +320,29 @@ public final class Roads {
                 Way in = vway.get(v);
                 double d = Math.toDegrees(norm(Math.atan2(q[1] - p[1], q[0] - p[0]) - Math.atan2(p[1] - verts.get(v - 1)[1], p[0] - verts.get(v - 1)[0])));
                 int wi = w == null ? -1 : WAYS.indexOf(w);
-                if (Math.abs(d) > 35) turns.add(new int[]{pts.size(), d > 0 ? 1 : -1, wi});
-                else if (in != null && w != null && in != w && !in.label().equals(w.label()) && degree.getOrDefault(vid.get(v), 0) > 2)
+                if (w != null && w.roundabout() && (in == null || !in.roundabout())) {
+                    // Entrée dans un rond-point : on annonce la sortie (carrefours comptés jusqu'à la sortie)
+                    int n = 1, k = v + 1;
+                    while (k + 1 < verts.size() && vway.get(k + 1) != null && vway.get(k + 1).roundabout()) {
+                        if (vid.get(k) > 0 && degree.getOrDefault(vid.get(k), 0) > 2) n++;
+                        k++;
+                    }
+                    Way ex = k + 1 < vway.size() ? vway.get(k + 1) : null;
+                    turns.add(new int[]{pts.size(), 3, ex == null ? -1 : WAYS.indexOf(ex), n});
+                } else if ((in != null && in.roundabout()) || (w != null && w.roundabout())) {
+                    // dans le rond-point ou en sortie : déjà annoncé à l'entrée
+                } else if (Math.abs(d) > 35) turns.add(new int[]{pts.size(), d > 0 ? 1 : -1, wi});
+                else if (in != null && w != null && !same(in, w) && !in.label().equals(w.label()) && degree.getOrDefault(vid.get(v), 0) > 2)
                     turns.add(new int[]{pts.size(), 0, wi});
             }
             double len = Math.hypot(q[0] - p[0], q[1] - p[1]);
             int steps = Math.max(1, (int) (len / 2));
+            // Double sens en voiture : le tracé est au milieu, on guide sur la voie de droite.
+            double off = car && w != null && w.dir == 0 && !w.roundabout() && len > 0 ? w.width / 4.0 / len : 0;
+            double ox = -(q[1] - p[1]) * off, oz = (q[0] - p[0]) * off;
             for (int s = 0; s < steps; s++) {
                 double k = s / (double) steps;
-                pts.add(new int[]{(int) Math.floor(p[0] + (q[0] - p[0]) * k), (int) Math.floor(p[1] + (q[1] - p[1]) * k)});
+                pts.add(new int[]{(int) Math.floor(p[0] + (q[0] - p[0]) * k + ox), (int) Math.floor(p[1] + (q[1] - p[1]) * k + oz)});
                 pw.add(w);
             }
         }

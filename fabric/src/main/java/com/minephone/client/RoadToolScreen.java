@@ -24,6 +24,9 @@ public class RoadToolScreen extends Screen {
     private static String lastCity = "", lastCp = "", lastCountry = "";
     private long editId;
     private int type, dir, kind, page;
+    /** Largeur en blocs (0 : automatique, 6 en double sens, 3 en sens unique). */
+    private int width;
+    private static final int[] WIDTHS = {0, 2, 3, 4, 5, 6, 8, 10, 12, 16};
     private boolean noCar, speedTouched;
 
     public RoadToolScreen(ListTag pts) {
@@ -58,11 +61,12 @@ public class RoadToolScreen extends Screen {
                 fl = filter == null ? "" : filter.getValue();
         name = new EditBox(font, lx, 40, 150, 18, Component.literal("Nom"));
         name.setMaxLength(48);
-        name.setHint(Component.literal("Nom (ex. Rue de la Paix)"));
+        name.setHint(Component.literal("Nom (ex. Rue de la Paix, vide pour un rond-point)"));
         name.setValue(n);
         addRenderableWidget(name);
         addRenderableWidget(Button.builder(Component.literal("Type : " + Roads.TYPES[type]), b -> {
             type = (type + 1) % Roads.TYPES.length;
+            if (Roads.TYPES[type].equals("rond-point") && dir == 0) dir = 1; // un rond-point se parcourt dans un seul sens
             if (!speedTouched) {
                 speed.setValue(String.valueOf(Roads.defSpeed(Roads.TYPES[type])));
                 speedTouched = false;
@@ -76,7 +80,14 @@ public class RoadToolScreen extends Screen {
         addRenderableWidget(Button.builder(Component.literal("Ouvrage : " + kindLabel(Roads.KINDS[kind])), b -> {
             kind = (kind + 1) % Roads.KINDS.length;
             keep();
-        }).bounds(lx, 106, 150, 18).build());
+        }).bounds(lx, 106, 96, 18).build());
+        addRenderableWidget(Button.builder(Component.literal("↔ " + (width == 0 ? "auto" : width + " blocs")), b -> {
+            int i = 0;
+            while (WIDTHS[i] != width && i + 1 < WIDTHS.length) i++;
+            width = WIDTHS[(i + 1) % WIDTHS.length];
+            keep();
+        }).bounds(lx + 100, 106, 50, 18).tooltip(net.minecraft.client.gui.components.Tooltip.create(
+                Component.literal("Largeur de la chaussée : en double sens, le GPS guide sur la voie de droite"))).build());
         speed = new EditBox(font, lx, 128, 40, 18, Component.literal("Vitesse"));
         speed.setMaxLength(3);
         speed.setValue(sp.isEmpty() ? String.valueOf(Roads.defSpeed(Roads.TYPES[type])) : sp);
@@ -165,6 +176,7 @@ public class RoadToolScreen extends Screen {
         type = Math.max(0, java.util.Arrays.asList(Roads.TYPES).indexOf(w.type));
         dir = w.dir;
         kind = Math.max(0, java.util.Arrays.asList(Roads.KINDS).indexOf(w.kind));
+        width = w.width;
         speed.setValue(String.valueOf(w.speed));
         speedTouched = true;
         toll.setValue(String.valueOf(w.toll));
@@ -195,6 +207,7 @@ public class RoadToolScreen extends Screen {
         t.putInt("speed", num(speed, Roads.defSpeed(Roads.TYPES[type])));
         t.putInt("toll", Math.max(0, num(toll, 0)));
         t.putBoolean("nocar", noCar);
+        t.putInt("width", width);
         t.putString("city", lastCity = city.getValue().trim());
         t.putString("cp", lastCp = cp.getValue().trim());
         t.putString("country", lastCountry = country.getValue().trim());
@@ -225,6 +238,8 @@ public class RoadToolScreen extends Screen {
         g.drawString(font, "€ péage", lx + 122, 133, 0xA0A0A0);
         g.drawString(font, "§7→ = sens où tu as posé les points · Pont/tunnel : clique", lx, 240, 0xFFFFFF);
         g.drawString(font, "§7sur le tablier ou le sol du tunnel (pas relié au-dessous).", lx, 250, 0xFFFFFF);
+        g.drawString(font, "§7Même nom exact = même rue (plusieurs tracés possibles).", lx, 260, 0xFFFFFF);
+        g.drawString(font, "§7Rond-point : boucle fermée, reviens cliquer sur le 1er point.", lx, 270, 0xFFFFFF);
         g.drawString(font, "Voies (" + Roads.WAYS.size() + ")", rx, 28, 0xFFD27F);
         List<Roads.Way> ways = list();
         int y = 62;

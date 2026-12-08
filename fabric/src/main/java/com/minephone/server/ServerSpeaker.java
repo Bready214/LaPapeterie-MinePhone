@@ -37,6 +37,8 @@ public final class ServerSpeaker {
         String ownerName = "", url = "";
         double pos;
         boolean paused = true;
+        /** Volume réglé sur le téléphone du propriétaire : il s'applique à tous les auditeurs. */
+        float vol = 1f;
         long at = System.currentTimeMillis();
 
         double now() {
@@ -133,6 +135,7 @@ public final class ServerSpeaker {
         t.putString("url", ss.url);
         t.putDouble("pos", ss.now());
         t.putBoolean("paused", ss.paused);
+        t.putFloat("vol", ss.vol);
         t.putString("owner", ss.ownerName);
         t.putString("ownerId", ss.owner.toString());
         return t;
@@ -262,6 +265,7 @@ public final class ServerSpeaker {
                     x.ss.pos = t.getDouble("pos");
                     x.ss.paused = t.getBoolean("paused") || url.isEmpty();
                     x.ss.at = System.currentTimeMillis();
+                    x.ss.vol = Math.max(0, Math.min(1, t.getFloat("vol")));
                     broadcastExt(s, ext, x);
                     return;
                 }
@@ -272,6 +276,7 @@ public final class ServerSpeaker {
                 ss.pos = t.getDouble("pos");
                 ss.paused = t.getBoolean("paused") || url.isEmpty();
                 ss.at = System.currentTimeMillis();
+                ss.vol = Math.max(0, Math.min(1, t.getFloat("vol")));
                 broadcast(s, gp, ss);
             }
             default -> {}
@@ -330,6 +335,7 @@ public final class ServerSpeaker {
         t.putString("url", x.ss.url);
         t.putDouble("pos", x.ss.now());
         t.putBoolean("paused", x.ss.paused);
+        t.putFloat("vol", x.ss.vol);
         t.putString("owner", x.ss.ownerName);
         t.putString("ownerId", x.ss.owner.toString());
         String dim = t.getString("dim");

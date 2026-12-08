@@ -139,6 +139,7 @@ public final class ServerRoads {
         w.putInt("dir", Math.max(-1, Math.min(1, t.getInt("dir"))));
         w.putInt("speed", Math.max(5, Math.min(200, t.getInt("speed"))));
         w.putInt("toll", Math.max(0, Math.min(100000, t.getInt("toll"))));
+        w.putInt("width", Math.max(0, Math.min(32, t.getInt("width"))));
         String kind = t.getString("kind");
         w.putString("kind", kind.equals("pont") || kind.equals("tunnel") ? kind : "");
         w.putBoolean("nocar", t.getBoolean("nocar"));

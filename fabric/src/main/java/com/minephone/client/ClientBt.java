@@ -39,12 +39,15 @@ public final class ClientBt {
         int x, y, z;
         double hear = HEAR;
         float gain = 1f;
+        /** Volume du téléphone du propriétaire (-1 : inconnu, on prend le nôtre). */
+        float vol = -1f;
     }
 
     private static final Map<String, Listener> LISTEN = new HashMap<>();
     private static boolean hooked;
     private static String lastUrl = "";
     private static boolean lastPaused = true;
+    private static float lastVol = -1f;
     private static long lastSent;
     private static int ticks;
 
@@ -141,6 +144,7 @@ public final class ClientBt {
                 l.z = t.getInt("z");
                 l.hear = hearOf(t);
                 l.gain = gainOf(t);
+                l.vol = t.contains("vol") ? t.getFloat("vol") : -1f;
                 l.pos = t.getDouble("pos");
                 l.paused = t.getBoolean("paused");
                 l.at = System.currentTimeMillis();
@@ -240,14 +244,17 @@ public final class ClientBt {
         if (!paused) lastPlayingAt = now;
         // Page sans lecteur identifiable (ex. accueil YouTube Music) : rien à diffuser plutôt qu'une autre musique.
         if (url.contains("music.youtube.com") && !url.contains("v=")) return;
-        if (url.equals(lastUrl) && paused == lastPaused && now - lastSent < 8000) return;
+        float vol = ClientPhone.mediaGain();
+        if (url.equals(lastUrl) && paused == lastPaused && vol == lastVol && now - lastSent < 8000) return;
         lastUrl = url;
+        lastVol = vol;
         lastPaused = paused;
         lastSent = now;
         CompoundTag t = ClientPhone.action("bt_media");
         t.putString("url", url);
         t.putDouble("pos", pos);
         t.putBoolean("paused", paused);
+        t.putFloat("vol", vol);
         Net.toServer(t);
     }
 
@@ -315,7 +322,7 @@ public final class ClientBt {
                 }
             }
             double target = l.paused ? l.pos : l.pos + (System.currentTimeMillis() - l.at) / 1000.0;
-            float vol = (float) (base * l.gain * Math.max(0, 1 - d / l.hear));
+            float vol = (float) ((l.vol >= 0 ? l.vol : base) * l.gain * Math.max(0, 1 - d / l.hear));
             l.browser.executeJavaScript(BackgroundMedia.volumeJs(vol), "", 0);
             l.browser.executeJavaScript("(function(){var m=document.querySelectorAll('video,audio');for(var i=0;i<m.length;i++){var v=m[i];"
                     + "if(Math.abs(v.currentTime-" + target + ")>3)v.currentTime=" + target + ";"
