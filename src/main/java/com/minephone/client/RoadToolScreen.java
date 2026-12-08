@@ -61,7 +61,7 @@ public class RoadToolScreen extends Screen {
                 fl = filter == null ? "" : filter.getValue();
         name = new EditBox(font, lx, 40, 150, 18, Component.literal("Nom"));
         name.setMaxLength(48);
-        name.setHint(Component.literal("Nom (ex. Rue de la Paix, vide pour un rond-point)"));
+        name.setHint(Component.literal("Nom (vide : rond-point)"));
         name.setValue(n);
         addRenderableWidget(name);
         addRenderableWidget(Button.builder(Component.literal("Type : " + Roads.TYPES[type]), b -> {
