@@ -122,6 +122,7 @@
 ### 🔊 Enceinte Bluetooth
 - Bloc **Enceinte Bluetooth** (clic droit pour l'allumer) ; *Réglages → Bluetooth* : recherche des enceintes allumées à **50 blocs**.
 - La musique du téléphone sort sur l'enceinte : **tous les joueurs proches l'entendent**, synchronisés, plus faible avec la distance. Chaque téléphone reste indépendant (pas de superposition). La musique s'arrête si le téléphone n'est plus sur le joueur.
+- **Autoradio des véhicules** : avec La Papeterie - Véhicules, les radios des véhicules MTS apparaissent aussi dans la liste et diffusent la musique en suivant le véhicule.
 
 ### 💻 Ordinateur, box et imprimante
 - **Ordinateur portable** à fenêtres : navigateurs **Edge** et **Chrome** (Wi-Fi requis), Photos (import depuis ton vrai PC, envoi vers le téléphone par Bluetooth), Bloc-notes, Paramètres (fond d'écran personnel, police), Lumi Studio et Gestion GPS.
