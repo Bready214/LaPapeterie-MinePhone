@@ -1,5 +1,6 @@
 package com.minephone.server;
 
+import com.minephone.api.BluetoothDevices;
 import com.minephone.block.SpeakerBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
@@ -26,6 +27,8 @@ public final class ServerSpeaker {
     /** Enceintes allumées. */
     public static final Set<GlobalPos> SPEAKERS = ConcurrentHashMap.newKeySet();
     private static final Map<GlobalPos, Session> SESSIONS = new ConcurrentHashMap<>();
+    /** Appareils fournis par d'autres mods (autoradio...) : id → session. Ils peuvent se déplacer. */
+    private static final Map<String, Ext> EXT = new ConcurrentHashMap<>();
     private static boolean loaded;
     private static int ticks;
 
@@ -39,6 +42,12 @@ public final class ServerSpeaker {
         double now() {
             return paused ? pos : pos + (System.currentTimeMillis() - at) / 1000.0;
         }
+    }
+
+    private static final class Ext {
+        final Session ss = new Session();
+        BluetoothDevices.Provider provider;
+        CompoundTag where;
     }
 
     private ServerSpeaker() {}
@@ -144,7 +153,38 @@ public final class ServerSpeaker {
         return null;
     }
 
+    private static String extOf(UUID id) {
+        for (var e : EXT.entrySet()) if (e.getValue().ss.owner.equals(id)) return e.getKey();
+        return null;
+    }
+
+    private static double dist(ServerPlayer p, CompoundTag w) {
+        if (!p.level().dimension().location().toString().equals(w.getString("dim"))) return Double.MAX_VALUE;
+        return Math.sqrt(p.distanceToSqr(w.getInt("x") + 0.5, w.getInt("y") + 0.5, w.getInt("z") + 0.5));
+    }
+
+    /** Étiquette d'un appareil externe : sa position actuelle, sa portée et son volume. */
+    private static CompoundTag extTag(String id, Ext x) {
+        CompoundTag t = x.where.copy();
+        t.putString("id", id);
+        return t;
+    }
+
+    private static void disconnectExt(MinecraftServer s, String id) {
+        Ext x = EXT.remove(id);
+        if (x == null) return;
+        CompoundTag t = extTag(id, x);
+        for (ServerPlayer o : s.getPlayerList().getPlayers()) ServerPhone.send(o, "bt_stop", t.copy());
+        ServerPlayer o = s.getPlayerList().getPlayer(x.ss.owner);
+        if (o != null) state(o, null);
+        try {
+            x.provider.link().accept(id, false);
+        } catch (RuntimeException ignored) {}
+    }
+
     private static void disconnect(MinecraftServer s, UUID id) {
+        String ext = extOf(id);
+        if (ext != null) disconnectExt(s, ext);
         GlobalPos gp = sessionOf(id);
         if (gp == null) return;
         SESSIONS.remove(gp);
@@ -173,11 +213,27 @@ public final class ServerSpeaker {
                     if (ss != null && !ss.owner.equals(p.getUUID())) e.putString("busy", ss.ownerName);
                     l.add(e);
                 }
+                for (BluetoothDevices.Provider pr : BluetoothDevices.PROVIDERS) {
+                    try {
+                        for (CompoundTag e : pr.scan().apply(p, RANGE)) {
+                            double d = dist(p, e);
+                            if (d > RANGE) continue;
+                            e.putInt("d", (int) d);
+                            Ext x = EXT.get(e.getString("id"));
+                            if (x != null && !x.ss.owner.equals(p.getUUID())) e.putString("busy", x.ss.ownerName);
+                            l.add(e);
+                        }
+                    } catch (RuntimeException ignored) {}
+                }
                 CompoundTag r = new CompoundTag();
                 r.put("l", l);
                 ServerPhone.send(p, "bt_list", r);
             }
             case "bt_connect" -> {
+                if (t.contains("id")) {
+                    connectExt(p, t.getString("id"));
+                    return;
+                }
                 GlobalPos gp = read(p, t);
                 if (!SPEAKERS.contains(gp) || !valid(s, gp) || dist(p, gp) > RANGE) {
                     ServerPhone.toast(p, "Enceinte hors de portée");
@@ -197,11 +253,21 @@ public final class ServerSpeaker {
             }
             case "bt_disconnect" -> disconnect(s, p.getUUID());
             case "bt_media" -> {
+                String url = t.getString("url");
+                if (url.length() > 600) return;
+                String ext = extOf(p.getUUID());
+                if (ext != null) {
+                    Ext x = EXT.get(ext);
+                    x.ss.url = url;
+                    x.ss.pos = t.getDouble("pos");
+                    x.ss.paused = t.getBoolean("paused") || url.isEmpty();
+                    x.ss.at = System.currentTimeMillis();
+                    broadcastExt(s, ext, x);
+                    return;
+                }
                 GlobalPos gp = sessionOf(p.getUUID());
                 if (gp == null) return;
                 Session ss = SESSIONS.get(gp);
-                String url = t.getString("url");
-                if (url.length() > 600) return;
                 ss.url = url;
                 ss.pos = t.getDouble("pos");
                 ss.paused = t.getBoolean("paused") || url.isEmpty();
@@ -214,7 +280,8 @@ public final class ServerSpeaker {
 
     /** Toutes les 2 s : portée du propriétaire, et resynchronisation des auditeurs (arrivées, changements de monde). */
     public static void tick(MinecraftServer s) {
-        if (++ticks % 40 != 0) return;
+        if (++ticks % 10 == 0 && !EXT.isEmpty()) tickExt(s);
+        if (ticks % 40 != 0) return;
         load(s);
         for (var e : SESSIONS.entrySet().toArray(new Map.Entry[0])) {
             @SuppressWarnings("unchecked") var en = (Map.Entry<GlobalPos, Session>) e;
@@ -225,6 +292,70 @@ public final class ServerSpeaker {
                 continue;
             }
             if (ticks % 100 == 0 && !en.getValue().url.isEmpty()) broadcast(s, en.getKey(), en.getValue());
+        }
+    }
+
+    // ------------------------------------------------------------ appareils externes
+
+    private static void connectExt(ServerPlayer p, String id) {
+        MinecraftServer s = p.server;
+        BluetoothDevices.Provider pr = BluetoothDevices.owner(id);
+        CompoundTag w = pr == null ? null : pr.locate().apply(id);
+        if (w == null || dist(p, w) > RANGE) {
+            ServerPhone.toast(p, "Appareil hors de portée");
+            return;
+        }
+        Ext cur = EXT.get(id);
+        if (cur != null && !cur.ss.owner.equals(p.getUUID())) {
+            ServerPhone.toast(p, "Appareil déjà utilisé par " + cur.ss.ownerName);
+            return;
+        }
+        disconnect(s, p.getUUID());
+        Ext x = new Ext();
+        x.provider = pr;
+        x.where = w;
+        x.ss.owner = p.getUUID();
+        x.ss.ownerName = p.getGameProfile().getName();
+        EXT.put(id, x);
+        try {
+            pr.link().accept(id, true);
+        } catch (RuntimeException ignored) {}
+        CompoundTag st = extTag(id, x);
+        st.putBoolean("on", true);
+        ServerPhone.send(p, "bt_state", st);
+    }
+
+    private static void broadcastExt(MinecraftServer s, String id, Ext x) {
+        CompoundTag t = extTag(id, x);
+        t.putString("url", x.ss.url);
+        t.putDouble("pos", x.ss.now());
+        t.putBoolean("paused", x.ss.paused);
+        t.putString("owner", x.ss.ownerName);
+        t.putString("ownerId", x.ss.owner.toString());
+        String dim = t.getString("dim");
+        for (ServerPlayer o : s.getPlayerList().getPlayers())
+            if (o.level().dimension().location().toString().equals(dim)) ServerPhone.send(o, "bt_play", t.copy());
+    }
+
+    /** Toutes les 1/2 s : les appareils externes bougent (véhicules) : position suivie, portée vérifiée. */
+    private static void tickExt(MinecraftServer s) {
+        for (String id : EXT.keySet().toArray(new String[0])) {
+            Ext x = EXT.get(id);
+            if (x == null) continue;
+            CompoundTag w;
+            try {
+                w = x.provider.locate().apply(id);
+            } catch (RuntimeException e) {
+                w = null;
+            }
+            ServerPlayer o = s.getPlayerList().getPlayer(x.ss.owner);
+            if (w == null || o == null || dist(o, w) > RANGE + 4) {
+                if (o != null) ServerPhone.toast(o, w == null ? "Bluetooth : appareil déconnecté" : "Bluetooth : appareil hors de portée, déconnecté");
+                disconnectExt(s, id);
+                continue;
+            }
+            x.where = w;
+            if (!x.ss.url.isEmpty()) broadcastExt(s, id, x);
         }
     }
 }
