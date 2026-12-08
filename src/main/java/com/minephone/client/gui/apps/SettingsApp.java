@@ -238,10 +238,11 @@ public class SettingsApp extends App {
             boolean cur = com.minephone.client.ClientBt.isConnected(sp);
             String busy = sp.getString("busy");
             String v = cur ? "Connecté" : !busy.isEmpty() ? "Utilisée par " + busy : sp.getInt("d") + " m";
-            row(g, cur ? Ui.GREEN : Ui.BLUE, "♫", "Enceinte Bluetooth", v, cur || !busy.isEmpty() ? null : () -> com.minephone.client.ClientBt.connect(sp));
+            String name = sp.contains("name") ? sp.getString("name") : "Enceinte Bluetooth";
+            row(g, cur ? Ui.GREEN : Ui.BLUE, "♫", name, v, cur || !busy.isEmpty() ? null : () -> com.minephone.client.ClientBt.connect(sp));
         }
         if (!com.minephone.client.ClientBt.scanning && com.minephone.client.ClientBt.FOUND.isEmpty())
-            note(g, "Aucune enceinte trouvée. Allume une enceinte (clic droit dessus) et approche-toi à moins de 50 blocs.");
+            note(g, "Aucun appareil trouvé. Allume une enceinte (clic droit dessus) et approche-toi à moins de 50 blocs, ou monte dans un véhicule équipé d'une radio.");
         cy += 6;
         row(g, Ui.BLUE, "⟳", "Rechercher des appareils", null, com.minephone.client.ClientBt::scan);
     }

@@ -25,6 +25,10 @@ public final class ClientBt {
     private static long scanAt;
     /** Enceinte connectée (x, y, z) ou null. */
     public static int[] connected;
+    /** Appareil externe connecté (autoradio d'un véhicule...) : son id, sa portée et son volume. "" pour une enceinte. */
+    public static String connectedId = "";
+    private static double connectedHear = HEAR;
+    private static float connectedGain = 1f;
 
     private static final class Listener {
         MCEFBrowser browser;
@@ -33,6 +37,8 @@ public final class ClientBt {
         boolean paused;
         long at;
         int x, y, z;
+        double hear = HEAR;
+        float gain = 1f;
     }
 
     private static final Map<String, Listener> LISTEN = new HashMap<>();
@@ -45,6 +51,8 @@ public final class ClientBt {
     private ClientBt() {}
 
     private static String key(CompoundTag t) {
+        // Appareil externe : il bouge, la clé ne dépend donc pas de sa position.
+        if (t.contains("id")) return t.getString("dim") + "|id|" + t.getString("id");
         return t.getString("dim") + "|" + t.getInt("x") + "|" + t.getInt("y") + "|" + t.getInt("z");
     }
 
@@ -62,7 +70,16 @@ public final class ClientBt {
         t.putInt("x", sp.getInt("x"));
         t.putInt("y", sp.getInt("y"));
         t.putInt("z", sp.getInt("z"));
+        if (sp.contains("id")) t.putString("id", sp.getString("id"));
         Net.toServer(t);
+    }
+
+    private static double hearOf(CompoundTag t) {
+        return t.contains("hear") ? t.getDouble("hear") : HEAR;
+    }
+
+    private static float gainOf(CompoundTag t) {
+        return t.contains("gain") ? t.getFloat("gain") : 1f;
     }
 
     public static void disconnect() {
@@ -70,7 +87,8 @@ public final class ClientBt {
     }
 
     public static boolean isConnected(CompoundTag sp) {
-        return connected != null && connected[0] == sp.getInt("x") && connected[1] == sp.getInt("y") && connected[2] == sp.getInt("z");
+        if (sp.contains("id")) return connected != null && connectedId.equals(sp.getString("id"));
+        return connected != null && connectedId.isEmpty() && connected[0] == sp.getInt("x") && connected[1] == sp.getInt("y") && connected[2] == sp.getInt("z");
     }
 
     /** Facteur de volume de la musique du propriétaire (il l'entend depuis l'enceinte). */
@@ -79,7 +97,7 @@ public final class ClientBt {
         var p = Minecraft.getInstance().player;
         if (p == null) return 1f;
         double d = Math.sqrt(p.distanceToSqr(connected[0] + 0.5, connected[1] + 0.5, connected[2] + 0.5));
-        return (float) Math.max(0, 1 - d / HEAR);
+        return (float) Math.max(0, 1 - d / connectedHear) * connectedGain;
     }
 
     // ------------------------------------------------------------ paquets
@@ -95,20 +113,34 @@ public final class ClientBt {
             case "bt_state" -> {
                 boolean was = connected != null;
                 connected = t.getBoolean("on") ? new int[]{t.getInt("x"), t.getInt("y"), t.getInt("z")} : null;
+                connectedId = connected == null ? "" : t.getString("id");
+                connectedHear = hearOf(t);
+                connectedGain = gainOf(t);
                 lastUrl = "";
                 lastSent = 0;
-                if (connected != null) ClientPhone.notify("settings", "Bluetooth", "Connecté à l'enceinte");
-                else if (was) ClientPhone.notify("settings", "Bluetooth", "Enceinte déconnectée");
+                String name = t.contains("name") ? t.getString("name") : "l'enceinte";
+                if (connected != null) ClientPhone.notify("settings", "Bluetooth", "Connecté à " + name);
+                else if (was) ClientPhone.notify("settings", "Bluetooth", "Appareil déconnecté");
                 BackgroundMedia.applyVolumeAll();
             }
             case "bt_play" -> {
                 var mc = Minecraft.getInstance();
-                if (mc.player != null && t.getString("ownerId").equals(mc.player.getUUID().toString())) return;
+                if (mc.player != null && t.getString("ownerId").equals(mc.player.getUUID().toString())) {
+                    // Propriétaire d'un appareil qui bouge (véhicule) : on suit sa position, sa portée et son volume.
+                    if (connected != null && t.contains("id") && connectedId.equals(t.getString("id"))) {
+                        connected = new int[]{t.getInt("x"), t.getInt("y"), t.getInt("z")};
+                        connectedHear = hearOf(t);
+                        connectedGain = gainOf(t);
+                    }
+                    return;
+                }
                 String k = key(t);
                 Listener l = LISTEN.computeIfAbsent(k, kk -> new Listener());
                 l.x = t.getInt("x");
                 l.y = t.getInt("y");
                 l.z = t.getInt("z");
+                l.hear = hearOf(t);
+                l.gain = gainOf(t);
                 l.pos = t.getDouble("pos");
                 l.paused = t.getBoolean("paused");
                 l.at = System.currentTimeMillis();
@@ -152,6 +184,7 @@ public final class ClientBt {
         for (Listener l : LISTEN.values()) close(l);
         LISTEN.clear();
         connected = null;
+        connectedId = "";
         FOUND.clear();
     }
 
@@ -268,7 +301,7 @@ public final class ClientBt {
             Listener l = e.getValue();
             double d = Math.sqrt(mc.player.distanceToSqr(l.x + 0.5, l.y + 0.5, l.z + 0.5));
             boolean here = e.getKey().startsWith(dim + "|");
-            if (!here || d > HEAR + 8 || l.url.isEmpty()) {
+            if (!here || d > l.hear + 8 || l.url.isEmpty()) {
                 close(l);
                 if (!here) it.remove();
                 continue;
@@ -282,7 +315,7 @@ public final class ClientBt {
                 }
             }
             double target = l.paused ? l.pos : l.pos + (System.currentTimeMillis() - l.at) / 1000.0;
-            float vol = (float) (base * Math.max(0, 1 - d / HEAR));
+            float vol = (float) (base * l.gain * Math.max(0, 1 - d / l.hear));
             l.browser.executeJavaScript(BackgroundMedia.volumeJs(vol), "", 0);
             l.browser.executeJavaScript("(function(){var m=document.querySelectorAll('video,audio');for(var i=0;i<m.length;i++){var v=m[i];"
                     + "if(Math.abs(v.currentTime-" + target + ")>3)v.currentTime=" + target + ";"
