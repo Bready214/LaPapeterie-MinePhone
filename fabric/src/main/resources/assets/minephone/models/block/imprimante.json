@@ -4,7 +4,8 @@
     "body": "minephone:block/printer_body",
     "top": "minephone:block/printer_top",
     "paper": "minephone:block/printer_paper",
-    "particle": "minephone:block/printer_body"
+    "particle": "minephone:block/printer_body",
+    "side": "minephone:block/printer_side"
   },
   "elements": [
     {
@@ -29,7 +30,7 @@
           ]
         },
         "south": {
-          "texture": "#body",
+          "texture": "#side",
           "uv": [
             0,
             0,
@@ -38,7 +39,7 @@
           ]
         },
         "east": {
-          "texture": "#body",
+          "texture": "#side",
           "uv": [
             0,
             0,
@@ -47,7 +48,7 @@
           ]
         },
         "west": {
-          "texture": "#body",
+          "texture": "#side",
           "uv": [
             0,
             0,
