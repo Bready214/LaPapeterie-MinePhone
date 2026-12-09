@@ -601,7 +601,7 @@ public class MineGramApp extends App {
         var ph = fake ? null : PhotoCache.get(p.getLong("p"));
         int ih = fake ? w * 5 / 4 : ph == null ? w * 3 / 4 : Math.min(w * 5 / 4, w * ph.h() / Math.max(1, ph.w()));
         if (draw && py + ih > y && py < y + h) {
-            if (fake) g.blit(GramStars.tex(p.getString("img")), x, py, w, ih, 0, 0, 80, 100, 80, 100);
+            if (fake) GramStars.photo(g, p.getString("img"), x, py, w, ih);
             else if (p.contains("item")) itemCard(g, p, x, py, w, ih);
             else if (ph != null) g.blit(ph.tex(), x, py, w, ih, 0, 0, ph.w(), ph.h(), ph.w(), ph.h());
             else g.fill(x, py, x + w, py + ih, 0xFF2C2C2E);
@@ -802,7 +802,7 @@ public class MineGramApp extends App {
             int cx = x + (i % 3) * (cell + 1), cy = py + (i / 3) * (cell + 1);
             if (cy + cell > y && cy < y + h) {
                 if (p.contains("img")) {
-                    g.blit(GramStars.tex(p.getString("img")), cx, cy, cell, cell, 0, 10, 80, 80, 80, 100);
+                    GramStars.photo(g, p.getString("img"), cx, cy, cell, cell);
                 } else if (p.contains("item")) {
                     itemCard(g, p, cx, cy, cell, cell);
                 } else {
@@ -1018,7 +1018,7 @@ public class MineGramApp extends App {
         }
         py += 22;
         int ih = w * 5 / 4;
-        if (draw) g.blit(GramStars.tex(ad.img()), x, py, w, ih, 0, 0, 80, 100, 80, 100);
+        if (draw) GramStars.photo(g, ad.img(), x, py, w, ih);
         py += ih;
         if (draw) {
             g.fill(x, py, x + w, py + 16, 0xFF0095F6);
@@ -1435,7 +1435,7 @@ public class MineGramApp extends App {
             if (shared != null) {
                 int tx0 = bx + 6, ty0 = ly + 1;
                 var ph = shared.contains("img") ? null : PhotoCache.get(shared.getLong("p"));
-                if (shared.contains("img")) g.blit(GramStars.tex(shared.getString("img")), tx0, ty0, thumb, thumb, 0, 10, 80, 80, 80, 100);
+                if (shared.contains("img")) GramStars.photo(g, shared.getString("img"), tx0, ty0, thumb, thumb);
                 else if (shared.contains("item")) itemCard(g, shared, tx0, ty0, thumb, thumb);
                 else if (ph != null) {
                     int side = Math.min(ph.w(), ph.h());

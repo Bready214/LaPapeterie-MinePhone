@@ -1,2 +1,3 @@
-- Textures refaites pour chaque niveau de La Papeterie - Qualité, de 512 à 32 px (plus de 16x16), dessinées puis réduites sans agrandissement ni flou.
-- Outils Adresse et Voirie : nouvelles icônes détaillées (plaque de rue, cône de chantier).
+- Icônes d'inventaire plafonnées à 128 px (l'atlas des textures ne déborde plus en Réaliste).
+- Photos MineGram et fonds d'écran : versions propres à chaque niveau de Qualité (fonds d'écran en demi-taille en Basse).
+- MineGram : les photos ne sont plus déformées, quel que soit le niveau de Qualité.

@@ -85,6 +85,34 @@ public final class GramStars {
         return new ResourceLocation(MinePhone.MODID, "textures/gram/" + name + ".png");
     }
 
+    /** Taille réelle (largeur, hauteur) des images, qui change avec le niveau de La Papeterie - Qualité. */
+    private static final Map<ResourceLocation, int[]> SIZES = new HashMap<>();
+    private static long sizesAt;
+
+    private static int[] size(ResourceLocation tex) {
+        long now = System.currentTimeMillis();
+        if (now - sizesAt > 2000) { SIZES.clear(); sizesAt = now; } // relu après un changement de qualité
+        return SIZES.computeIfAbsent(tex, t -> {
+            try (var in = net.minecraft.client.Minecraft.getInstance().getResourceManager().open(t)) {
+                byte[] h = in.readNBytes(24);
+                int w = (h[16] & 255) << 24 | (h[17] & 255) << 16 | (h[18] & 255) << 8 | (h[19] & 255);
+                int hh = (h[20] & 255) << 24 | (h[21] & 255) << 16 | (h[22] & 255) << 8 | (h[23] & 255);
+                if (w > 0 && hh > 0) return new int[]{w, hh};
+            } catch (Exception ignored) {
+            }
+            return new int[]{80, 100};
+        });
+    }
+
+    /** Dessine une photo dans la zone, recadrée au centre au format de la zone : jamais déformée. */
+    public static void photo(net.minecraft.client.gui.GuiGraphics g, String name, int x, int y, int w, int h) {
+        ResourceLocation tex = tex(name);
+        int[] s = size(tex);
+        float k = Math.max(w / (float) s[0], h / (float) s[1]);
+        int sw = Math.max(1, Math.round(w / k)), sh = Math.max(1, Math.round(h / k));
+        g.blit(tex, x, y, w, h, (s[0] - sw) / 2f, (s[1] - sh) / 2f, sw, sh, s[0], s[1]);
+    }
+
     public static boolean isStar(String num) {
         return num != null && num.startsWith("star:");
     }

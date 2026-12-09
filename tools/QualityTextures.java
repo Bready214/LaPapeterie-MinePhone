@@ -23,9 +23,8 @@ public class QualityTextures {
             Path res = Paths.get(a[0], root);
             if (!Files.isDirectory(res)) continue;
             Path q = res.resolve("lapapeterie_quality");
-            // nouveaux dessins 512 des outils
-            write(tool(false), q.resolve("realistic").resolve(TEX + "item/outil_adresse.png"));
-            write(tool(true), q.resolve("realistic").resolve(TEX + "item/outil_voirie.png"));
+            // Les icônes plates de l'inventaire sont plafonnées à 128 (Réaliste = Très haute = Haute) : on n'y touche plus.
+            // Les dessins 512 des outils (tool()) restent ici pour référence.
             int n = 0;
             for (String d : DIRS) {
                 Path real = q.resolve("realistic").resolve(TEX + d);
@@ -33,11 +32,17 @@ public class QualityTextures {
                 try (var s = Files.list(real)) {
                     for (Path p : s.sorted().toList()) {
                         String f = p.getFileName().toString();
-                        // photos MineGram : images d'interface au format propre (80x100), seul le Réaliste les remplace
-                        if (d.equals("gram") && !f.startsWith("av_")) continue;
                         BufferedImage im = ImageIO.read(p.toFile());
+                        if (im.getWidth() < 512) continue; // icône plate déjà plafonnée
                         String rel = TEX + d + "/" + f;
-                        write(im, q.resolve("ultra").resolve(rel));
+                        if (d.equals("gram") && !f.startsWith("av_")) {
+                            // photos MineGram : niveaux carrés tirés du Réaliste ; la base garde son format 80x100
+                            write(sharpen(down(im, 2), 0.20), q.resolve("very_high").resolve(rel));
+                            write(sharpen(down(im, 4), 0.30), q.resolve("high").resolve(rel));
+                            write(sharpen(down(im, 16), 0.45), q.resolve("low").resolve(rel));
+                            n++;
+                            continue;
+                        }
                         write(sharpen(down(im, 2), 0.20), q.resolve("very_high").resolve(rel));
                         write(sharpen(down(im, 4), 0.30), q.resolve("high").resolve(rel));
                         write(sharpen(down(im, 8), 0.40), base.resolve(f));
@@ -45,6 +50,14 @@ public class QualityTextures {
                         Files.deleteIfExists(q.resolve("very_low").resolve(rel));
                         n++;
                     }
+                }
+            }
+            // fonds d'écran (gui/wall) : l'actuel reste au sommet (pas de 2x sans vrai détail), Basse en demi-taille
+            try (var s = Files.list(res.resolve(TEX + "gui/wall"))) {
+                for (Path p : s.sorted().toList()) {
+                    BufferedImage im = ImageIO.read(p.toFile());
+                    write(down(im, 2), q.resolve("low").resolve(TEX + "gui/wall/" + p.getFileName()));
+                    n++;
                 }
             }
             for (String d : DIRS) deleteEmpty(q.resolve("very_low").resolve(TEX + d));
