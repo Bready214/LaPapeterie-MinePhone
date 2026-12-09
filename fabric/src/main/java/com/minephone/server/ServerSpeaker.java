@@ -197,8 +197,42 @@ public final class ServerSpeaker {
     }
 
     /** bt_scan, bt_connect, bt_disconnect, bt_media. */
+    private static MinecraftServer server;
+    private static boolean phoneReg;
+
+    /**
+     * Haut-parleur du téléphone : sans AirPods, la musique du joueur sort de son téléphone et les joueurs
+     * proches l'entendent. C'est un appareil Bluetooth « phone:<uuid> » qui suit le joueur (jamais listé).
+     */
+    private static void regPhone(MinecraftServer s) {
+        server = s;
+        if (phoneReg) return;
+        phoneReg = true;
+        BluetoothDevices.register((pl, r) -> java.util.List.of(), id -> {
+            if (!id.startsWith("phone:") || server == null) return null;
+            ServerPlayer o;
+            try {
+                o = server.getPlayerList().getPlayer(java.util.UUID.fromString(id.substring(6)));
+            } catch (IllegalArgumentException e) {
+                return null;
+            }
+            if (o == null) return null;
+            CompoundTag w = new CompoundTag();
+            w.putString("id", id);
+            w.putString("name", "Haut-parleur du téléphone");
+            w.putString("dim", o.level().dimension().location().toString());
+            w.putInt("x", o.getBlockX());
+            w.putInt("y", o.getBlockY() + 1);
+            w.putInt("z", o.getBlockZ());
+            w.putDouble("hear", 14);
+            w.putFloat("gain", 0.75f);
+            return w;
+        }, (id, on) -> {});
+    }
+
     public static void handle(ServerPlayer p, CompoundTag t) {
         MinecraftServer s = p.server;
+        regPhone(s);
         load(s);
         switch (t.getString("a")) {
             case "bt_scan" -> {
@@ -304,6 +338,7 @@ public final class ServerSpeaker {
 
     private static void connectExt(ServerPlayer p, String id) {
         MinecraftServer s = p.server;
+        if (id.startsWith("phone:") && !id.equals("phone:" + p.getUUID())) return; // seulement son propre téléphone
         BluetoothDevices.Provider pr = BluetoothDevices.owner(id);
         CompoundTag w = pr == null ? null : pr.locate().apply(id);
         if (w == null || dist(p, w) > RANGE) {

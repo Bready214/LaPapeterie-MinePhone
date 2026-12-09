@@ -38,6 +38,10 @@ public final class Lumi {
     /** État affiché (HUD et appli). */
     public static volatile String state = "off"; // off, loading, idle, listening, thinking, speaking, error
     public static volatile String heard = "", answer = "", error = "";
+    /** Autres mods (ex. MineColonies) : reçoivent chaque phrase entendue hors commande Lumi. Vrai = la phrase est pour eux, Lumi l'ignore. */
+    /** Autres mods : vrai pour garder le micro allumé même sans téléphone (ex. un colon à proximité). */
+    public static volatile boolean externalWant;
+    public static final java.util.List<java.util.function.Predicate<String>> LISTENERS = new java.util.concurrent.CopyOnWriteArrayList<>();
     public static volatile long shownAt;
     public static volatile float level;
 
@@ -65,7 +69,7 @@ public final class Lumi {
                 has = inv.getItem(i).getItem() instanceof com.minephone.item.PhoneItem;
         }
         boolean inCall = !ClientPhone.callState.isEmpty() && !ClientPhone.callState.equals("ended");
-        want = has && !inCall && (enabled() || pushToTalk) && mc.level != null;
+        want = (has || externalWant) && !inCall && (enabled() || pushToTalk) && mc.level != null;
         if (want && worker == null) {
             worker = new Thread(Lumi::run, "MinePhone-Lumi");
             worker.setDaemon(true);
@@ -354,6 +358,8 @@ public final class Lumi {
                     eW.clear();
                     // hors demande en cours, seule une phrase contenant « Lumi » compte (chanter ou parler ne la réveille pas)
                     boolean called = awaiting || pendAt > 0 || wakeEnd(tg.toLowerCase()) >= 0 || wakeEnd(tf.toLowerCase()) >= 0;
+                    String said = tf.isEmpty() ? tg : tf;
+                    if (!called && !said.isEmpty()) for (var l : LISTENERS) try { if (l.test(said)) break; } catch (Throwable ignored) {}
                     if (called && (!tg.isEmpty() || !tf.isEmpty())) {
                         MinePhone.LOGGER.info("Lumi entend : « {} » (vocabulaire) / « {} » (libre)", tg, tf);
                         // on attend la fin de la phrase : une pause plus longue avant d'agir
@@ -1193,6 +1199,19 @@ public final class Lumi {
         CUSTOM.clear();
         for (var x : t.getList("l", 10)) CUSTOM.add((CompoundTag) x);
         admin = t.getBoolean("admin");
+        vocab = new ArrayList<>();
+        for (var x : t.getList("v", 10)) {
+            CompoundTag v = (CompoundTag) x;
+            vocab.add(new String[]{v.getString("w"), v.getString("s")});
+        }
+        // Ancien vocabulaire local (avant le partage) : un administrateur l'envoie une fois au serveur
+        if (admin && !t.getBoolean("vocabSet")) {
+            List<String[]> old = localVocab();
+            if (!old.isEmpty()) {
+                vocab.addAll(old);
+                saveVocab();
+            }
+        }
         gramTick = 0;
     }
 
@@ -1291,33 +1310,41 @@ public final class Lumi {
         return b.toString();
     }
 
-    /** Vocabulaire personnel (Lumi Studio › Vocabulaire) : mot écrit + façon de le prononcer. */
+    /** Vocabulaire de Lumi (Lumi Studio › Vocabulaire) : mot écrit + façon de le prononcer. Partagé par le serveur. */
     private static List<String[]> vocab;
 
-    private static java.nio.file.Path vocabFile() {
-        return Minecraft.getInstance().gameDirectory.toPath().resolve("minephone").resolve("lumi_vocab.txt");
-    }
-
     public static List<String[]> vocab() {
-        if (vocab != null) return vocab;
-        vocab = new ArrayList<>();
-        try {
-            if (Files.exists(vocabFile()))
-                for (String l : Files.readAllLines(vocabFile(), StandardCharsets.UTF_8)) {
-                    String[] p = l.split("=", 2);
-                    if (!p[0].isBlank()) vocab.add(new String[]{p[0].trim(), p.length > 1 ? p[1].trim() : ""});
-                }
-        } catch (Exception ignored) {}
+        if (vocab == null) vocab = new ArrayList<>();
         return vocab;
     }
 
-    public static void saveVocab() {
+    /** Fichier local des versions d'avant le partage (lu une seule fois pour l'envoyer au serveur). */
+    private static List<String[]> localVocab() {
+        List<String[]> out = new ArrayList<>();
         try {
-            Files.createDirectories(vocabFile().getParent());
-            List<String> l = new ArrayList<>();
-            for (String[] v : vocab()) l.add(v[0] + "=" + v[1]);
-            Files.write(vocabFile(), l, StandardCharsets.UTF_8);
+            java.nio.file.Path f = Minecraft.getInstance().gameDirectory.toPath().resolve("minephone").resolve("lumi_vocab.txt");
+            if (Files.exists(f))
+                for (String l : Files.readAllLines(f, StandardCharsets.UTF_8)) {
+                    String[] p = l.split("=", 2);
+                    if (!p[0].isBlank()) out.add(new String[]{p[0].trim(), p.length > 1 ? p[1].trim() : ""});
+                }
         } catch (Exception ignored) {}
+        return out;
+    }
+
+    /** Envoie tout le vocabulaire au serveur (administrateurs), qui le renvoie à tous les joueurs. */
+    public static void saveVocab() {
+        CompoundTag t = new CompoundTag();
+        t.putString("a", "lumi_vocab");
+        net.minecraft.nbt.ListTag l = new net.minecraft.nbt.ListTag();
+        for (String[] v : vocab()) {
+            CompoundTag e = new CompoundTag();
+            e.putString("w", v[0]);
+            e.putString("s", v[1]);
+            l.add(e);
+        }
+        t.put("v", l);
+        com.minephone.network.Net.toServer(t);
         gramTick = 0; // vocabulaire de l'écoute mis à jour tout de suite
     }
 

@@ -1,0 +1,6 @@
+{
+  "icon": "minephone:gui/slot_ecouteur",
+  "order": 5,
+  "amount": 1,
+  "drop_rule": "DEFAULT"
+}

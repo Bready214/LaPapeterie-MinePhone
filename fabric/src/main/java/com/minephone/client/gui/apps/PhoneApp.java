@@ -34,12 +34,18 @@ public class PhoneApp extends App {
     }
 
     public static void call(String n) {
+        call(n, false);
+    }
+
+    /** Appel audio ou FaceTime. */
+    public static void call(String n, boolean ft) {
         if (!ClientPhone.online()) {
             ClientPhone.notify("phone", "Téléphone", ClientPhone.hasSim() ? "Pas de réseau" : "Aucune carte SIM");
             return;
         }
         CompoundTag t = ClientPhone.action("call");
         t.putString("to", n);
+        t.putBoolean("ft", ft);
         Net.toServer(t);
     }
 
@@ -381,9 +387,10 @@ public class PhoneApp extends App {
         Ui.centered(g, known ? SimCardItem.format(detail) : "Numéro inconnu", x + w / 2, cy + 66, Ui.sub());
         int by = cy + 82;
         if (known) {
-            int bw = (w - 18) / 2;
-            button(g, "Rappeler", x + 6, by, bw, 26, Ui.GREEN, () -> call(detail));
-            button(g, "Message", x + 12 + bw, by, bw, 26, Ui.BLUE, () -> os.launch("messages", "conv:" + detail));
+            int bw = (w - 24) / 3;
+            button(g, "Appel", x + 6, by, bw, 26, Ui.GREEN, () -> call(detail));
+            button(g, "FaceTime", x + 12 + bw, by, bw, 26, Ui.GREEN, () -> call(detail, true));
+            button(g, "Message", x + 18 + bw * 2, by, bw, 26, Ui.BLUE, () -> os.launch("messages", "conv:" + detail));
             String shareName = ClientPhone.name(detail);
             button(g, "Partager la fiche", x + 6, by + 32, w - 12, 18, Ui.BLUE, () -> os.launch("messages", "card:" + detail + "|" + shareName));
             // Adresse : la toucher lance le GPS vers elle
@@ -408,7 +415,9 @@ public class PhoneApp extends App {
                 page = "";
             });
         } else {
-            button(g, "Appeler", x + 6, by, w - 12, 18, Ui.GREEN, () -> call(detail));
+            int hb = (w - 18) / 2;
+            button(g, "Appeler", x + 6, by, hb, 18, Ui.GREEN, () -> call(detail));
+            button(g, "FaceTime", x + 12 + hb, by, hb, 18, Ui.GREEN, () -> call(detail, true));
             button(g, "Envoyer un message", x + 6, by + 22, w - 12, 18, Ui.BLUE, () -> os.launch("messages", "conv:" + detail));
             button(g, "Ajouter aux contacts", x + 6, by + 44, w - 12, 18, Ui.GRAY, () -> {
                 num.value = detail;

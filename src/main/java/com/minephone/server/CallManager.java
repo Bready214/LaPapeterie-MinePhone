@@ -22,6 +22,10 @@ public final class CallManager {
         String from, to;
         UUID fromPlayer, toPlayer;
         boolean active, virtFrom, virtTo;
+        /** FaceTime : vidéo (le correspondant voit l'autre joueur de face). */
+        boolean ft;
+        /** Demande FaceTime en attente (numéro qui l'a faite). */
+        String ftAsk = "";
         int started, answered;
         final String id = "c" + (++seq);
 
@@ -60,6 +64,49 @@ public final class CallManager {
     }
 
     public static void start(ServerPlayer p, String me, String to) {
+        start(p, me, to, false);
+    }
+
+    /** État FaceTime envoyé aux deux téléphones : actif ou non, et le joueur en face. */
+    private static void ftSync(MinecraftServer s, Call c) {
+        if (c.virtFrom || c.virtTo) return;
+        for (int i = 0; i < 2; i++) {
+            UUID peer = i == 0 ? c.toPlayer : c.fromPlayer;
+            CompoundTag t = new CompoundTag();
+            t.putBoolean("on", c.ft);
+            if (peer != null) t.putUUID("peer", peer);
+            ServerPhone.sendToNumber(s, i == 0 ? c.from : c.to, "call_ft", t);
+        }
+    }
+
+    /** Pendant un appel : demande FaceTime (ok=null), réponse (ok=true/false), ou retour à l'audio (off). */
+    public static void facetime(ServerPlayer p, String me, String what) {
+        Call c = find(me);
+        if (c == null || !c.active || c.virtFrom || c.virtTo) return;
+        String other = c.from.equals(me) ? c.to : c.from;
+        switch (what) {
+            case "ask" -> {
+                if (c.ft) return;
+                c.ftAsk = me;
+                ServerPhone.sendToNumber(p.server, other, "call_ft_req", new CompoundTag());
+            }
+            case "yes", "no" -> {
+                if (c.ftAsk.isEmpty() || c.ftAsk.equals(me)) return;
+                c.ftAsk = "";
+                if (what.equals("yes")) {
+                    c.ft = true;
+                    ftSync(p.server, c);
+                } else for (ServerPlayer o : ServerPhone.owners(p.server, other)) ServerPhone.toast(o, "FaceTime refusé");
+            }
+            case "off" -> {
+                c.ft = false;
+                ftSync(p.server, c);
+            }
+            default -> {}
+        }
+    }
+
+    public static void start(ServerPlayer p, String me, String to, boolean ft) {
         MinecraftServer s = p.server;
         PhoneData data = PhoneData.get(s);
         if (to.equals(me) || !data.exists(to)) {
@@ -87,10 +134,12 @@ public final class CallManager {
         c.fromPlayer = p.getUUID();
         c.started = s.getTickCount();
         c.virtTo = virt;
+        c.ft = ft && !virt;
         CALLS.add(c);
         state(s, me, "out", to, 0);
         if (virt) VirtualLines.handler().onCall(s, to, me, p);
         else state(s, to, "in", me, 0);
+        if (c.ft) ftSync(s, c);
     }
 
     /** Une ligne virtuelle appelle un joueur. */
@@ -149,6 +198,7 @@ public final class CallManager {
                 t.putBoolean("svc", c.svc());
                 ServerPhone.send(p, "call", t);
                 if (c.virtFrom && VirtualLines.handler() != null) VirtualLines.handler().onCallActive(p.server, c.from, me, p);
+                if (c.ft) ftSync(p.server, c);
                 return;
             }
         }

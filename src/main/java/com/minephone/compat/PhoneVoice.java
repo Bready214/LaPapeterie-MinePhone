@@ -13,7 +13,31 @@ public final class PhoneVoice {
     private static final Map<String, UUID> GROUPS = new HashMap<>();
     private static final Map<UUID, String> IN = new HashMap<>();
 
+    /** Joueurs en appel sur haut-parleur (sans AirPods) : les joueurs proches entendent leur correspondant. */
+    static final Set<UUID> SPEAKER = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
     private PhoneVoice() {}
+
+    public static void speaker(UUID player, boolean on) {
+        if (on) SPEAKER.add(player);
+        else SPEAKER.remove(player);
+    }
+
+    /** Appel du joueur, ou null. */
+    static String callOf(UUID player) {
+        synchronized (PhoneVoice.class) {
+            return IN.get(player);
+        }
+    }
+
+    /** Membres d'un appel. */
+    static List<UUID> members(String call) {
+        synchronized (PhoneVoice.class) {
+            List<UUID> l = new ArrayList<>();
+            for (var e : IN.entrySet()) if (call.equals(e.getValue())) l.add(e.getKey());
+            return l;
+        }
+    }
 
     public static boolean available() {
         try {
@@ -40,6 +64,7 @@ public final class PhoneVoice {
 
     /** Retire le joueur de son groupe d'appel. */
     public static void leave(UUID player) {
+        SPEAKER.remove(player);
         String call = IN.remove(player);
         if (call == null || !available()) return;
         try {

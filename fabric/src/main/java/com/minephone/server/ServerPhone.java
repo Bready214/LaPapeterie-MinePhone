@@ -225,6 +225,10 @@ public final class ServerPhone {
             ServerHeldScreen.relay(p, t.getByteArray("img"));
             return;
         }
+        if (a.equals("call_speaker")) {
+            com.minephone.compat.PhoneVoice.speaker(p.getUUID(), t.getBoolean("on"));
+            return;
+        }
         if (a.equals("airpods")) {
             ServerAirPods.set(p, t.getBoolean("on"));
             return;
@@ -645,7 +649,20 @@ public final class ServerPhone {
                 data.setDirty();
                 sync(p, me);
             }
-            case "call" -> CallManager.start(p, me, t.getString("to").replaceAll("\\D", ""));
+            case "call" -> CallManager.start(p, me, t.getString("to").replaceAll("\\D", ""), t.getBoolean("ft"));
+            case "game" -> {
+                // Jeux à deux : relais vers le numéro de l'adversaire (état de partie limité en taille).
+                String to = t.getString("to").replaceAll("[^0-9]", "");
+                CompoundTag d = t.getCompound("d");
+                if (to.equals(me) || !data.exists(to) || d.toString().length() > 4000) return;
+                CompoundTag r = new CompoundTag();
+                r.putString("from", me);
+                r.putString("g", t.getString("g"));
+                r.putString("k", t.getString("k"));
+                r.put("d", d);
+                sendToNumber(server, to, "game", r);
+            }
+            case "call_ft" -> CallManager.facetime(p, me, t.getString("w"));
             case "call_answer" -> {
                 if (!GroupCalls.answer(p)) CallManager.answer(p, me);
             }

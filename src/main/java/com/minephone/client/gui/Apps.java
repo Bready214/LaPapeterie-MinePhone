@@ -43,6 +43,12 @@ public final class Apps {
                 () -> new BrowserApp("https://m.youtube.com", true));
         add("serpent", "Serpent", "Pixel Studio", "Mange les pommes, grandis, et ne te mords pas la queue.", "Jeux", 12.1f, false, SnakeApp::new);
         add("fusion", "Fusion", "Pixel Studio", "Fais glisser les tuiles et fusionne-les jusqu'à 2048.", "Jeux", 9.8f, false, FusionApp::new);
+        add("aligne4", "Aligne 4", "Pixel Studio", "Fais tomber tes jetons et aligne-en quatre. Seul contre le téléphone ou contre un ami.",
+                "Jeux", 6.2f, false, com.minephone.client.gui.apps.games.Aligne4App::new);
+        add("ultimo", "Ultimo", "Pixel Studio", "Le jeu de cartes de couleurs : +2, Passe, Joker… Vide ta main le premier ! Solo ou avec un ami.",
+                "Jeux", 11.4f, false, com.minephone.client.gui.apps.games.UltimoApp::new);
+        add("croixronds", "Croix & Ronds", "Pixel Studio", "Trois symboles alignés pour gagner. Solo ou avec un ami.",
+                "Jeux", 3.9f, false, com.minephone.client.gui.apps.games.MorpionApp::new);
         add("envol", "Envol", "Pixel Studio", "Tape pour voler entre les tuyaux. Combien de points ?", "Jeux", 15.4f, false, FlyApp::new);
         add("calendrier", "Calendrier", "Apple", "La date du monde, les mois et tes événements.", "Productivité", 0, true, CalendarApp::new);
         add("meteo", "Météo", "Apple", "La météo de ton monde Minecraft.", "Utilitaires", 6.3f, false, WeatherApp::new);
@@ -204,6 +210,24 @@ public final class Apps {
                 int[][] body = {{2, 5}, {3, 5}, {4, 5}, {4, 4}, {4, 3}, {5, 3}};
                 for (int[] b : body) g.fill(x + b[0] * c, y + b[1] * c, x + b[0] * c + c - 1, y + b[1] * c + c - 1, 0xFF7CFC00);
                 g.fill(x + 2 * c, y + 2 * c, x + 3 * c - 1, y + 3 * c - 1, 0xFFFF3B30);
+            }
+            case "aligne4" -> {
+                Ui.roundRectV(g, x, y, s, s, r, 0xFF2D6BF0, 0xFF1A44B8);
+                int c = Math.max(2, (int) (6 * k));
+                for (int i = 0; i < 3; i++)
+                    for (int j = 0; j < 3; j++)
+                        Ui.circle(g, x + (int) ((9 + i * 7) * k), y + (int) ((10 + j * 7) * k), Math.max(1, c / 2),
+                                (i + j) % 2 == 0 ? 0xFFFF3B30 : j == 2 ? 0xFFFFCC00 : 0xFF0E2B7A);
+            }
+            case "ultimo" -> {
+                Ui.roundRectV(g, x, y, s, s, r, 0xFF1C1C1E, 0xFF000000);
+                Ui.roundRect(g, x + (int) (7 * k), y + (int) (7 * k), (int) (13 * k), (int) (19 * k), (int) (2 * k), 0xFF1F74D6);
+                Ui.roundRect(g, x + (int) (12 * k), y + (int) (6 * k), (int) (13 * k), (int) (19 * k), (int) (2 * k), 0xFFE8343C);
+                glyph(g, "U", x + (int) (2.5f * k), y, s, 0xFFFFFFFF, 0.9f);
+            }
+            case "croixronds" -> {
+                Ui.roundRectV(g, x, y, s, s, r, 0xFF7B79FF, 0xFF4B49C8);
+                glyph(g, "✕○", x, y, s, 0xFFFFFFFF, 0.8f);
             }
             case "fusion" -> {
                 Ui.roundRectV(g, x, y, s, s, r, 0xFFF6CF5C, 0xFFEDB02E);

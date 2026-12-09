@@ -103,6 +103,9 @@ public final class ClientPhone {
 
     // Appel en cours
     public static String callState = "", callNum = "";
+    /** Appel FaceTime, demande reçue, joueur en face (null s'il est inconnu). */
+    public static boolean callFt, ftAsked;
+    public static java.util.UUID callPeer;
     /** Appel de groupe : nom du groupe ; svc = la voix passe par Simple Voice Chat. */
     public static String callLabel = "";
     public static boolean callSvc;
@@ -374,6 +377,16 @@ public final class ClientPhone {
                     notify("photos", "Photos", "Photo enregistrée dans la galerie");
                 }
             }
+            case "game" -> GameNet.handle(t);
+            case "call_ft" -> {
+                callFt = t.getBoolean("on");
+                callPeer = t.hasUUID("peer") ? t.getUUID("peer") : null;
+                ftAsked = false;
+            }
+            case "call_ft_req" -> {
+                ftAsked = true;
+                notify("phone", "FaceTime", callName() + " demande à passer en FaceTime");
+            }
             case "call" -> {
                 String st = t.getString("state");
                 String num = t.getString("num");
@@ -383,6 +396,9 @@ public final class ClientPhone {
         callLabel = "";
                     callLabel = "";
                     VoiceClient.stop();
+                    callFt = false;
+                    ftAsked = false;
+                    callPeer = null;
                 } else {
                     boolean wasActive = callState.equals("active");
                     callState = st;

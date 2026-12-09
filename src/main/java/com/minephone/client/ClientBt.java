@@ -51,7 +51,54 @@ public final class ClientBt {
     private static long lastSent;
     private static int ticks;
 
+    /** Connecté à ses propres AirPods (objet dans l'inventaire) : son privé, plus de haut-parleur. */
+    public static boolean airpods;
+    private static long speakerTry;
+
     private ClientBt() {}
+
+    /** Le joueur porte des AirPods : slot Trinkets « écouteur » si Trinkets est là, sinon dans l'inventaire. */
+    public static boolean hasAirPods() {
+        var p = Minecraft.getInstance().player;
+        if (p == null) return false;
+        try {
+            Class<?> api = Class.forName("dev.emi.trinkets.api.TrinketsApi");
+            var comp = (java.util.Optional<?>) api.getMethod("getTrinketComponent", net.minecraft.world.entity.LivingEntity.class).invoke(null, p);
+            if (comp.isEmpty()) return false;
+            return (boolean) comp.get().getClass().getMethod("isEquipped", net.minecraft.world.item.Item.class)
+                    .invoke(comp.get(), com.minephone.MinePhone.AIRPODS.get());
+        } catch (ClassNotFoundException e) {
+            // Pas de Trinkets (Forge) : il suffit de les avoir sur soi.
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return false;
+        }
+        for (var st : p.getInventory().items) if (st.is(com.minephone.MinePhone.AIRPODS.get())) return true;
+        for (var st : p.getInventory().offhand) if (st.is(com.minephone.MinePhone.AIRPODS.get())) return true;
+        for (var st : p.getInventory().armor) if (st.is(com.minephone.MinePhone.AIRPODS.get())) return true;
+        return false;
+    }
+
+    /** Le téléphone joue sur son propre haut-parleur (pas une vraie enceinte). */
+    public static boolean onPhoneSpeaker() {
+        return connected != null && connectedId.startsWith("phone:");
+    }
+
+    private static Boolean sentSpeaker;
+
+    /** Envoie au serveur l'état du haut-parleur d'appel s'il a changé. */
+    private static void callSpeaker() {
+        boolean on = ClientPhone.callState.equals("active") && VoiceClient.speaker && !airpods;
+        if (sentSpeaker != null && sentSpeaker == on) return;
+        sentSpeaker = on;
+        CompoundTag t = ClientPhone.action("call_speaker");
+        t.putBoolean("on", on);
+        Net.toServer(t);
+    }
+
+    /** Haut-parleur d'appel activé / coupé. */
+    public static void speakerChanged() {
+        callSpeaker();
+    }
 
     private static String key(CompoundTag t) {
         // Appareil externe : il bouge, la clé ne dépend donc pas de sa position.
@@ -69,6 +116,15 @@ public final class ClientBt {
     }
 
     public static void connect(CompoundTag sp) {
+        if (sp.getString("id").equals("airpods")) {
+            airpods = true;
+            if (connected != null) disconnect();
+            ClientPhone.notify("settings", "Bluetooth", "AirPods connectés : son privé");
+            callSpeaker();
+            BackgroundMedia.applyVolumeAll();
+            return;
+        }
+        airpods = false;
         CompoundTag t = ClientPhone.action("bt_connect");
         t.putInt("x", sp.getInt("x"));
         t.putInt("y", sp.getInt("y"));
@@ -86,17 +142,24 @@ public final class ClientBt {
     }
 
     public static void disconnect() {
+        if (airpods) {
+            airpods = false;
+            ClientPhone.notify("settings", "Bluetooth", "AirPods déconnectés : le téléphone joue sur son haut-parleur");
+            callSpeaker();
+            if (connected == null) return;
+        }
         Net.toServer(ClientPhone.action("bt_disconnect"));
     }
 
     public static boolean isConnected(CompoundTag sp) {
+        if (sp.getString("id").equals("airpods")) return airpods;
         if (sp.contains("id")) return connected != null && connectedId.equals(sp.getString("id"));
         return connected != null && connectedId.isEmpty() && connected[0] == sp.getInt("x") && connected[1] == sp.getInt("y") && connected[2] == sp.getInt("z");
     }
 
     /** Facteur de volume de la musique du propriétaire (il l'entend depuis l'enceinte). */
     public static float hostFactor() {
-        if (connected == null) return 1f;
+        if (connected == null || onPhoneSpeaker()) return 1f;
         var p = Minecraft.getInstance().player;
         if (p == null) return 1f;
         double d = Math.sqrt(p.distanceToSqr(connected[0] + 0.5, connected[1] + 0.5, connected[2] + 0.5));
@@ -111,6 +174,13 @@ public final class ClientBt {
                 FOUND.clear();
                 for (Tag x : t.getList("l", Tag.TAG_COMPOUND)) FOUND.add((CompoundTag) x);
                 FOUND.sort(Comparator.comparingInt(c -> c.getInt("d")));
+                if (hasAirPods()) {
+                    CompoundTag ap = new CompoundTag();
+                    ap.putString("id", "airpods");
+                    ap.putString("name", "Mes AirPods");
+                    ap.putInt("d", 0);
+                    FOUND.add(0, ap);
+                }
                 scanning = false;
             }
             case "bt_state" -> {
@@ -122,6 +192,10 @@ public final class ClientBt {
                 lastUrl = "";
                 lastSent = 0;
                 String name = t.contains("name") ? t.getString("name") : "l'enceinte";
+                if (t.getString("id").startsWith("phone:")) {
+                    BackgroundMedia.applyVolumeAll();
+                    return; // haut-parleur du téléphone : pas de notification
+                }
                 if (connected != null) ClientPhone.notify("settings", "Bluetooth", "Connecté à " + name);
                 else if (was) ClientPhone.notify("settings", "Bluetooth", "Appareil déconnecté");
                 BackgroundMedia.applyVolumeAll();
@@ -189,6 +263,7 @@ public final class ClientBt {
         LISTEN.clear();
         connected = null;
         connectedId = "";
+        airpods = false;
         FOUND.clear();
     }
 
@@ -292,6 +367,16 @@ public final class ClientBt {
         var pcb = com.minephone.client.pc.ChromeWin.currentBrowser();
         if (pcb != null) pcb.executeJavaScript(OWN_PROBE, "", 0);
         boolean own = ownPlaying();
+        callSpeaker();
+        // AirPods rangés : déconnectés. Sans AirPods ni enceinte, la musique sort du haut-parleur du téléphone.
+        if (airpods && !hasAirPods()) disconnect();
+        if (airpods && onPhoneSpeaker()) Net.toServer(ClientPhone.action("bt_disconnect"));
+        if (!airpods && connected == null && own && System.currentTimeMillis() - speakerTry > 5000) {
+            speakerTry = System.currentTimeMillis();
+            CompoundTag t = ClientPhone.action("bt_connect");
+            t.putString("id", "phone:" + mc.player.getUUID());
+            Net.toServer(t);
+        }
         // Propriétaire : on sonde le navigateur qui joue la musique.
         if (connected != null) {
             for (var e : BackgroundMedia.all().values()) e.browser.executeJavaScript(PROBE, "", 0);

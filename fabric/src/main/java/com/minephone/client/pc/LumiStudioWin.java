@@ -304,7 +304,7 @@ public class LumiStudioWin extends Win {
         Pc.text(g, "§n‹ Commandes", lx + lww - 64, y + 6, Pc.accent());
         os.hit(lx + lww - 66, y + 4, 66, 12, () -> vocabView = false);
         int ty = y + 18;
-        for (String l : Pc.wrap("Ajoute les mots qu'elle comprend mal. Indique comment tu les dis s'ils ne s'écrivent pas comme ils se prononcent : elle les reconnaîtra à l'oreille. Les noms de tes commandes sont aussi appris automatiquement.", (int) (lww / 0.65f))) {
+        for (String l : Pc.wrap("Ajoute les mots qu'elle comprend mal (partagés avec le Lumi de tous les joueurs). Indique comment tu les dis s'ils ne s'écrivent pas comme ils se prononcent : elle les reconnaîtra à l'oreille. Les noms de tes commandes sont aussi appris automatiquement.", (int) (lww / 0.65f))) {
             Pc.scaled(g, l, lx, ty, 0.65f, os.sub());
             ty += 7;
         }
@@ -314,7 +314,7 @@ public class LumiStudioWin extends Win {
         vocSay.render(os, g, lx + fw + 4, ty, fw, 14);
         os.button(g, "Ajouter", lx + lww - 44, ty, 44, 14, true, () -> {
             String wd = vocWord.value.trim();
-            if (wd.isEmpty()) return;
+            if (wd.isEmpty() || !Lumi.admin) return;
             voc.removeIf(v -> v[0].equalsIgnoreCase(wd));
             voc.add(new String[]{wd, vocSay.value.trim()});
             Lumi.saveVocab();
@@ -331,7 +331,7 @@ public class LumiStudioWin extends Win {
             if (!v[1].isEmpty()) Pc.scaled(g, Pc.clip("se dit « " + v[1] + " »", (int) ((lww / 2 - 20) / 0.7f)), lx + lww / 2, ry + 6, 0.7f, os.sub());
             Pc.text(g, "✕", lx + lww - 12, ry + 5, 0xFFC42B1C);
             int k = i;
-            os.hit(lx + lww - 16, ry, 16, 18, () -> {
+            if (Lumi.admin) os.hit(lx + lww - 16, ry, 16, 18, () -> {
                 voc.remove(k);
                 Lumi.saveVocab();
             });

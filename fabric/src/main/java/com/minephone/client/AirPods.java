@@ -32,8 +32,13 @@ public final class AirPods {
 
     private AirPods() {}
 
-    /** Le téléphone diffuse du son que seul le joueur entend. */
+    /** AirPods connectés en Bluetooth : le son du téléphone n'est entendu que par le joueur. */
     public static boolean listening() {
+        return ClientBt.airpods;
+    }
+
+    /** Ancien comportement (AirPods mis automatiquement), gardé pour référence. */
+    static boolean playing() {
         if (ClientBt.connected != null) return false;
         if (ClientPhone.callState.equals("active")) return true;
         for (var e : BackgroundMedia.all().values()) if (!e.paused) return true;
@@ -67,6 +72,30 @@ public final class AirPods {
         sent = false;
     }
 
+    private static final net.minecraft.resources.ResourceLocation TEX = new net.minecraft.resources.ResourceLocation(MinePhone.MODID, "textures/item/airpods.png");
+    /** Zone blanche de la texture (coque des AirPods). */
+    private static final float U = 30 / 64f, V = 40 / 64f;
+
+    /** Pavé en pixels (1/16) : coordonnées de la tête, y vers le bas. */
+    private static void box(PoseStack ps, com.mojang.blaze3d.vertex.VertexConsumer vc, int light,
+                            float x0, float y0, float z0, float x1, float y1, float z1) {
+        var m = ps.last().pose();
+        var n = ps.last().normal();
+        float s = 1 / 16f;
+        x0 *= s; y0 *= s; z0 *= s; x1 *= s; y1 *= s; z1 *= s;
+        float[][] f = {
+                {x0, y0, z0, x1, y0, z0, x1, y1, z0, x0, y1, z0, 0, 0, -1},
+                {x1, y0, z1, x0, y0, z1, x0, y1, z1, x1, y1, z1, 0, 0, 1},
+                {x0, y0, z1, x0, y0, z0, x0, y1, z0, x0, y1, z1, -1, 0, 0},
+                {x1, y0, z0, x1, y0, z1, x1, y1, z1, x1, y1, z0, 1, 0, 0},
+                {x0, y0, z1, x1, y0, z1, x1, y0, z0, x0, y0, z0, 0, -1, 0},
+                {x0, y1, z0, x1, y1, z0, x1, y1, z1, x0, y1, z1, 0, 1, 0}};
+        for (float[] q : f)
+            for (int i = 0; i < 4; i++)
+                vc.vertex(m, q[i * 3], q[i * 3 + 1], q[i * 3 + 2]).color(255, 255, 255, 255).uv(U, V)
+                        .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(n, q[12], q[13], q[14]).endVertex();
+    }
+
     /** Couche de rendu : les écouteurs sur la tête du joueur. */
     public static final class Layer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
         public Layer(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent) {
@@ -79,11 +108,13 @@ public final class AirPods {
             if (!WEARING.contains(p.getUUID()) || p.isInvisible()) return;
             ps.pushPose();
             getParentModel().getHead().translateAndRotate(ps);
-            ps.translate(0, -0.25, 0);
-            ps.mulPose(Axis.YP.rotationDegrees(180));
-            ps.scale(0.625f, -0.625f, -0.625f);
-            Minecraft.getInstance().getItemRenderer().renderStatic(new ItemStack(MinePhone.AIRPODS.get()), ItemDisplayContext.HEAD,
-                    light, OverlayTexture.NO_OVERLAY, ps, buf, p.level(), p.getId());
+            // Deux écouteurs blancs (coque + tige) sur les oreilles, en unités de pixel de la tête (1/16 bloc).
+            var vc = buf.getBuffer(net.minecraft.client.renderer.RenderType.entityCutoutNoCull(TEX));
+            for (float side : new float[]{-1, 1}) {
+                float ex = side * 4.0f;
+                box(ps, vc, light, ex - 0.45f, -3.4f, -0.7f, ex + 0.45f, -2.0f, 0.7f);
+                box(ps, vc, light, ex - 0.25f, -2.0f, -0.25f, ex + 0.25f, 0.0f, 0.25f);
+            }
             ps.popPose();
         }
     }

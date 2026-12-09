@@ -182,7 +182,10 @@ public final class ServerRoads {
                     List<Long> ids = new ArrayList<>();
                     for (Tag x : pts) {
                         CompoundTag pt = (CompoundTag) x;
-                        int px = pt.getInt("x"), py = pt.getInt("y"), pz = pt.getInt("z");
+                        int px = pt.getInt("x"), pz = pt.getInt("z");
+                        // Point tracé sur la carte de l'ordinateur : pas de hauteur, on prend la surface du sol
+                        int py = pt.contains("y") ? pt.getInt("y")
+                                : p.serverLevel().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, px, pz) - 1;
                         CompoundTag n = near(d, dim, px, py, pz);
                         long nid = n != null ? n.getLong("id") : splitOn(d, dim, px, py, pz, w.getLong("id"));
                         if (nid == 0) nid = addNode(d, dim, px, py, pz);

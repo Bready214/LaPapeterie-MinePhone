@@ -171,6 +171,7 @@ public final class ClientSetup {
             BackgroundMedia.stopAll();
             ClientBt.reset();
             AirPods.reset();
+            GameNet.reset();
             CameraMode.active = false;
             ClientPhone.callState = "";
             ClientPhone.id = null;

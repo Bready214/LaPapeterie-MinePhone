@@ -26,7 +26,13 @@ public final class ServerLumi {
         t.putString("a", "lumi_cmds");
         t.put("l", cmds(PhoneData.get(p.server)).copy());
         t.putBoolean("admin", p.hasPermissions(2));
+        t.put("v", d(p).getList("lumiVocab", Tag.TAG_COMPOUND).copy());
+        t.putBoolean("vocabSet", d(p).getBoolean("lumiVocabSet"));
         Net.toPlayer(p, t);
+    }
+
+    private static CompoundTag d(ServerPlayer p) {
+        return PhoneData.get(p.server).eco;
     }
 
     private static String cut(String s, int n) {
@@ -87,6 +93,20 @@ public final class ServerLumi {
                 for (int i = 0; i < l.size(); i++) if (l.getCompound(i).getLong("id") == id) at = i;
                 if (at >= 0) l.set(at, c);
                 else l.add(c);
+            }
+            case "lumi_vocab" -> {
+                // Vocabulaire de Lumi : partagé avec tous les téléphones
+                ListTag v = new ListTag();
+                for (Tag x : t.getList("v", Tag.TAG_COMPOUND)) {
+                    CompoundTag e = (CompoundTag) x, o = new CompoundTag();
+                    String w = cut(e.getString("w"), 48);
+                    if (w.isEmpty() || v.size() >= 500) continue;
+                    o.putString("w", w);
+                    o.putString("s", cut(e.getString("s"), 80));
+                    v.add(o);
+                }
+                d.eco.put("lumiVocab", v);
+                d.eco.putBoolean("lumiVocabSet", true);
             }
             case "lumi_del" -> {
                 long id = t.getLong("id");

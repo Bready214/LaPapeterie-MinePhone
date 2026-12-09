@@ -1,3 +1,11 @@
+# 2.41.0
+- FaceTime : appel audio ou FaceTime depuis une fiche contact, et demande FaceTime pendant un appel. La caméra frontale montre le correspondant de face, son téléphone à la main, et toi en vignette.
+- Écrans d'appel redessinés (panneau de commandes, ondes à la sonnerie, bouton FaceTime).
+- Haut-parleur par défaut : ta musique et tes appels en haut-parleur s'entendent autour de toi.
+- AirPods : à crafter, à porter dans le nouveau slot Trinkets « Écouteurs », puis à connecter en Bluetooth pour un son privé.
+- Nouveaux jeux dans le Store, seul contre le téléphone ou contre un contact qui a l'appli : Aligne 4, Ultimo (cartes de couleurs) et Croix & Ronds.
+- GPS Studio sur l'ordinateur : interface entièrement refaite, routes tracées à la souris sur la carte Xaero puis synchronisées sur tous les GPS.
+- Lumi Studio : le vocabulaire ajouté est partagé avec tous les joueurs.
 # 2.40.1
 - Icônes d'inventaire plafonnées à 128 px (l'atlas des textures ne déborde plus en Réaliste).
 - Photos MineGram et fonds d'écran : versions propres à chaque niveau de Qualité (fonds d'écran en demi-taille en Basse).

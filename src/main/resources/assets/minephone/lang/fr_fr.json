@@ -20,5 +20,6 @@
   "item.minephone.outil_adresse": "Outil Adresses (numéros de maison)",
   "item.minephone.zone_meteo": "Outil zone météo",
   "block.minephone.enceinte_bluetooth": "Enceinte Bluetooth",
-  "item.minephone.airpods": "AirPods"
+  "item.minephone.airpods": "AirPods",
+  "trinkets.slot.head.ecouteur": "Écouteurs"
 }
