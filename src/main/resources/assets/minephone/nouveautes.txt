@@ -1,1 +1,2 @@
-- Outil Voirie : l'écran s'affiche de nouveau au centre (il était collé à gauche et coupé depuis la 2.39.0).
+- Textures refaites pour chaque niveau de La Papeterie - Qualité, de 512 à 32 px (plus de 16x16), dessinées puis réduites sans agrandissement ni flou.
+- Outils Adresse et Voirie : nouvelles icônes détaillées (plaque de rue, cône de chantier).
