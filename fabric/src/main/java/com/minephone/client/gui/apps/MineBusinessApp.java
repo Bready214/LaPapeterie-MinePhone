@@ -237,7 +237,7 @@ public class MineBusinessApp extends App {
         cy = backLink(g, cy);
         Ui.roundRectV(g, x + 8, cy, w - 16, 54, 10, LIGHT, MAIN);
         Ui.scaled(g, Ui.clip(font, b.getString("name"), (int) ((w - 32) / 0.85f)), x + 16, cy + 7, 0.85f, 0xFFD6DEFF, false);
-        Ui.scaled(g, "§l" + ClientEco.money(b.getLong("bal")), x + 16, cy + 20, 1.5f, 0xFFFFFFFF, false);
+        Ui.fit(g, "§l" + ClientEco.money(b.getLong("bal")), x + 16, cy + 20, w - 40, 1.5f, 0xFFFFFFFF, false);
         Ui.scaled(g, Ui.clip(font, b.getString("iban").isEmpty() ? b.getString("act") : b.getString("iban"), (int) ((w - 32) / 0.6f)),
                 x + 16, cy + 40, 0.6f, 0xFFD6DEFF, false);
         cy += 60;
@@ -373,9 +373,9 @@ public class MineBusinessApp extends App {
         cy += 12;
         Ui.roundRect(g, x + 6, cy, w - 12, 30, 7, Ui.card());
         Ui.scaled(g, "24 h", x + 12, cy + 5, 0.65f, Ui.sub(), false);
-        g.drawString(font, ClientEco.money(today), x + 12, cy + 15, Ui.fg(), false);
+        Ui.fit(g, ClientEco.money(today), x + 12, cy + 15, w / 2 - 16, 1f, Ui.fg(), false);
         Ui.scaled(g, "Total (" + stations + " ventes)", x + w / 2, cy + 5, 0.65f, Ui.sub(), false);
-        g.drawString(font, ClientEco.money(total), x + w / 2, cy + 15, Ui.fg(), false);
+        Ui.fit(g, ClientEco.money(total), x + w / 2, cy + 15, w / 2 - 12, 1f, Ui.fg(), false);
         cy += 36;
         if (stations == 0) {
             cy = small(g, "Aucune vente. Relie une station-service à cette entreprise (mod Véhicules) : chaque plein payé y sera crédité.", cy);

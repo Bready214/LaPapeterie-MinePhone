@@ -45,13 +45,15 @@ public class TextField {
         if (shown.isEmpty() && !focus) {
             g.drawString(font, Ui.clip(font, placeholder, tw - 10), x + 6, ty, Ui.GRAY, false);
         } else {
-            // On retire des caractères entiers par la gauche (jamais une moitié d'émoji).
-            String vis = shown;
-            while (font.width(vis) > tw - 14 && vis.length() > 0) vis = vis.substring(vis.offsetByCodePoints(0, 1));
-            g.drawString(font, vis, x + 6, ty, Ui.fg(), false);
+            // Retour à la ligne : on montre les dernières lignes qui tiennent dans la hauteur du champ.
+            var lines = Ui.wrap(font, shown, tw - 14);
+            int n = Math.min(lines.size(), Math.max(1, (h - 4) / 10));
+            lines = lines.subList(lines.size() - n, lines.size());
+            int ly = h > 60 ? y + 5 : y + (h - n * 10 + 2) / 2; // grande zone : texte en haut
+            for (int i = 0; i < n; i++) g.drawString(font, lines.get(i), x + 6, ly + i * 10, Ui.fg(), false);
             if (focus && (System.currentTimeMillis() / 500) % 2 == 0) {
-                int cx = x + 6 + font.width(vis);
-                g.fill(cx, ty - 1, cx + 1, ty + 9, Ui.BLUE);
+                int cx = x + 6 + font.width(lines.get(n - 1)), cy = ly + (n - 1) * 10;
+                g.fill(cx, cy - 1, cx + 1, cy + 9, Ui.BLUE);
             }
         }
         os.hit(x, y, tw, h, () -> os.focused = this);
@@ -63,6 +65,12 @@ public class TextField {
                 os.emojiFor = os.emojiFor == this ? null : this;
             });
         }
+    }
+
+    /** Hauteur pour afficher tout le texte sur {@code w} de large, entre 16 et {@code maxLines} lignes. */
+    public int height(int w, int maxLines) {
+        int n = Math.min(maxLines, Ui.wrap(Ui.font(), value, (emoji ? w - 12 : w) - 14).size());
+        return Math.max(16, 6 + n * 10);
     }
 
     /** Ajoute du texte (émojis compris) en respectant la longueur maximale. */

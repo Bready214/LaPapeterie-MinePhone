@@ -161,8 +161,9 @@ public class MineGramApp extends App {
         String cap = storyCur.getString("cap");
         if (!cap.isEmpty()) {
             int cy = y + h * 2 / 3;
-            g.fill(x, cy, x + w, cy + 14, 0x90000000);
-            Ui.centered(g, Ui.clip(font, cap, w - 8), x + w / 2, cy + 3, 0xFFFFFFFF);
+            var cl = Ui.wrap(font, cap, w - 8);
+            g.fill(x, cy, x + w, cy + 4 + cl.size() * 10, 0x90000000);
+            for (int i = 0; i < cl.size(); i++) Ui.centered(g, cl.get(i), x + w / 2, cy + 3 + i * 10, 0xFFFFFFFF);
         }
         Ui.text(g, "✕", x + w - 14, y + TOP + 8, 0xFFFFFFFF);
         os.hit(x, y, w, h, this::nextStory);
@@ -190,8 +191,9 @@ public class MineGramApp extends App {
         int ih = h / 2 - 10;
         PhotosApp.fit(g, composePid, x + 8, y + TOP + 22, w - 16, ih);
         int cy = y + TOP + 28 + ih;
-        caption.render(os, g, x + 6, cy, w - 12, 16, Ui.dark() ? 0xFF262626 : 0xFFEFEFEF);
-        cy += 22;
+        int capH = caption.height(w - 12, 4);
+        caption.render(os, g, x + 6, cy, w - 12, capH, Ui.dark() ? 0xFF262626 : 0xFFEFEFEF);
+        cy += capH + 6;
         int half = (w - 18) / 2;
         for (int i = 0; i < 2; i++) {
             boolean pub = i == 1, sel = storyPub == pub;

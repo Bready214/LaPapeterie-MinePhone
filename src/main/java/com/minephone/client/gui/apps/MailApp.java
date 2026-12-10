@@ -202,13 +202,8 @@ public class MailApp extends App {
         int cy = y + TOP + 24;
         to.render(os, g, x + 6, cy, w - 12, 16, fb);
         subj.render(os, g, x + 6, cy + 20, w - 12, 16, fb);
-        body.render(os, g, x + 6, cy + 40, w - 12, 16, fb);
+        // Corps du message : grande zone de saisie jusqu'en bas, comme sur iPhone
+        body.render(os, g, x + 6, cy + 40, w - 12, y + h - cy - 48, fb);
         body.onEnter = v -> body.value += "\n";
-        int ly = cy + 62;
-        for (String para : body.value.split("\n", -1))
-            for (String l : Ui.wrap(font, para.isEmpty() ? " " : para, w - 16)) {
-                g.drawString(font, l, x + 8, ly, Ui.sub(), false);
-                ly += 10;
-            }
     }
 }

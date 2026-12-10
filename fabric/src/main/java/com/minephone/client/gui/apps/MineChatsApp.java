@@ -788,8 +788,9 @@ public class MineChatsApp extends App {
         String cap = current.getString("cap");
         if (!cap.isEmpty()) {
             int cy = y + h * 2 / 3;
-            g.fill(x, cy, x + w, cy + 14, 0x90000000);
-            Ui.centered(g, Ui.clip(font, cap, w - 8), x + w / 2, cy + 3, 0xFFFFFFFF);
+            var cl = Ui.wrap(font, cap, w - 8);
+            g.fill(x, cy, x + w, cy + 4 + cl.size() * 10, 0x90000000);
+            for (int i = 0; i < cl.size(); i++) Ui.centered(g, cl.get(i), x + w / 2, cy + 3 + i * 10, 0xFFFFFFFF);
         }
         long life = life(current);
         float done = Math.min(1, (System.currentTimeMillis() - shownAt) / (float) life), left = 1 - done;
@@ -827,8 +828,9 @@ public class MineChatsApp extends App {
         int ph = h / 3;
         PhotosApp.fit(g, sendPid, x + 8, y + TOP + 4, w - 16, ph);
         int cy = y + TOP + 8 + ph;
-        caption.render(os, g, x + 8, cy, w - 16, 16, Ui.dark() ? 0xFF2C2C2E : 0xFFEDEDF0);
-        cy += 20;
+        int capH = caption.height(w - 16, 4);
+        caption.render(os, g, x + 8, cy, w - 16, capH, Ui.dark() ? 0xFF2C2C2E : 0xFFEDEDF0);
+        cy += capH + 4;
         g.drawString(font, "Durée :", x + 8, cy + 3, Ui.sub(), false);
         int[] opts = {3, 5, 10};
         for (int i = 0; i < 3; i++) {

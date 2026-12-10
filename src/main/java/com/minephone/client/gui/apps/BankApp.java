@@ -181,17 +181,18 @@ public class BankApp extends App {
         Ui.scaled(g, "Bonjour " + ClientEco.player.split(" ")[0], x + 12, cy + 4, 0.85f, 0xFFB8C7D9, false);
         cy += 16;
         // Carte du compte
-        int ch = 70;
-        Ui.roundRect(g, x + 8, cy, w - 16, ch, 12, card());
-        Ui.scaled(g, "Compte courant", x + 18, cy + 9, 0.75f, Ui.sub(), false);
+        // Carte façon Wallet : dégradé bleu nuit vers turquoise, texte blanc
+        int ch = 78;
+        Ui.roundRectV(g, x + 8, cy, w - 16, ch, 14, Ui.mix(NAVY, TEAL, 0.35f), Ui.mix(NAVY, TEAL, 0.85f));
+        Ui.scaled(g, "Compte courant", x + 18, cy + 10, 0.75f, 0xC0FFFFFF, false);
         String bal = hideBalance ? "•••• €" : ClientEco.money(ClientEco.balance());
-        Ui.fit(g, "§l" + bal, x + 18, cy + 22, w - 44, 1.7f, Ui.fg(), false);
-        Ui.scaled(g, hideBalance ? "◉" : "◎", x + w - 22, cy + 9, 1f, Ui.sub(), true);
+        Ui.fit(g, "§l" + bal, x + 18, cy + 24, w - 44, 1.8f, 0xFFFFFFFF, false);
+        Ui.scaled(g, hideBalance ? "◉" : "◎", x + w - 22, cy + 10, 1f, 0xC0FFFFFF, true);
         os.hit(x + w - 32, cy + 4, 20, 16, () -> hideBalance = !hideBalance);
         String ib = ClientEco.iban();
-        Ui.scaled(g, "IBAN ···· " + (ib.length() > 4 ? ib.substring(ib.length() - 4) : ib), x + 18, cy + 46, 0.65f, Ui.sub(), false);
-        Ui.scaled(g, "Solde disponible", x + 18, cy + 56, 0.6f, Ui.sub(), false);
-        os.hit(x + 8, cy + 40, w - 40, 30, () -> page = "rib");
+        Ui.scaled(g, "Solde disponible", x + 18, cy + 50, 0.6f, 0xC0FFFFFF, false);
+        Ui.scaled(g, "IBAN ···· " + (ib.length() > 4 ? ib.substring(ib.length() - 4) : ib), x + 18, cy + 62, 0.7f, 0xFFFFFFFF, false);
+        os.hit(x + 8, cy + 44, w - 40, 34, () -> page = "rib");
         cy += ch + 10;
         // Actions rapides
         String[][] acts = {{"⇄", "Virement"}, {"▤", "RIB"}, {"☰", "Historique"}, {"⎘", "Copier IBAN"}};
@@ -308,12 +309,11 @@ public class BankApp extends App {
         int top = header(g, "Virement", false);
         int cy = top + 10;
         int fb = card();
-        Ui.roundRect(g, x + 8, cy, w - 16, 36, 10, fb);
+        Ui.roundRect(g, x + 8, cy, w - 16, 44, 10, fb);
         Ui.scaled(g, "Depuis", x + 16, cy + 6, 0.6f, Ui.sub(), false);
-        Ui.text(g, "Compte courant", x + 16, cy + 16, Ui.fg());
-        String b = ClientEco.money(ClientEco.balance());
-        Ui.scaled(g, b, x + w - 16 - (int) (font.width(b) * 0.8f), cy + 17, 0.8f, Ui.sub(), false);
-        cy += 44;
+        Ui.text(g, "Compte courant", x + 16, cy + 15, Ui.fg());
+        Ui.fit(g, "Solde : " + ClientEco.money(ClientEco.balance()), x + 16, cy + 28, w - 32, 0.8f, Ui.sub(), false);
+        cy += 52;
         Ui.scaled(g, "Bénéficiaire", x + 10, cy, 0.65f, Ui.sub(), false);
         cy += 9;
         var bens = benefs();
@@ -499,7 +499,7 @@ public class BankApp extends App {
         Ui.text(g, Ui.dateNum(op.getLong("ts")) + " à " + Ui.time(op.getLong("ts")), x + 16, ly + 8, Ui.fg());
         ly += 22;
         Ui.scaled(g, "Solde après l'opération", x + 16, ly, 0.65f, Ui.sub(), false);
-        Ui.text(g, ClientEco.money(opBal), x + 16, ly + 8, Ui.fg());
+        Ui.fit(g, ClientEco.money(opBal), x + 16, ly + 8, w - 32, 1f, Ui.fg(), false);
         ly += 22;
         Ui.scaled(g, "Statut", x + 16, ly, 0.65f, Ui.sub(), false);
         Ui.text(g, "✔ Effectuée", x + 16, ly + 8, GREEN);

@@ -147,18 +147,21 @@ public class CalendarApp extends App {
         if (ev.isEmpty()) Ui.scaled(g, "Aucun événement", x + 10, ey + 2, 0.8f, Ui.sub(), false);
         for (int i = 0; i < ev.size(); i++) {
             String e = ev.get(i);
-            g.fill(x + 8, ey, x + 10, ey + 12, Ui.RED);
-            g.drawString(font, Ui.clip(font, e, w - 40), x + 14, ey + 2, Ui.fg(), false);
-            Ui.text(g, "✕", x + w - 14, ey + 2, Ui.sub());
+            var lines = Ui.wrap(font, e, w - 40);
+            int eh = 6 + lines.size() * 10;
+            Ui.roundRect(g, x + 6, ey, w - 12, eh, 6, Ui.card());
+            g.fill(x + 9, ey + 3, x + 11, ey + eh - 3, Ui.RED);
+            for (int k = 0; k < lines.size(); k++) g.drawString(font, lines.get(k), x + 15, ey + 4 + k * 10, Ui.fg(), false);
+            Ui.text(g, "✕", x + w - 16, ey + 4, Ui.sub());
             final int fi = i;
-            os.hit(x + w - 18, ey, 14, 12, () -> {
+            os.hit(x + w - 20, ey, 14, 14, () -> {
                 List<String> l = new ArrayList<>(on(selected));
                 if (fi < l.size()) l.remove(fi);
                 if (l.isEmpty()) events().remove(Long.toString(selected));
                 else events().put(Long.toString(selected), l);
                 save();
             });
-            ey += 15;
+            ey += eh + 4;
         }
         os.popClip(g);
         // Ajout

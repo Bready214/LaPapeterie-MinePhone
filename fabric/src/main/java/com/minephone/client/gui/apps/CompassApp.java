@@ -16,8 +16,7 @@ public class CompassApp extends App {
         int heading = Math.round(yaw) % 360;
         String[] dirs = {"N", "NE", "E", "SE", "S", "SO", "O", "NO"};
         String dir = dirs[Math.round(heading / 45f) % 8];
-        Ui.scaled(g, heading + "° " + dir, x + w / 2f, y + TOP + 14, 2f, 0xFFFFFFFF, true);
-        int cx = x + w / 2, cy = y + h / 2 + 4, r = w / 2 - 14;
+        int cx = x + w / 2, cy = y + TOP + 14 + (w / 2 - 14), r = w / 2 - 14;
         for (int a = 0; a < 360; a += 5) {
             double ang = Math.toRadians(a - yaw - 90);
             int len = a % 30 == 0 ? 8 : 4;
@@ -34,7 +33,11 @@ public class CompassApp extends App {
         g.fill(cx - 8, cy, cx + 9, cy + 1, 0x80FFFFFF);
         g.fill(cx, cy - 8, cx + 1, cy + 9, 0x80FFFFFF);
         var pos = p.blockPosition();
-        Ui.centered(g, "X " + pos.getX() + "   Y " + pos.getY() + "   Z " + pos.getZ(), x + w / 2, y + h - 34, 0xFFC8C8CC);
+        // Comme sur iPhone : grand cap et direction sous le cadran, puis position et altitude
+        int ty = cy + r + 14;
+        Ui.scaled(g, heading + "° " + dir, x + w / 2f, ty, 2.6f, 0xFFFFFFFF, true);
+        Ui.centered(g, "X " + pos.getX() + "   Z " + pos.getZ(), x + w / 2, ty + 30, 0xFFC8C8CC);
+        Ui.centered(g, "Altitude " + pos.getY() + " m", x + w / 2, ty + 42, 0xFF8E8E93);
     }
 
     @Override
